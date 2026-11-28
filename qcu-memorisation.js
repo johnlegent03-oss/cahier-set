@@ -1030,14 +1030,25 @@
     return {rect,W,T};
   }
   function qcuReadRectQr(sheet){
-    const {rect,W}=sheet,x0=580,cw=120,ch=118,hist=new Uint32Array(256);
-    for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)hist[rect[y*W+x+x0]]++;
-    const total=cw*ch;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+    // Agrandir en niveaux de gris avant le seuillage : évite de perdre
+    // les petits modules du QR sur les photos de fiches plastifiées.
+    const {rect,W}=sheet,x0=580,cw=120,ch=118,z=3,pad=36,uw=cw*z,uh=ch*z;
+    const samples=new Uint8Array(uw*uh),hist=new Uint32Array(256);
+    for(let y=0;y<uh;y++)for(let x=0;x<uw;x++){
+      const fx=Math.max(0,Math.min(cw-1,(x+.5)/z-.5)),fy=Math.max(0,Math.min(ch-1,(y+.5)/z-.5));
+      const ix=Math.floor(fx),iy=Math.floor(fy),jx=Math.min(cw-1,ix+1),jy=Math.min(ch-1,iy+1),dx=fx-ix,dy=fy-iy;
+      const v=Math.round((rect[iy*W+x0+ix]*(1-dx)+rect[iy*W+x0+jx]*dx)*(1-dy)+(rect[jy*W+x0+ix]*(1-dx)+rect[jy*W+x0+jx]*dx)*dy);
+      samples[y*uw+x]=v;hist[v]++;
+    }
+    const total=uw*uh;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
     let weight=0,part=0,best=-1,threshold=128;
     for(let i=0;i<255;i++){weight+=hist[i];part+=i*hist[i];if(!weight||weight===total)continue;const delta=part/weight-(sum-part)/(total-weight),v=weight*(total-weight)*delta*delta;if(v>best){best=v;threshold=i;}}
-    const z=3,pad=36,ww=cw*z+pad*2,hh=ch*z+pad*2,rgba=new Uint8ClampedArray(ww*hh*4);rgba.fill(255);
-    for(let y=0;y<ch*z;y++)for(let x=0;x<cw*z;x++){const v=rect[Math.floor(y/z)*W+x0+Math.floor(x/z)]<=threshold?0:255,k=((y+pad)*ww+x+pad)*4;rgba[k]=rgba[k+1]=rgba[k+2]=v;}
-    return window.jsQR(rgba,ww,hh,{inversionAttempts:"dontInvert"});
+    const ww=uw+pad*2,hh=uh+pad*2,rgba=new Uint8ClampedArray(ww*hh*4);rgba.fill(255);
+    for(const offset of [0,12,-12]){
+      for(let y=0;y<uh;y++)for(let x=0;x<uw;x++){const v=samples[y*uw+x]<=threshold+offset?0:255,k=((y+pad)*ww+x+pad)*4;rgba[k]=rgba[k+1]=rgba[k+2]=v;}
+      const qr=window.jsQR(rgba,ww,hh,{inversionAttempts:"dontInvert"});if(qr?.data)return qr;
+    }
+    return null;
   }
   function detectBubbleAnswers(image,qr,sheet){
     const {rect,W,T}=sheet||locateQcuSheet(image,qr);
