@@ -4320,6 +4320,26 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
         <style>
 .print-preview-page .svt-a4-grid{width:200mm!important;min-height:0!important;height:auto!important;padding:2mm!important;margin:0 auto 8mm!important;background:white;box-sizing:border-box;font:11pt/1.18 Arial,sans-serif!important;color:#111}
 .svt-a4-grid *{overflow-wrap:anywhere}
+
+/* Choix de restitution dans l’aperçu, sans modifier la grille historique. */
+.student-progress-grid .student-detail-body{display:none!important}
+.student-progress-grid.show-student-detail .student-detail-body{display:block!important}
+.student-progress-grid.show-student-detail .student-progress-body{display:none!important}
+.student-progress-grid .student-progress-body{font-size:10.5pt;line-height:1.2}
+.student-progress-body .sp-note{font-size:9pt;color:#444;margin:1mm 0 2mm}
+.student-progress-body .sp-bars,.student-progress-body .sp-columns{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
+.student-progress-body .sp-criterion,.student-progress-body .sp-columns>div{border:1px solid #999;padding:2mm;break-inside:avoid}
+.student-progress-body .sp-criterion span{float:right;margin-left:2mm}
+.student-progress-body .sp-track{height:2mm;background:#e5e5e5;border:1px solid #aaa;margin-top:1.5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.student-progress-body .sp-track div{height:100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.student-progress-body ul{margin:1mm 0;padding-left:5mm}
+.student-progress-body li{margin:1mm 0}
+.student-progress-body p{margin:1mm 0}
+.student-progress-body .sp-line{border-bottom:1px solid #888;min-height:7mm;padding-top:1mm}
+.student-progress-body .sp-questions th,.student-progress-body .sp-questions td{font-size:9.5pt!important;padding:.8mm!important}
+.student-progress-grid.a4-dense .student-progress-body{font-size:10pt}
+.student-progress-grid.a4-dense .sp-line{min-height:5mm}
+
 .print-preview-page .svt-a4-grid h1{font-size:16pt!important;margin:0 0 3mm!important}
 .print-preview-page .svt-a4-grid h2{font-size:11pt!important;border:0!important;background:#edf2ef;padding:1.2mm!important;margin:2mm 0 1mm!important}
 .print-preview-page .svt-a4-grid small{font-size:10pt!important}
@@ -4434,6 +4454,26 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
       doc.fonts?.ready,
       ...Array.from(doc.querySelectorAll('.svt-export-brand img'),img=>img.decode?img.decode().catch(()=>{}):Promise.resolve())
     ]);
+
+    const progressPages=Array.from(doc.querySelectorAll('.student-progress-grid'));
+    if(progressPages.length){
+      const toolbar=doc.querySelector('.print-preview-toolbar .row');
+      if(toolbar){
+        const label=doc.createElement('label');
+        label.textContent='Format : ';
+        label.style.whiteSpace='nowrap';
+        const select=doc.createElement('select');
+        select.setAttribute('aria-label','Format de restitution');
+        select.innerHTML='<option value="student">Fiche de progression élève</option><option value="detail">Grille détaillée habituelle</option>';
+        select.addEventListener('change',()=>{
+          progressPages.forEach(page=>page.classList.toggle('show-student-detail',select.value==='detail'));
+          prepare();
+        });
+        label.appendChild(select);
+        toolbar.insertBefore(label,toolbar.firstChild);
+      }
+    }
+
     targetWindow.addEventListener('beforeprint',prepare);
     ready().then(()=>{if(!targetWindow.closed)prepare();});
     const printButton=doc.querySelector('[data-print-action]');
@@ -7606,6 +7646,63 @@ async function printAllCorrectionGrids(evalId){
     );
   }
 }
+
+/* Restitution élève : synthèse issue exclusivement des indicateurs corrigés. */
+function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
+  const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+  const names=["Respect des consignes","Qualité du travail","Choix adaptés","Travail complet"];
+  const groups=names.map(n=>({name:n,valid:0,total:0}));
+  const known=!!r.points && typeof r.points==="object";
+  const successes=[], priorities=[], questionRows=[];
+  const label=q=>isTransversalLanguageCompetency(q.nom)?"Langue française":"Q"+q.questionNumero;
+  const seen=new Set();
+  questions.forEach(q=>{
+    let count=0,checked=0;
+    q.criteres.forEach(cr=>{
+      const items=cr.indicateurs||[];
+      if(!items.length)return;
+      const hits=items.filter((it,i)=>!!r.points?.[cr.id+"_"+i]).length;
+      const st=r.criteriaStats?.[cr.id];
+      const valid=st?!!st.validated:hits/items.length>=2/3;
+      const n=normalize(cr.nom);
+      const group=groups.find(g=>normalize(g.name)===n)||(/pertinence|choix/.test(n)?groups[2]:null);
+      if(group&&(known||st)){group.total++;if(valid)group.valid++;}
+      if(!known)return;
+      count+=items.length;checked+=hits;
+      items.forEach((it,i)=>{
+        const name=String(it.nom||"").trim();
+        if(!name)return;
+        const ok=!!r.points?.[cr.id+"_"+i];
+        const key=q.id+"|"+normalize(name)+"|"+ok;
+        if(seen.has(key))return;
+        seen.add(key);
+        const entry={label:label(q),name,weight:Number(it.points||0),valid,rate:hits/items.length};
+        (ok?successes:priorities).push(entry);
+      });
+    });
+    if(count)questionRows.push({label:label(q),nom:q.nom,checked,count,mastery:masteryForQuestion(q).mastery.code});
+  });
+  priorities.sort((a,b)=>Number(a.valid)-Number(b.valid)||a.rate-b.rate||b.weight-a.weight);
+  successes.sort((a,b)=>Number(b.valid)-Number(a.valid)||b.weight-a.weight);
+  const bars=groups.map(g=>{
+    const pct=g.total?Math.round(100*g.valid/g.total):0;
+    const color=pct===100?"#28734b":pct>=67?"#2466a0":pct>=33?"#a66b11":"#a03535";
+    return '<div class="sp-criterion"><strong>'+escPrint(g.name)+'</strong><span>'+(g.total?g.valid+' / '+g.total:'Non évalué')+'</span><div class="sp-track"><div style="width:'+pct+'%;background:'+color+'"></div></div></div>';
+  }).join("");
+  const examples=(arr,max,empty)=>arr.length?'<ul>'+arr.slice(0,max).map(x=>'<li><strong>'+escPrint(x.label)+' :</strong> '+escPrint(x.name)+'</li>').join("")+'</ul>':'<p>'+empty+'</p>';
+  const qRows=questionRows.map(x=>'<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td>'+x.checked+' / '+x.count+'</td><td>'+escPrint(x.mastery)+'</td></tr>').join("");
+  return '<div class="student-progress-body">'+
+    '<h2>1. Où en suis-je ?</h2><p class="sp-note">Nombre de fois où chaque critère a été validé / nombre de fois où il a été évalué.</p><div class="sp-bars">'+bars+'</div>'+
+    '<h2>2. Ce que j’ai réussi et ce que je dois retravailler</h2>'+
+    '<div class="sp-columns"><div><strong>Mes réussites</strong>'+examples(successes,2,known?"Aucun indicateur validé.":"Détail non disponible.")+'</div>'+
+    '<div><strong>Mes priorités (3 maximum)</strong>'+examples(priorities,3,known?"Aucun indicateur à retravailler.":"Détail non disponible.")+'</div></div>'+
+    '<h2>3. Je relis ma copie et je corrige</h2>'+
+    (priorities.length?'<p>Je reprends une question signalée ci-dessus et je complète :</p><div class="sp-line">Question choisie : …………</div><div class="sp-line">Mon erreur ou mon oubli :</div><div class="sp-line">Ce que je devais faire :</div><div class="sp-line">&nbsp;</div><p>Après entraînement : □ Je sais refaire seul(e) &nbsp; □ J’ai encore besoin d’aide.</p>':'<p>Je relis ma copie et je vérifie une réponse en expliquant ma démarche.</p><div class="sp-line">&nbsp;</div>')+
+    '<h2>4. Mes résultats par question</h2>'+
+    (qRows?'<table class="sp-questions"><colgroup><col style="width:16%"><col style="width:52%"><col style="width:17%"><col style="width:15%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Indicateurs réussis</th><th>Maîtrise</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
+    '</div>';
+}
+
 function correctionGridHtml(ev,c,selectedClass=""){
   const r=c?.resultat||{};
   const crits=criteriaFromLegacy(ev);
@@ -7832,7 +7929,7 @@ const summaryHtml=`
     }).join('');
     return `<section class="a4-question"><h2>${isTransversalLanguageCompetency(question.nom)?'Compétence transversale':'Question '+question.questionNumero} — ${escPrint(question.nom)} <small>(${qm.mastery.code} · ${qm.validated}/${qm.total} critères)</small></h2><table><colgroup><col style="width:24%"><col style="width:38%"><col style="width:38%"></colgroup><thead><tr><th>Critère / bilan</th><th>✓ Validé : indicateurs réussis</th><th>Reste à valider : indicateurs à travailler</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join('');
-  return `<div class="print-page svt-a4-grid"><div class="svt-a4-content"><h1>${escPrint(ev.titre||'Évaluation')}</h1><div class="a4-identity"><strong>${escPrint(c.eleve||'Élève')}</strong> — ${escPrint(selectedClass||c.classe||ev.classe)} <strong>Note : ${score} / ${total}</strong></div><table class="a4-summary"><tbody>${masterySummary}</tbody></table>${summaryHtml}${blocks}</div></div>`;
+  return `<div class="print-page svt-a4-grid student-progress-grid"><div class="svt-a4-content"><h1>${escPrint(ev.titre||'Évaluation')}</h1><div class="a4-identity"><strong>${escPrint(c.eleve||'Élève')}</strong> — ${escPrint(selectedClass||c.classe||ev.classe)} <strong>Note : ${score} / ${total}</strong></div><div class="student-detail-body"><table class="a4-summary"><tbody>${masterySummary}</tbody></table>${summaryHtml}${blocks}</div>${studentProgressGridHtml(questions,r,masteryForQuestion,escPrint)}</div></div>`;
 }
 async function generateCorrectionPDF(evalId){
   const printTab=window.open("about:blank","_blank");
