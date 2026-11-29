@@ -102,7 +102,45 @@ async function openPanel(ctx){
   label.append(t);bankBox.append(label);editors.push([q.key,t]);
  }
  const enrich=node('textarea');enrich.rows=2;enrich.style.width='100%';enrich.value=bank.enrichment||'';addLabel(bankBox,'Approfondissement facultatif sans points',enrich);
- async function saveBank(){const b=Object.fromEntries(editors.map(([k,t])=>[k,t.value.trim()]));b.enrichment=enrich.value.trim();await store('bank',b);bank=b;}
+ const imports=node('div');imports.className='row';imports.style.flexWrap='wrap';bankBox.insertBefore(imports,bankBox.children[2]||null);
+ const standard=evals.find(e=>norm(e.titre).trim()==='la maree noire');
+ const target=addLabel(imports,'Sujet destinataire',select(evals.map(e=>[String(e.id),e.titre]),standard?String(standard.id):''));
+ const importStatus=node('p');bankBox.insertBefore(importStatus,imports.nextSibling);
+ let importedCorrections={};
+ function importBank(data){
+  if(!data||data.format!=='svt-remediation-v1'||!Array.isArray(data.exercises)||!data.exercises.length)throw Error('Format de banque invalide.');
+  const ev=evals.find(e=>String(e.id)===target.value);
+  if(!ev)throw Error('Sélectionne le sujet destinataire.');
+  if(data.chapitre&&Number(data.chapitre)!==Number(ev.chapitre))throw Error('Le chapitre ne correspond pas.');
+  if(data.niveau&&String(data.niveau).startsWith('6')&&!/^6/.test(cl))throw Error('Le niveau ne correspond pas.');
+  if(data.subject==='standard'&&/ulis|amenag/.test(norm(ev.titre)))throw Error('Cette banque est conçue pour le sujet standard, pas pour ce sujet adapté.');
+  const mapped=[],seen=new Set();
+  for(const ex of data.exercises){
+   if(!Number.isInteger(ex.question)||seen.has(ex.question)||typeof ex.prompt!=='string'||!ex.prompt.trim())throw Error('Exercice invalide ou question en double.');
+   seen.add(ex.question);
+   const matches=[...cat.values()].filter(q=>q.evId===String(ev.id)&&q.number===ex.question);
+   if(matches.length!==1)throw Error('Q'+ex.question+' : question absente ou ambiguë dans ce sujet.');
+   const q=matches[0],pts=q.criteria.reduce((a,c)=>a+(c.indicateurs||[]).reduce((b,it)=>b+Number(it.points||0),0),0);
+   if(typeof ex.points==='number'&&Math.abs(pts-ex.points)>0.001)throw Error('Q'+ex.question+' : barème différent ('+pts+' pt au lieu de '+ex.points+').');
+   const editor=editors.find(([k])=>k===q.key)?.[1];if(!editor)throw Error('Éditeur introuvable.');
+   mapped.push({editor,q,ex});
+  }
+  const overwrite=mapped.filter(x=>x.editor.value.trim()&&x.editor.value.trim()!==x.ex.prompt.trim()).length;
+  if(overwrite&&!confirm('Remplacer '+overwrite+' énoncé(s) déjà saisi(s) dans '+ev.titre+' ?'))return false;
+  for(const x of mapped){x.editor.value=x.ex.prompt.trim();if(typeof x.ex.correction==='string')importedCorrections['correction:'+x.q.key]=x.ex.correction;}
+  if(typeof data.enrichment==='string'&&(!enrich.value.trim()||confirm('Remplacer aussi l’approfondissement existant ?'))){enrich.value=data.enrichment;if(typeof data.enrichmentCorrection==='string')importedCorrections.enrichmentCorrection=data.enrichmentCorrection;}
+  importStatus.textContent=mapped.length+' exercices chargés pour '+ev.titre+'. Clique sur « Enregistrer la banque », puis génère ou actualise les parcours.';
+  return true;
+ }
+ const upload=node('input');upload.type='file';upload.accept='.json,application/json';addLabel(imports,'Importer un JSON',upload);
+ upload.addEventListener('change',async()=>{try{const f=upload.files?.[0];if(f)importBank(JSON.parse(await f.text()));}catch(e){alert(e.message);}finally{upload.value='';}});
+ if(/^6/.test(cl)&&evals.some(e=>Number(e.chapitre)===3&&norm(e.titre).includes('maree noire'))){
+  btn(imports,'Charger la banque La marée noire (standard)',async()=>{
+   const res=await fetch('remediation-maree-noire-6e.json?v=20261129-1',{cache:'no-store'});if(!res.ok)throw Error('Banque indisponible.');
+   const data=await res.json();importBank(data);
+  });
+ }
+ async function saveBank(){const b={...bank,...Object.fromEntries(editors.map(([k,t])=>[k,t.value.trim()])),...importedCorrections};b.enrichment=enrich.value.trim();await store('bank',b);bank=b;importedCorrections={};}
  btn(bankBox,'Enregistrer la banque',async()=>{await saveBank();alert('Banque enregistrée.');});
  const controls=node('div');controls.className='row';panel.append(controls);
  const view=node('div');panel.append(view);
@@ -119,7 +157,7 @@ async function openPanel(ctx){
   const missing=new Set(valid.flatMap(p=>p.questions.filter(q=>!session.bank[q.key]).map(q=>q.subject+' · Q'+q.number)));
   view.append(node('p','Plafond : '+session.cap+' pt / 20 · '+valid.length+' parcours · '+valid.filter(p=>p.done).length+' corrigés.'));
   if(missing.size)view.append(node('p','Énoncés à renseigner avant impression : '+[...missing].join(' ; ')+'. Enregistre la banque puis utilise « Actualiser les énoncés ».'));
-  btn(view,'Actualiser les énoncés du plan',async()=>{await saveBank();const next={...session,bank:{...session.bank}};const used=new Set(session.plans.filter(p=>p.done).flatMap(p=>p.questions.map(q=>q.key)));for(const [k,v] of Object.entries(bank))if(!used.has(k))next.bank[k]=v;await store('class:'+cl,next);session=next;render();});
+  btn(view,'Actualiser les énoncés du plan',async()=>{await saveBank();const next={...session,bank:{...session.bank}};const used=new Set(session.plans.filter(p=>p.done).flatMap(p=>p.questions.map(q=>q.key)));for(const [k,v] of Object.entries(bank))if(!used.has(k)&&!(k.startsWith('correction:')&&used.has(k.slice(11))))next.bank[k]=v;await store('class:'+cl,next);session=next;render();});
   const printed=new Map();
   const table=node('table');table.className='mastery-table';const head=node('tr');['Imprimer','Élève / sujet','Note initiale','Questions ciblées','Potentiel','Note proposée','Correction'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
@@ -143,7 +181,7 @@ async function openPanel(ctx){
   function correct(p){
    editor.replaceChildren(node('h4','Correction — '+(names.get(p.sid)||p.sid)),node('p','Cocher uniquement les indicateurs auparavant non validés et désormais réussis. Les autres points restent acquis.'));
    const choices=[];
-   for(const q of p.questions){editor.append(node('h5','Q'+q.number+' · '+q.competence));for(const it of q.missed){
+   for(const q of p.questions){editor.append(node('h5','Q'+q.number+' · '+q.competence));const solution=session.bank['correction:'+q.key];if(solution){const d=node('details');d.append(node('summary','Correction attendue (enseignant)'),node('p',solution));editor.append(d);}for(const it of q.missed){
     const c=node('input');c.type='checkbox';c.checked=!!p.valid[q.key]?.includes(it.id);addLabel(editor,it.label+' (+'+fmt(it.points)+' pt)',c);editor.append(node('br'));choices.push({q,it,c});
    }}
    btn(editor,'Confirmer la correction et la note proposée',async()=>{
