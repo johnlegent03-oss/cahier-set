@@ -66,7 +66,7 @@ test('le planning hebdomadaire intègre les événements et permet leur créatio
  assert.match(js,/events\.timed\.filter\(e=>e\.day===iso\(day\)/);
  assert.match(js,/events\.allDay\.filter\(e=>e\.day===day\)/);
  assert.match(js,/weekAddEvent\.onclick=addEvent/);
- assert.match(js,/<option value="meeting">Conseil de classe/);
+ assert.ok(js.includes("['meeting','Conseil de classe / réunion']"));
  assert.match(js,/data-event-week/);
  assert.match(js,/function showEventInWeek\(eventId\)/);
  assert.match(js,/state\.weekStart=mondayOf\(start\)/);
@@ -158,9 +158,22 @@ test('sans planning-calendar-events.js, les événements sur plusieurs jours res
   event('Formation','2026-11-23T08:00:00+01:00','2026-11-24T18:15:00+01:00')
  ],{calendarModule:false});
  assert.match(html,/Formation/);
- assert.match(html,/08:00–24:00/);
- assert.match(html,/00:00–18:15/);
+ assert.match(html,/colspan="2"/);
+ assert.match(html,/23\/11 à 08h00/);
+ assert.match(html,/24\/11 à 18h15/);
+ assert.doesNotMatch(html,/24:00|00:00–/);
 });
 test('le bouton Ajouter un événement reste facultatif si le HTML est plus ancien',()=>{
  assert.match(planningCode,/const weekAddEvent=\$\('#planningWeekAddEvent'\);if\(weekAddEvent\)weekAddEvent\.onclick=addEvent/);
+});
+
+test('un voyage de trois jours occupe un seul bandeau et ne crée pas de lignes à minuit',()=>{
+ for(const calendarModule of [true,false]){
+  const html=gridFor([event('Voyage en Allemagne','2026-11-25T07:00:00+01:00','2026-11-27T21:00:00+01:00')],{calendarModule});
+  assert.match(html,/colspan="3"/);
+  assert.match(html,/25\/11 à 07h00/);
+  assert.match(html,/27\/11 à 21h00/);
+  assert.doesNotMatch(html,/24:00|00:00–/);
+  assert.equal((html.match(/data-week-event-id="Voyage en Allemagne"/g)||[]).length,1);
+ }
 });
