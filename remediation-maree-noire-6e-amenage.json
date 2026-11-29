@@ -1,0 +1,39 @@
+{
+  "format": "svt-remediation-v1",
+  "title": "La marée noire",
+  "niveau": "6e",
+  "chapitre": 3,
+  "subject": "amenage",
+  "exercises": [
+    {
+      "question": 1,
+      "prompt": "a. Définir la masse : ........................................\nb. Indiquer l’unité officielle de la masse : ........................",
+      "correction": "a. Quantité de matière. b. Kilogramme (kg), unité de base du SI ; vérifier l’unité prévue dans la grille."
+    },
+    {
+      "question": 2,
+      "prompt": "a. Définir le volume : ........................................\nb. Écrire les deux unités de volume étudiées : ........................ et ........................",
+      "correction": "a. Espace occupé par la matière. b. Litre (L) et mètre cube (m³)."
+    },
+    {
+      "question": 3,
+      "prompt": "a. Convertir en millilitres.\n3 L = ........ mL     4 L = ........ mL     6 L = ........ mL\nb. Convertir en grammes.\n2,4 kg = ........ g     3,2 kg = ........ g     4,8 kg = ........ g",
+      "correction": "3 000 mL ; 4 000 mL ; 6 000 mL ; 2 400 g ; 3 200 g ; 4 800 g."
+    },
+    {
+      "question": 4,
+      "prompt": "a. Compléter les multiplicateurs.\n| Volume (L) | 2 | 4 | × … |\n| Masse (kg) | 1,6 | 3,2 | × … |\n\n| Volume (L) | 2 | 10 | × … |\n| Masse (kg) | 1,6 | 8 | × … |\n\nb. La masse est-elle proportionnelle au volume ? ☐ Oui   ☐ Non\nc. Justifier en une phrase : ........................................",
+      "correction": "a. ×2 sur les deux lignes du premier tableau ; ×5 sur les deux lignes du second. b. Oui. c. Les mêmes multiplicateurs sont appliqués aux masses et aux volumes."
+    },
+    {
+      "question": 5,
+      "prompt": "Le volume total de pétrole répandu est de 25 m³.\na. Convertir en litres (1 m³ = 1 000 L).\n25 m³ = ................ L\nb. Compléter le tableau et les multiplicateurs.\n| Volume (L) | 5 | … | × … |\n| Masse (kg) | 4 | … | × … |\nc. Indiquer la masse totale : ................ kg.",
+      "correction": "a. 25 000 L. b. ×5 000 aux deux lignes ; 25 000 L et 20 000 kg. c. 20 000 kg. L’aide commune sur les unités est fournie."
+    },
+    {
+      "question": 6,
+      "prompt": "Document 1 : 2 L de pétrole ont une masse de 1 600 g ; 2 L d’eau de mer ont une masse de 2 060 g.\nDocument 2 : après agitation, des gouttes de pétrole sont visibles dans l’eau de mer. Après repos, on observe une couche de pétrole au-dessus de l’eau de mer.\na. Indiquer le nombre de couches après repos : …\nb. Cocher : ☐ homogène   ☐ hétérogène\nc. Cocher : ☐ miscibles   ☐ non miscibles\nd. Compléter le tableau à partir du document 1.\n| Liquide | Volume | Masse |\n| Pétrole | 2 000 mL | … g |\n| Eau de mer | 2 000 mL | … g |\ne. Expliquer en une ou deux phrases la position du pétrole.",
+      "correction": "a. Deux. b. Hétérogène. c. Non miscibles. d. 1 600 g et 2 060 g. e. Pour un même volume, le pétrole a une masse plus faible que l’eau de mer : il se place au-dessus."
+    }
+  ]
+}
