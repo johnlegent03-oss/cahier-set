@@ -4574,12 +4574,29 @@ function buildIndicatorReport(evaluations,students,corrections,assignments=[],op
     latest.set(id,{correction:c,evaluation:ev});
   });
   const aggregate=new Map();
+  const questionMap=new Map();
   const subjectCounts=new Map();
   latest.forEach(({evaluation})=>{const id=String(evaluation.id);subjectCounts.set(id,(subjectCounts.get(id)||0)+1);});
   latest.forEach(({correction,evaluation},studentId)=>{
     if(options.subjectId && String(evaluation.id)!==String(options.subjectId))return;
-    criteriaFromLegacy(evaluation).forEach((cr,ci)=>{
+    const criteria=criteriaFromLegacy(evaluation);
+    const perCopyQuestions=new Map();
+    criteria.forEach((cr,ci)=>{
       const indicators=Array.isArray(cr.indicateurs)?cr.indicateurs:[];
+      if(!indicators.length)return;
+      const question=Number(cr.questionNumero||0),competence=String(cr.competenceNom||'');
+      const transversal=isTransversalLanguageCompetency(competence);
+      const qkey=JSON.stringify([String(evaluation.id),transversal?'language':String(cr.questionId|| (question?`q${question}`:cr.competenceId||'unnumbered'))]);
+      if(!perCopyQuestions.has(qkey))perCopyQuestions.set(qkey,{question:transversal?0:question,transversal,competence,subject:evaluation.titre||'Sujet',got:0,max:0,usable:true});
+      const q=perCopyQuestions.get(qkey),result=correction.resultat||{},stats=result.criteriaStats?.[cr.id],points=result.points;
+      const usable=points&&typeof points==='object'&&!Array.isArray(points)&&stats&&Number(stats.count)===indicators.length;
+      if(!usable)q.usable=false;
+      indicators.forEach((it,ii)=>{
+        const p=Number(it?.points||0);
+        if(!Number.isFinite(p)||p<0){q.usable=false;return;}
+        q.max+=p;
+        if(usable&&points[`${cr.id}_${ii}`])q.got+=p;
+      });
       indicators.forEach((it,ii)=>{
         const result=correction.resultat||{},stats=result.criteriaStats?.[cr.id],points=result.points;
         const usable=points&&typeof points==='object'&&!Array.isArray(points)&&stats&&Number(stats.count)===indicators.length;
@@ -4594,18 +4611,18 @@ function buildIndicatorReport(evaluations,students,corrections,assignments=[],op
         (points[`${cr.id}_${ii}`]?row.success:row.missed).push(st);
       });
     });
+    perCopyQuestions.forEach((q,key)=>{
+      if(!questionMap.has(key))questionMap.set(key,{question:q.question,transversal:q.transversal,competence:q.competence,subject:q.subject,success:0,total:0,copies:0,unknown:0,ratioSum:0});
+      const row=questionMap.get(key);
+      if(!q.usable||q.max<=0){row.unknown++;return;}
+      row.success+=q.got;row.total+=q.max;row.copies++;row.ratioSum+=q.got/q.max;
+    });
   });
   const rows=[...aggregate.values()].map(row=>{
     const total=row.success.length+row.missed.length;
     return {...row,subjects:[...row.subjects],total,percentage:total?Math.round(row.success.length/total*100):null};
   }).sort((a,b)=>(a.question||999)-(b.question||999)||a.criterion.localeCompare(b.criterion,'fr')||a.indicator.localeCompare(b.indicator,'fr'));
-  const questionMap=new Map();
-  rows.forEach(row=>{
-    const key=options.separateQuestions ? JSON.stringify([row.question,row.competence,[...row.subjects].sort()]) : String(row.question||'—');
-    if(!questionMap.has(key))questionMap.set(key,{question:row.question,competence:row.competence,subjects:row.subjects,success:0,total:0,rows:[]});
-    const q=questionMap.get(key);q.success+=row.success.length;q.total+=row.total;q.rows.push(row);
-  });
-  const questions=[...questionMap.values()].map(q=>({...q,percentage:q.total?Math.round(q.success/q.total*100):null}));
+  const questions=[...questionMap.values()].map(q=>({...q,percentage:q.copies?Math.round(q.ratioSum/q.copies*100):null})).sort((a,b)=>(a.question||999)-(b.question||999)||a.subject.localeCompare(b.subject,'fr')||a.competence.localeCompare(b.competence,'fr'));
   return {rows,questions,subjectCounts,corrected:latest.size,missing:students.filter(st=>!latest.has(String(st.id))),excluded,duplicates,subjects:[...new Set([...evalById.values()].map(e=>e.titre||'Sujet'))]};
 }
 function indicatorStudentList(students){
@@ -4640,14 +4657,15 @@ async function openIndicatorReport(evalId,classOverride='',subjectFilter=''){
     // Les attributions ne sont pas obligatoires pour les évaluations sans sujets individualisés.
     const assignments=aq.error?[]:(aq.data||[]);
     const students=sortStudents(sq.data||[]);
-    const report=buildIndicatorReport(subjects,students,cq.data||[],assignments,{subjectId:subjectFilter,separateQuestions:subjects.length>1&&!subjectFilter});
+    const report=buildIndicatorReport(subjects,students,cq.data||[],assignments,{subjectId:subjectFilter});
     const activeSubject=subjects.find(e=>String(e.id)===String(subjectFilter));
     const baseTitle=String(selected.titre).replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|\d+|[A-D])\s*$/i,'').trim()||selected.titre;
     const reportTitle=activeSubject?activeSubject.titre:subjects.length>1?baseTitle+' — Tous les sujets':selected.titre;
     const subjectButtons=subjects.length>1?`<div class="row" style="flex-wrap:wrap;gap:6px"><button type="button" ${!activeSubject?'class="primary"':''} onclick="openIndicatorReport(${jsArg(evalId)},${jsArg(selectedClass)})">Tous les sujets (${report.corrected})</button>${subjects.map(e=>`<button type="button" ${activeSubject&&String(e.id)===String(activeSubject.id)?'class="primary"':''} onclick="openIndicatorReport(${jsArg(evalId)},${jsArg(selectedClass)},${jsArg(String(e.id))})">${esc(e.titre)} (${report.subjectCounts.get(String(e.id))||0})</button>`).join('')}</div>`:'';
     saveEvalNav({view:'indicatorReport',evaluationId:evalId,classe:selectedClass});
     label.textContent='Bilan des indicateurs';
-    const questionRows=report.questions.map(q=>`<tr><td><strong>${q.question?'Question '+q.question:'Question non numérotée'}</strong>${subjects.length>1&&!activeSubject?`<div class="small-note">${esc(q.competence)} · ${q.subjects.map(esc).join(' · ')}</div>`:''}</td><td>${q.total?q.success+' / '+q.total:'—'}</td><td><strong>${q.total?q.percentage+' %':'Non calculable'}</strong></td><td>${q.rows.filter(r=>r.percentage!==null).sort((a,b)=>a.percentage-b.percentage).slice(0,3).map(r=>esc(r.indicator)+' ('+r.percentage+' %)').join('<br>')}</td></tr>`).join('');
+    const fmtQuestionPoints=n=>Number(n.toFixed(2)).toLocaleString('fr-FR');
+    const questionRows=report.questions.map(q=>`<tr><td><strong>${q.transversal?'Maîtrise de la langue — transversale':q.question?'Question '+q.question:'Question non numérotée'}</strong>${q.competence&&!q.transversal?`<div class="small-note">${esc(q.competence)}</div>`:''}</td>${subjects.length>1&&!activeSubject?`<td>${esc(q.subject)}</td>`:''}<td>${q.copies}${q.unknown?`<div class="small-note">${q.unknown} non exploitable(s)</div>`:''}</td><td>${q.copies?fmtQuestionPoints(q.success/q.copies)+' / '+fmtQuestionPoints(q.total/q.copies):'—'}</td><td><strong>${q.percentage!==null?q.percentage+' %':'Non calculable'}</strong></td></tr>`).join('');
     const tableRows=report.rows.map(row=>`<tr><td>${row.question?'Q'+row.question:'—'}<div class="small-note">${esc(row.competence)}</div></td><td>${esc(row.criterion)}</td><td>${esc(row.indicator)}${subjects.length>1&&!activeSubject?`<div class="small-note">${row.subjects.map(esc).join(' · ')}</div>`:''}</td><td style="white-space:nowrap">${row.total?`${row.success.length} / ${row.total} — ${row.percentage} %`:'Non calculable'}</td><td><details><summary style="cursor:pointer">${row.missed.length} à accompagner</summary>${indicatorStudentList(row.missed)}</details>${row.unknown.length?`<details style="margin-top:6px"><summary style="cursor:pointer">${row.unknown.length} résultat(s) non exploitable(s)</summary>${indicatorStudentList(row.unknown)}</details>`:''}</td></tr>`).join('');
     const weak=report.rows.filter(r=>r.total>0).sort((a,b)=>a.percentage-b.percentage).slice(0,8);
     const weakHtml=weak.length?`<ol>${weak.map(r=>`<li><strong>${r.question?'Q'+r.question+' — ':''}${esc(r.indicator)}</strong> : ${r.percentage}% de réussite (${r.missed.length} élève(s) en difficulté)<details><summary>Voir les élèves</summary>${indicatorStudentList(r.missed)}</details></li>`).join('')}</ol>`:'<p>Aucun résultat exploitable pour identifier les difficultés.</p>';
@@ -4655,7 +4673,7 @@ async function openIndicatorReport(evalId,classOverride='',subjectFilter=''){
       <section class="hero" id="indicatorReportPrint"><span class="eyebrow">${esc(selectedClass)}</span><h2>Bilan des indicateurs — ${esc(reportTitle)}</h2>${subjectButtons}
       <p><strong>${subjects.length} sujet(s)</strong> analysé(s) : ${subjects.map(e=>esc(e.titre)+' ('+(report.subjectCounts.get(String(e.id))||0)+' copie(s))').join(' · ')}</p>${activeSubject?`<p><strong>${report.subjectCounts.get(String(activeSubject.id))||0} copie(s) retenue(s) pour ce sujet.</strong></p>`:''}
       <p>${students.length} élève(s) dans la classe · ${report.corrected} élève(s) avec une correction retenue · ${report.missing.length} sans correction.</p>
-      <h3>Réussite par question</h3>${subjects.length>1&&!activeSubject?'<p class="small-note">Les indicateurs identiques sont regroupés. Les autres restent distincts selon les sujets et compétences ; les sous-groupes ne constituent pas une note globale de la question.</p>':''}<div style="overflow-x:auto"><table class="mastery-table"><thead><tr><th>Question</th><th>Réussites</th><th>Pourcentage</th><th>Indicateurs les moins réussis</th></tr></thead><tbody>${questionRows||'<tr><td colspan="4">Aucun résultat disponible.</td></tr>'}</tbody></table></div>
+      <h3>Réussite par question</h3><p class="small-note">Une ligne par question complète et par sujet : tous les critères et indicateurs de la question sont pris en compte selon leur barème. Le taux de réussite est la moyenne des pourcentages obtenus par les élèves sur la question. Les résultats incomplets ou sans barème sont exclus.</p><div style="overflow-x:auto"><table class="mastery-table"><thead><tr><th>Question / compétence</th>${subjects.length>1&&!activeSubject?'<th>Sujet</th>':''}<th>Copies exploitables</th><th>Moyenne des points</th><th>Réussite globale</th></tr></thead><tbody>${questionRows||'<tr><td colspan="5">Aucun résultat disponible.</td></tr>'}</tbody></table></div>
       <h3 style="margin-top:22px">Priorités de remédiation</h3><p class="small-note">Les indicateurs sont classés du taux de réussite le plus faible au plus élevé. Les élèves listés peuvent être réunis en groupes de travail ciblés.</p>${weakHtml}
       <h3 style="margin-top:22px">Détail par indicateur</h3><div style="overflow-x:auto"><table class="mastery-table"><thead><tr><th>Question / compétence</th><th>Critère</th><th>Indicateur</th><th>Réussite</th><th>Élèves concernés</th></tr></thead><tbody>${tableRows||'<tr><td colspan="5">Aucun indicateur disponible.</td></tr>'}</tbody></table></div>
       <p class="small-note">Une copie absente n'est pas comptée comme un échec. Les résultats non exploitables sont exclus des pourcentages.</p></section>`;
