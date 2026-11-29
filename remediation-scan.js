@@ -26,7 +26,12 @@ function selectItems(r,cap,limit,strategy){
  groups.sort((a,b)=>strategy==='mastery'?a.rate-b.rate||b.loss-a.loss:b.loss-a.loss||a.rate-b.rate||a.number-b.number);
  let points=0;const items=[];
  for(const g of groups.slice(0,limit)){if(points>=target-1e-8)break;items.push(...g.items);points+=g.loss;}
- const pages=[];for(let i=0;i<items.length;i+=10)pages.push({token:crypto.randomUUID(),items:items.slice(i,i+10)});
+ const shuffled=items.map(it=>{
+  const options=it.options.map((text,index)=>({text,correct:index===it.answer}));
+  for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];}
+  return {...it,options:options.map(o=>o.text),answer:options.findIndex(o=>o.correct)};
+ });
+ const pages=[];for(let i=0;i<shuffled.length;i+=8)pages.push({token:crypto.randomUUID(),layout:2,items:shuffled.slice(i,i+8)});
  return {sid:r.sid,evId:r.evId,subject:r.subject,initial:r.initial,correctionId:r.correctionId,potential:Math.min(target,points),pages};
 }
 function gain(p,cap){return Math.max(0,Math.min(cap,20-p.initial,p.potential,p.pages.reduce((s,page)=>s+page.items.reduce((a,it,i)=>a+(page.answers?.[i]===it.answer?it.points:0),0),0)));}
@@ -36,14 +41,16 @@ function script(url,test){if(test())return Promise.resolve();if(!libs.has(url))l
 const qrWrite=()=>script('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',()=>!!window.QRCode);
 const qrRead=()=>script('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js',()=>!!window.jsQR);
 const geo={qr:30,start:34,step:20,markers:[[172,30],[4,242],[172,242]],xs:[5,90,5,90],ys:[7,7,13,13]};
+const geoFor=page=>page.layout===2?{...geo,step:25,ys:[10,10,18,18]}:geo;
 async function printPlans(w,plans,names,cl){
  await qrWrite();
  const pages=plans.flatMap(p=>p.pages.map((page,index)=>{
   const h=node('div');new QRCode(h,{text:'SVT-RSCAN:'+page.token,width:300,height:300,correctLevel:QRCode.CorrectLevel.M});
   const src=h.querySelector('canvas')?.toDataURL();if(!src)throw Error('QR impossible à générer.');
+  const layout=geoFor(page);
   const items=page.items.map((it,i)=>{
-   const y=geo.start+i*geo.step;
-   return '<div class="question" style="top:'+y+'mm">'+esc(i+1)+'. '+esc(it.question)+'</div>'+it.options.map((o,j)=>'<div class="bubble" style="left:'+(geo.xs[j]-2.1)+'mm;top:'+(y+geo.ys[j]-2.1)+'mm"></div><div class="option" style="left:'+(geo.xs[j]+4)+'mm;top:'+(y+geo.ys[j]-2.5)+'mm">'+esc(o)+'</div>').join('');
+   const y=layout.start+i*layout.step;
+   return '<div class="question" style="top:'+y+'mm">'+esc(i+1)+'. '+esc(it.question)+'</div>'+it.options.map((o,j)=>'<div class="bubble" style="left:'+(layout.xs[j]-2.1)+'mm;top:'+(y+layout.ys[j]-2.1)+'mm"></div><div class="option" style="left:'+(layout.xs[j]+4)+'mm;top:'+(y+layout.ys[j]-2.5)+'mm">'+esc(o)+'</div>').join('');
   }).join('');
   const markers=geo.markers.map(([x,y])=>'<div class="mark" style="left:'+(x-2.5)+'mm;top:'+(y-2.5)+'mm"></div>').join('');
   return '<article><img class="qr" src="'+src+'"><div class="heading"><h1>Remédiation – Sciences</h1><p>'+esc(names.get(p.sid)||p.sid)+' · '+esc(cl)+' · '+(index+1)+'/'+p.pages.length+'</p><p>Remplir entièrement UNE case par question, au stylo noir. Ne rien écrire sur les repères noirs.</p></div>'+markers+items+'</article>';
@@ -62,8 +69,9 @@ function decode(canvas){
  }
  if(geo.markers.some(([x,y])=>ratio(x,y,1.3)<0.88))throw Error('Repères mal alignés : vérifier la page entière et le contraste.');
  return {token:qr.data.slice(10),read(page){
+  const layout=geoFor(page);
   return page.items.map((it,i)=>{
-   const y=geo.start+i*geo.step,values=it.options.map((_,j)=>ratio(geo.xs[j],y+geo.ys[j],1.45));
+   const y=layout.start+i*layout.step,values=it.options.map((_,j)=>ratio(layout.xs[j],y+layout.ys[j],1.45));
    const filled=values.map((v,j)=>v>=0.62?j:-1).filter(j=>j>=0);
    if(values.some(v=>v>0.19&&v<0.62))throw Error('Marque incertaine à la ligne '+(i+1)+'. Refaire le scan ou faire remplir la case plus nettement.');
    return filled.length===1?filled[0]:-1; // vide ou réponses multiples : pas de point
@@ -90,7 +98,7 @@ window.openRemediationScan=async function({panel,rows,names,cl,cap,limit,strateg
  const actions=node('div');actions.className='row';box.append(actions);const view=node('div');box.append(view);
  button(actions,'Générer les fiches autocorrectives',async()=>{
   if(session?.plans?.some(p=>p.pages?.some(pg=>pg.answers))&&!confirm('Remplacer cette série et ses résultats de scan ?'))return;
-  const next={version:1,cap:Number(cap.value),limit:Number(limit.value),strategy:strategy.value,plans:rows.map(r=>selectItems(r,Number(cap.value),Number(limit.value),strategy.value))};
+  const next={version:2,cap:Number(cap.value),limit:Number(limit.value),strategy:strategy.value,plans:rows.map(r=>selectItems(r,Number(cap.value),Number(limit.value),strategy.value))};
   await store(next);session=next;render();
  });
  function render(){
