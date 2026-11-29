@@ -4330,6 +4330,14 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-body .sp-bars,.student-progress-body .sp-columns{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
 .student-progress-body .sp-criterion,.student-progress-body .sp-columns>div{border:1px solid #999;padding:2mm;break-inside:avoid}
 .student-progress-body .sp-criterion span{float:right;margin-left:2mm}
+.student-progress-body .sp-feedback-question{font-size:10pt;margin:1mm 0}
+.student-progress-body .sp-feedback-level{font-weight:700;margin:1mm 0;border-left:2mm solid currentColor;padding-left:1.5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.student-progress-body .sp-feedback-strong{color:#246942}
+.student-progress-body .sp-feedback-good{color:#2466a0}
+.student-progress-body .sp-feedback-fragile{color:#87550b}
+.student-progress-body .sp-feedback-weak{color:#9c3030}
+.student-progress-body .sp-feedback-neutral{color:#555}
+.student-progress-body .sp-feedback-tip{font-size:9.5pt;margin:1mm 0 0}
 .student-progress-body .sp-track{height:2mm;background:#e5e5e5;border:1px solid #aaa;margin-top:1.5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .student-progress-body .sp-track div{height:100%;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .student-progress-body ul{margin:1mm 0;padding-left:5mm}
@@ -7650,8 +7658,12 @@ async function printAllCorrectionGrids(evalId){
 /* Restitution élève : synthèse issue exclusivement des indicateurs corrigés. */
 function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
   const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-  const names=["Respect des consignes","Qualité du travail","Choix adaptés","Travail complet"];
-  const groups=names.map(n=>({name:n,valid:0,total:0}));
+  const groups=[
+    {name:"Respect des consignes",question:"Est-ce que je fais ce qui est demandé ?",tip:"Je repère le verbe de la consigne : citer, décrire, expliquer…"},
+    {name:"Qualité du travail",question:"Est-ce que mes réponses sont scientifiquement exactes ?",tip:"Je vérifie mes connaissances, mes résultats et mon vocabulaire scientifique."},
+    {name:"Choix adaptés",question:"Est-ce que je choisis les bonnes informations et les bonnes méthodes ?",tip:"Je vérifie que mes informations, mes outils ou ma méthode sont utiles pour répondre."},
+    {name:"Travail complet",question:"Est-ce que je donne tous les éléments attendus ?",tip:"Je relis la consigne et je vérifie que je n’ai rien oublié."}
+  ].map(g=>({...g,valid:0,total:0}));
   const known=!!r.points && typeof r.points==="object";
   const successes=[], priorities=[], questionRows=[];
   const label=q=>isTransversalLanguageCompetency(q.nom)?"Langue française":"Q"+q.questionNumero;
@@ -7684,15 +7696,21 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
   });
   priorities.sort((a,b)=>Number(a.valid)-Number(b.valid)||a.rate-b.rate||b.weight-a.weight);
   successes.sort((a,b)=>Number(b.valid)-Number(a.valid)||b.weight-a.weight);
-  const bars=groups.map(g=>{
-    const pct=g.total?Math.round(100*g.valid/g.total):0;
-    const color=pct===100?"#28734b":pct>=67?"#2466a0":pct>=33?"#a66b11":"#a03535";
-    return '<div class="sp-criterion"><strong>'+escPrint(g.name)+'</strong><span>'+(g.total?g.valid+' / '+g.total:'Non évalué')+'</span><div class="sp-track"><div style="width:'+pct+'%;background:'+color+'"></div></div></div>';
+  const cards=groups.map(g=>{
+    const ratio=g.total?g.valid/g.total:null;
+    const level=ratio===null?{text:"Non évalué",cls:"neutral"}:
+      ratio===1?{text:"Je réussis à chaque fois",cls:"strong"}:
+      ratio>=0.8?{text:"C’est un point fort",cls:"strong"}:
+      ratio>=2/3?{text:"Je suis en bonne voie",cls:"good"}:
+      ratio>=0.5?{text:"Je dois encore progresser",cls:"fragile"}:
+      {text:"À travailler en priorité",cls:"weak"};
+    const tip=ratio===null?"":ratio>=0.8?"Je garde cette bonne habitude.":g.tip;
+    return '<div class="sp-criterion sp-feedback"><strong>'+escPrint(g.name)+'</strong><p class="sp-feedback-question">'+escPrint(g.question)+'</p><p class="sp-feedback-level sp-feedback-'+level.cls+'">'+escPrint(level.text)+'</p>'+(tip?'<p class="sp-feedback-tip">'+escPrint(tip)+'</p>':'')+'</div>';
   }).join("");
   const examples=(arr,max,empty)=>arr.length?'<ul>'+arr.slice(0,max).map(x=>'<li><strong>'+escPrint(x.label)+' :</strong> '+escPrint(x.name)+'</li>').join("")+'</ul>':'<p>'+empty+'</p>';
   const qRows=questionRows.map(x=>'<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td>'+x.checked+' / '+x.count+'</td><td>'+escPrint(x.mastery)+'</td></tr>').join("");
   return '<div class="student-progress-body">'+
-    '<h2>1. Où en suis-je ?</h2><p class="sp-note">Nombre de fois où chaque critère a été validé / nombre de fois où il a été évalué.</p><div class="sp-bars">'+bars+'</div>'+
+    '<h2>1. Comment ai-je travaillé ?</h2><p class="sp-note">Voici mes points forts et les habitudes à prendre pour la prochaine évaluation.</p><div class="sp-bars">'+cards+'</div>'+
     '<h2>2. Ce que j’ai réussi et ce que je dois retravailler</h2>'+
     '<div class="sp-columns"><div><strong>Mes réussites</strong>'+examples(successes,2,known?"Aucun indicateur validé.":"Détail non disponible.")+'</div>'+
     '<div><strong>Mes priorités (3 maximum)</strong>'+examples(priorities,3,known?"Aucun indicateur à retravailler.":"Détail non disponible.")+'</div></div>'+
