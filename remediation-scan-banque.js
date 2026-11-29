@@ -3,23 +3,23 @@ window.remediationScanBank={
     "1": [
       {
         "match": "masse.*quantite",
-        "question": "Qu’est-ce que la masse ?",
+        "question": "Quelle définition scientifique correspond à la masse ?",
         "options": [
-          "La place occupée",
           "La quantité de matière",
-          "La température",
-          "La longueur"
+          "L’espace occupé par la matière",
+          "La force exercée par la Terre",
+          "La quantité de liquide seulement"
         ],
-        "answer": 1
+        "answer": 0
       },
       {
         "match": "unite.*gramme",
-        "question": "Quelle unité mesure une masse ?",
+        "question": "Quelle mesure exprime une masse ?",
         "options": [
-          "L",
-          "m³",
-          "g",
-          "mL"
+          "350 mL",
+          "0,35 L",
+          "350 g",
+          "350 m³"
         ],
         "answer": 2
       }
@@ -27,91 +27,91 @@ window.remediationScanBank={
     "2": [
       {
         "match": "volume.*espace",
-        "question": "Qu’est-ce que le volume ?",
+        "question": "Quelle définition scientifique correspond au volume ?",
         "options": [
           "La quantité de matière",
-          "La masse",
-          "La température",
-          "L’espace occupé"
+          "L’espace occupé par la matière",
+          "La surface d’un objet",
+          "La masse d’un litre"
         ],
-        "answer": 3
+        "answer": 1
       },
       {
         "match": "unites?.*litre",
-        "question": "Quelles sont des unités de volume ?",
+        "question": "Quelles deux mesures peuvent exprimer le volume d’un récipient ?",
         "options": [
-          "L et m³",
-          "g et kg",
-          "L et kg",
-          "g et m³"
+          "2 kg et 2 L",
+          "2 m³ et 2 g",
+          "2 L et 2 m³",
+          "2 g et 2 kg"
         ],
-        "answer": 0
+        "answer": 2
       }
     ],
     "3": [
       {
         "match": "0,8 kg",
-        "question": "2,4 kg = …",
+        "question": "0,84 kg = …",
         "options": [
-          "240 g",
-          "2 400 g",
-          "24 g",
-          "24 000 g"
+          "84 g",
+          "8 400 g",
+          "840 g",
+          "0,84 g"
         ],
-        "answer": 1
+        "answer": 2
       },
       {
         "match": "1,6 kg",
-        "question": "3,2 kg = …",
+        "question": "1,65 kg = …",
         "options": [
-          "320 g",
-          "32 g",
-          "32 000 g",
-          "3 200 g"
+          "165 g",
+          "1 065 g",
+          "16 500 g",
+          "1 650 g"
         ],
         "answer": 3
       },
       {
         "match": "4 kg",
-        "question": "4,8 kg = …",
+        "question": "4,08 kg = …",
         "options": [
-          "4 800 g",
-          "480 g",
-          "48 g",
-          "48 000 g"
-        ],
-        "answer": 0
-      },
-      {
-        "match": "1 l\\s*=",
-        "question": "3 L = …",
-        "options": [
-          "30 mL",
-          "300 mL",
-          "3 000 mL",
-          "30 000 mL"
+          "4 008 g",
+          "408 g",
+          "4 080 g",
+          "40 800 g"
         ],
         "answer": 2
       },
       {
-        "match": "2 l\\s*=",
-        "question": "4 L = …",
+        "match": "1 l\\s*=",
+        "question": "1,25 L = …",
         "options": [
-          "40 mL",
-          "4 000 mL",
-          "400 mL",
-          "40 000 mL"
+          "125 mL",
+          "1 250 mL",
+          "1 025 mL",
+          "12 500 mL"
         ],
         "answer": 1
       },
       {
-        "match": "5 l\\s*=",
-        "question": "6 L = …",
+        "match": "2 l\\s*=",
+        "question": "2,06 L = …",
         "options": [
-          "60 mL",
-          "600 mL",
-          "60 000 mL",
-          "6 000 mL"
+          "2 006 mL",
+          "206 mL",
+          "2 060 mL",
+          "20 600 mL"
+        ],
+        "answer": 2
+      },
+      {
+        "match": "5 l\\s*=",
+        "question": "5,4 L = …",
+        "options": [
+          "5 004 mL",
+          "540 mL",
+          "54 000 mL",
+          "5 400 mL"
         ],
         "answer": 3
       }
@@ -119,104 +119,104 @@ window.remediationScanBank={
     "4": [
       {
         "match": "multiplicateur",
-        "question": "2 L → 4 L ; 1,6 kg → 3,2 kg. Quel multiplicateur ?",
+        "question": "2 L → 1,6 kg ; 6 L → 4,8 kg. Quelle vérification montre la proportionnalité ?",
         "options": [
-          "×4",
-          "×0,5",
-          "×2",
-          "×3"
+          "2 × 3 = 6 et 1,6 × 3 = 4,8",
+          "2 + 4 = 6 et 1,6 + 4 = 4,8",
+          "2 × 3 = 6 et 1,6 × 2 = 4,8",
+          "6 ÷ 1,6 = 4,8 ÷ 2"
         ],
-        "answer": 2
+        "answer": 0
       }
     ],
     "5": [
       {
         "match": "volume.*25",
-        "question": "25 m³ = … L (1 m³ = 1 000 L)",
+        "question": "25 m³ de pétrole ont été déversés. Quel est ce volume en litres ? (1 m³ = 1 000 L)",
         "options": [
-          "250",
-          "2 500",
-          "25 000",
-          "250 000"
+          "2 500 L",
+          "25 000 L",
+          "250 000 L",
+          "0,025 L"
+        ],
+        "answer": 1
+      },
+      {
+        "match": "determination.*multiplicateur",
+        "question": "Un prélèvement de 5 L sert de référence. Quel multiplicateur permet d’atteindre 15 000 L ?",
+        "options": [
+          "×15 000",
+          "×75 000",
+          "×3 000",
+          "×300"
         ],
         "answer": 2
       },
       {
-        "match": "determination.*multiplicateur",
-        "question": "De 5 L à 25 000 L, quel multiplicateur ?",
+        "match": "application.*multiplicateur",
+        "question": "2 L de pétrole ont une masse de 1,6 kg. Quel calcul donne la masse de 8 000 L ?",
         "options": [
-          "×50",
-          "×500",
-          "×25 000",
-          "×5 000"
+          "1,6 × 8 000",
+          "8 000 ÷ 1,6",
+          "2 × 4 000",
+          "1,6 × 4 000"
         ],
         "answer": 3
       },
       {
-        "match": "application.*multiplicateur",
-        "question": "5 L pèsent 4 kg. Quel calcul pour 25 000 L ?",
+        "match": "resultat numerique",
+        "question": "5 L de pétrole ont une masse de 4 kg. Quelle est la masse de 35 m³ ? (1 m³ = 1 000 L)",
         "options": [
-          "4 × 5 000",
-          "5 × 5 000",
-          "4 + 5 000",
-          "25 000 ÷ 4"
+          "28 000 kg",
+          "140 000 kg",
+          "2 800 kg",
+          "7 000 kg"
         ],
         "answer": 0
       },
       {
-        "match": "resultat numerique",
-        "question": "4 × 5 000 = …",
+        "match": "^unites correctes",
+        "question": "Pour 2 L de pétrole de masse 1,6 kg, quel couple est correctement converti ?",
         "options": [
-          "2 000 kg",
-          "200 000 kg",
-          "20 000 kg",
-          "200 kg"
+          "2 000 mL ; 160 g",
+          "200 mL ; 1 600 g",
+          "2 000 mL ; 1 600 g",
+          "2 000 g ; 1 600 mL"
         ],
         "answer": 2
-      },
-      {
-        "match": "^unites correctes",
-        "question": "Quelles unités pour le volume converti et la masse ?",
-        "options": [
-          "kg et L",
-          "L et kg",
-          "g et m³",
-          "mL et L"
-        ],
-        "answer": 1
       }
     ],
     "6": [
       {
         "match": "mise en lien 1",
-        "question": "Pétrole et eau se séparent après repos. Ils sont…",
+        "question": "Après agitation, le pétrole forme des gouttes ; au repos, deux couches. Quelle conclusion ?",
         "options": [
-          "miscibles",
-          "solides",
-          "non miscibles",
-          "identiques"
+          "Miscibles : une seule phase au repos",
+          "Non miscibles : deux phases au repos",
+          "Miscibles : les masses diffèrent",
+          "Non miscibles : ils ont la même masse"
         ],
-        "answer": 2
+        "answer": 1
       },
       {
         "match": "mise en lien 2",
-        "question": "Deux liquides non miscibles forment un mélange…",
+        "question": "Deux couches restent visibles dans un bécher. Quelle description convient ?",
         "options": [
-          "homogène",
-          "hétérogène",
-          "pur",
-          "gazeux"
+          "Homogène : un seul liquide visible",
+          "Hétérogène : deux phases visibles",
+          "Homogène : deux phases visibles",
+          "Hétérogène : une seule phase visible"
         ],
         "answer": 1
       },
       {
         "match": "mise en lien 3",
-        "question": "À volume égal, pétrole : 800 g ; eau : 1 030 g. Quelle conclusion ?",
+        "question": "2 L de pétrole : 1,6 kg ; 1 L d’eau de mer : 1,03 kg. Quelle conclusion est justifiée ?",
         "options": [
-          "L’eau flotte car elle est plus lourde",
-          "Le pétrole est plus lourd",
-          "Ils ont la même masse",
-          "Le pétrole flotte car sa masse est plus faible"
+          "Le pétrole coule car 1,6 > 1,03",
+          "L’eau flotte car elle est plus légère",
+          "Le pétrole flotte car son volume est supérieur",
+          "Le pétrole flotte : 1 L pèse 0,8 kg"
         ],
         "answer": 3
       }
@@ -226,23 +226,23 @@ window.remediationScanBank={
     "1": [
       {
         "match": "masse.*quantite",
-        "question": "Qu’est-ce que la masse ?",
+        "question": "Quelle définition scientifique correspond à la masse ?",
         "options": [
-          "La place occupée",
           "La quantité de matière",
-          "La température",
-          "La longueur"
+          "L’espace occupé par la matière",
+          "La force exercée par la Terre",
+          "La quantité de liquide seulement"
         ],
-        "answer": 1
+        "answer": 0
       },
       {
         "match": "unite.*gramme",
-        "question": "Quelle unité mesure une masse ?",
+        "question": "Quelle mesure exprime une masse ?",
         "options": [
-          "L",
-          "m³",
-          "g",
-          "mL"
+          "350 mL",
+          "0,35 L",
+          "350 g",
+          "350 m³"
         ],
         "answer": 2
       }
@@ -250,121 +250,121 @@ window.remediationScanBank={
     "2": [
       {
         "match": "volume.*espace",
-        "question": "Qu’est-ce que le volume ?",
+        "question": "Quelle définition scientifique correspond au volume ?",
         "options": [
           "La quantité de matière",
-          "La masse",
-          "La température",
-          "L’espace occupé"
+          "L’espace occupé par la matière",
+          "La surface d’un objet",
+          "La masse d’un litre"
         ],
-        "answer": 3
+        "answer": 1
       },
       {
         "match": "unites?.*litre",
-        "question": "Quelles sont des unités de volume ?",
+        "question": "Quelles deux mesures peuvent exprimer le volume d’un récipient ?",
         "options": [
-          "L et m³",
-          "g et kg",
-          "L et kg",
-          "g et m³"
+          "2 kg et 2 L",
+          "2 m³ et 2 g",
+          "2 L et 2 m³",
+          "2 g et 2 kg"
         ],
-        "answer": 0
+        "answer": 2
       }
     ],
     "3": [
       {
         "match": "0,8 kg",
-        "question": "2,4 kg = …",
+        "question": "0,6 kg = …",
         "options": [
-          "240 g",
-          "2 400 g",
-          "24 g",
-          "24 000 g"
+          "60 g",
+          "600 g",
+          "6 000 g",
+          "0,6 g"
         ],
         "answer": 1
       },
       {
         "match": "1,6 kg",
-        "question": "3,2 kg = …",
+        "question": "2,4 kg = …",
         "options": [
-          "320 g",
-          "32 g",
-          "32 000 g",
-          "3 200 g"
+          "240 g",
+          "2 400 g",
+          "24 000 g",
+          "2 004 g"
         ],
-        "answer": 3
+        "answer": 1
       },
       {
         "match": "4 kg",
-        "question": "4,8 kg = …",
+        "question": "3,2 kg = …",
         "options": [
-          "4 800 g",
-          "480 g",
-          "48 g",
-          "48 000 g"
+          "320 g",
+          "3 002 g",
+          "3 200 g",
+          "32 000 g"
         ],
-        "answer": 0
+        "answer": 2
       },
       {
         "match": "1 l\\s*=",
         "question": "3 L = …",
         "options": [
-          "30 mL",
           "300 mL",
           "3 000 mL",
+          "30 mL",
           "30 000 mL"
         ],
-        "answer": 2
+        "answer": 1
       },
       {
         "match": "2 l\\s*=",
-        "question": "4 L = …",
+        "question": "4,5 L = …",
         "options": [
-          "40 mL",
-          "4 000 mL",
-          "400 mL",
-          "40 000 mL"
+          "450 mL",
+          "4 005 mL",
+          "45 000 mL",
+          "4 500 mL"
         ],
-        "answer": 1
+        "answer": 3
       },
       {
         "match": "5 l\\s*=",
         "question": "6 L = …",
         "options": [
-          "60 mL",
+          "6 000 mL",
           "600 mL",
-          "60 000 mL",
-          "6 000 mL"
+          "60 mL",
+          "60 000 mL"
         ],
-        "answer": 3
+        "answer": 0
       }
     ],
     "4": [
       {
         "match": "tableau 1.*multiplicateur",
-        "question": "2 L → 6 L. Quel multiplicateur ?",
+        "question": "2 L → 6 L. Quel multiplicateur faut-il utiliser ?",
         "options": [
           "×2",
           "×3",
-          "×5",
+          "×4",
           "×6"
         ],
         "answer": 1
       },
       {
         "match": "masse tableau 1",
-        "question": "2 L pèsent 1,6 kg. Combien pèsent 6 L ?",
+        "question": "3 L de pétrole ont une masse de 2,4 kg. Quelle est la masse de 9 L ?",
         "options": [
-          "3,2 kg",
-          "6 kg",
           "4,8 kg",
-          "9,6 kg"
+          "7,2 kg",
+          "21,6 kg",
+          "5,4 kg"
         ],
-        "answer": 2
+        "answer": 1
       },
       {
         "match": "tableau 2.*multiplicateur",
-        "question": "2 L → 10 L. Quel multiplicateur ?",
+        "question": "2 L → 10 L et 1,6 kg → 8 kg. Quel multiplicateur convient aux deux lignes ?",
         "options": [
           "×10",
           "×2",
@@ -377,89 +377,87 @@ window.remediationScanBank={
     "5": [
       {
         "match": "volume.*25",
-        "question": "25 m³ = … L (1 m³ = 1 000 L)",
+        "question": "Convertir 25 m³ en litres. Aide : 1 m³ = 1 000 L.",
         "options": [
-          "250",
-          "2 500",
-          "25 000",
-          "250 000"
+          "250 L",
+          "2 500 L",
+          "25 000 L",
+          "250 000 L"
         ],
         "answer": 2
       },
       {
         "match": "determination.*multiplicateur",
-        "question": "De 5 L à 25 000 L, quel multiplicateur ?",
+        "question": "5 L → 20 000 L. Quel multiplicateur ?",
         "options": [
-          "×50",
-          "×500",
-          "×25 000",
-          "×5 000"
-        ],
-        "answer": 3
-      },
-      {
-        "match": "application.*multiplicateur",
-        "question": "5 L pèsent 4 kg. Quel calcul pour 25 000 L ?",
-        "options": [
-          "4 × 5 000",
-          "5 × 5 000",
-          "4 + 5 000",
-          "25 000 ÷ 4"
+          "×4 000",
+          "×20 000",
+          "×100 000",
+          "×400"
         ],
         "answer": 0
       },
       {
-        "match": "resultat numerique",
-        "question": "4 × 5 000 = …",
+        "match": "application.*multiplicateur",
+        "question": "5 L pèsent 4 kg. Pour 15 000 L, le multiplicateur est ×3 000. Quel calcul ?",
         "options": [
-          "2 000 kg",
-          "200 000 kg",
-          "20 000 kg",
-          "200 kg"
+          "5 × 3 000",
+          "4 + 3 000",
+          "4 × 3 000",
+          "15 000 ÷ 4"
         ],
         "answer": 2
       },
       {
-        "match": "^unites correctes",
-        "question": "Quelles unités pour le volume converti et la masse ?",
+        "match": "resultat numerique",
+        "question": "5 L pèsent 4 kg. Quelle masse pour 10 000 L de pétrole ?",
         "options": [
-          "kg et L",
-          "L et kg",
-          "g et m³",
-          "mL et L"
+          "2 000 kg",
+          "40 000 kg",
+          "80 000 kg",
+          "8 000 kg"
         ],
-        "answer": 1
+        "answer": 3
+      },
+      {
+        "match": "^unites correctes",
+        "question": "Pour un prélèvement, quelles unités correspondent au volume puis à la masse ?",
+        "options": [
+          "1 000 L ; 800 kg",
+          "1 000 kg ; 800 L",
+          "1 000 g ; 800 mL",
+          "1 000 kg ; 800 g"
+        ],
+        "answer": 0
       }
     ],
     "6": [
       {
         "match": "6a.*heterogene",
-        "question": "Après repos : deux couches de liquide. Le mélange est…",
+        "question": "Après repos, on distingue deux couches de liquide. Le mélange est…",
         "options": [
           "homogène",
           "hétérogène",
-          "pur",
-          "solide"
+          "un seul liquide"
         ],
         "answer": 1
       },
       {
         "match": "6b.*non miscibles",
-        "question": "Les deux liquides se séparent après repos. Ils sont…",
+        "question": "Les deux liquides se séparent à nouveau après agitation. Ils sont…",
         "options": [
           "non miscibles",
           "miscibles",
-          "gazeux",
-          "identiques"
+          "de même masse"
         ],
         "answer": 0
       },
       {
         "match": "6c.*petrole",
-        "question": "2 L de pétrole pèsent 1,6 kg. Masse en g ?",
+        "question": "Le pétrole a une masse de 1,6 kg pour 2 L. Quelle est cette masse en g ?",
         "options": [
           "160 g",
-          "16 g",
+          "1 006 g",
           "1 600 g",
           "16 000 g"
         ],
@@ -467,25 +465,25 @@ window.remediationScanBank={
       },
       {
         "match": "6c.*eau de mer",
-        "question": "2 L d’eau de mer pèsent 2,06 kg. Masse en g ?",
+        "question": "L’eau de mer a une masse de 2,06 kg pour 2 L. Quelle est cette masse en g ?",
         "options": [
           "206 g",
           "2 060 g",
-          "20 600 g",
-          "26 g"
+          "2 006 g",
+          "20 600 g"
         ],
         "answer": 1
       },
       {
         "match": "6d.*petrole",
-        "question": "À volume égal, pétrole : 1 600 g ; eau : 2 060 g. Quelle conclusion ?",
+        "question": "Pour 500 mL : pétrole 400 g, eau de mer 515 g. Quelle explication est correcte ?",
         "options": [
-          "L’eau flotte car elle est plus lourde",
-          "Même masse",
-          "Le pétrole est plus lourd",
-          "Le pétrole flotte car sa masse est plus faible"
+          "Le pétrole flotte car 400 > 515",
+          "L’eau flotte car sa masse est plus faible",
+          "Le pétrole flotte car sa masse est plus faible",
+          "Les masses sont égales"
         ],
-        "answer": 3
+        "answer": 2
       }
     ]
   },
@@ -493,12 +491,11 @@ window.remediationScanBank={
     "1": [
       {
         "match": "masse.*quantite",
-        "question": "Qu’est-ce que la masse ?",
+        "question": "La masse, c’est…",
         "options": [
           "La place occupée",
           "La quantité de matière",
-          "La température",
-          "La longueur"
+          "La taille de l’objet"
         ],
         "answer": 1
       },
@@ -572,7 +569,7 @@ window.remediationScanBank={
     "5": [
       {
         "match": "multiplicateur",
-        "question": "2 L → 4 L ; 1,6 kg → 3,2 kg. Quel multiplicateur ?",
+        "question": "2 L → 4 L ; 1,6 kg → 3,2 kg. Quel nombre multiplie les deux lignes ?",
         "options": [
           "×3",
           "×4",
@@ -584,17 +581,17 @@ window.remediationScanBank={
     "6": [
       {
         "match": "multiplicateur",
-        "question": "10 L → 20 L. Quel multiplicateur ?",
+        "question": "5 L → 10 L. Quel multiplicateur ?",
         "options": [
           "×2",
           "×10",
-          "×3"
+          "×5"
         ],
         "answer": 0
       },
       {
         "match": "calcul",
-        "question": "10 L pèsent 8 kg. Quel calcul pour 20 L ?",
+        "question": "10 L pèsent 8 kg. Quelle masse pour 20 L ? Choisir le bon calcul.",
         "options": [
           "8 + 2 = 10 kg",
           "8 × 2 = 16 kg",
@@ -639,11 +636,11 @@ window.remediationScanBank={
     "10": [
       {
         "match": "eau de mer masse",
-        "question": "500 mL : pétrole 400 g ; eau 515 g. Quelle explication est correcte ?",
+        "question": "Pour 1 L : pétrole 800 g, eau 1 030 g. Quelle explication est correcte ?",
         "options": [
-          "Le pétrole est plus lourd",
+          "Le pétrole flotte car sa masse est plus élevée",
           "Les masses sont égales",
-          "Le pétrole flotte : sa masse est plus faible"
+          "Le pétrole flotte car sa masse est plus faible"
         ],
         "answer": 2
       }
