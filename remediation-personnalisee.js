@@ -3,6 +3,7 @@
 'use strict';
 const baseOpen=window.openIndicatorReport,baseBuild=window.buildIndicatorReport;
 if(typeof baseOpen!=='function'||typeof baseBuild!=='function')return;
+const variant=t=>/ulis/.test(norm(t))?'ulis':/amenag/.test(norm(t))?'amenage':'standard';
 const TABLE='evaluation_remediation_plans',fmt=n=>Number(n.toFixed(2)).toLocaleString('fr-FR'),norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const key=(ev,cr)=>JSON.stringify([String(ev.id),String(cr.questionId||'q'+cr.questionNumero)]);
 function node(tag,t){const x=document.createElement(tag);if(t!==undefined)x.textContent=t;return x;}
@@ -113,7 +114,8 @@ async function openPanel(ctx){
   if(!ev)throw Error('Sélectionne le sujet destinataire.');
   if(data.chapitre&&Number(data.chapitre)!==Number(ev.chapitre))throw Error('Le chapitre ne correspond pas.');
   if(data.niveau&&String(data.niveau).startsWith('6')&&!/^6/.test(cl))throw Error('Le niveau ne correspond pas.');
-  if(data.subject==='standard'&&/ulis|amenag/.test(norm(ev.titre)))throw Error('Cette banque est conçue pour le sujet standard, pas pour ce sujet adapté.');
+  if(data.subject&&data.subject!==variant(ev.titre))throw Error('Cette banque ne correspond pas au type du sujet sélectionné.');
+  if(data.subject==='amenage'||data.subject==='ulis'){const numbers=[...cat.values()].filter(q=>q.evId===String(ev.id)).map(q=>q.number).sort((a,b)=>a-b);const expected=data.exercises.map(ex=>ex.question).sort((a,b)=>a-b);if(JSON.stringify(numbers)!==JSON.stringify(expected))throw Error('La numérotation de la grille diffère du sujet PDF. Vérifie les questions avant de les associer.');}
   const mapped=[],seen=new Set();
   for(const ex of data.exercises){
    if(!Number.isInteger(ex.question)||seen.has(ex.question)||typeof ex.prompt!=='string'||!ex.prompt.trim())throw Error('Exercice invalide ou question en double.');
@@ -135,8 +137,11 @@ async function openPanel(ctx){
  const upload=node('input');upload.type='file';upload.accept='.json,application/json';addLabel(imports,'Importer un JSON',upload);
  upload.addEventListener('change',async()=>{try{const f=upload.files?.[0];if(f)importBank(JSON.parse(await f.text()));}catch(e){alert(e.message);}finally{upload.value='';}});
  if(/^6/.test(cl)&&evals.some(e=>Number(e.chapitre)===3&&norm(e.titre).includes('maree noire'))){
-  btn(imports,'Charger la banque La marée noire (standard)',async()=>{
-   const res=await fetch('remediation-maree-noire-6e.json?v=20261129-1',{cache:'no-store'});if(!res.ok)throw Error('Banque indisponible.');
+  btn(imports,'Charger la banque La marée noire du sujet sélectionné',async()=>{
+   const ev=evals.find(e=>String(e.id)===target.value);if(!ev)throw Error('Sélectionne le sujet destinataire.');
+   if(!norm(ev.titre).includes('maree noire')||Number(ev.chapitre)!==3)throw Error('Cette banque concerne La marée noire, chapitre 3.');
+   const v=variant(ev.titre),suffix=v==='standard'?'':'-'+v;
+   const res=await fetch('remediation-maree-noire-6e'+suffix+'.json?v=20261129-2',{cache:'no-store'});if(!res.ok)throw Error('Banque indisponible.');
    const data=await res.json();importBank(data);
   });
  }
@@ -197,8 +202,14 @@ async function openPanel(ctx){
 function print(items,bank,names,cl){
  const w=window.open('','_blank');if(!w)throw Error('Autorise les fenêtres surgissantes.');
  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const pages=items.map(p=>'<article><h1>Remédiation personnalisée</h1><p><strong>'+e(names.get(p.sid)||p.sid)+'</strong> · '+e(cl)+' · '+e(p.subject)+'</p>'+ (p.questions.length?p.questions.map(q=>'<section><h2>Question '+q.number+' — '+e(q.competence)+'</h2><p class="prompt">'+e(bank[q.key])+'</p><div class="answer"></div></section>').join(''):'<h2>Approfondissement</h2><p class="prompt">'+e(bank.enrichment||'')+'</p><div class="answer"></div>')+'</article>').join('');
- w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Remédiations personnalisées</title><style>@page{size:A4;margin:12mm}body{font:12pt Arial;color:#000}article{break-after:page}article:last-child{break-after:auto}h1{font-size:19pt}h2{font-size:14pt;margin:12pt 0 5pt}.prompt{white-space:pre-wrap;line-height:1.4}section{break-inside:avoid}.answer{height:40mm;background:repeating-linear-gradient(white 0,white 8mm,#999 8mm,#999 8.2mm);print-color-adjust:exact;border-bottom:1px solid #999}</style><body>'+pages+'</body></html>');w.document.close();w.focus();w.print();
+ const formatPrompt=value=>{
+  const lines=String(value??'').split('\n'),parts=[];let table=[];
+  const flush=()=>{if(!table.length)return;parts.push('<table class="prompt-table"><tbody>'+table.map(row=>'<tr>'+row.map(c=>'<td>'+e(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');table=[];};
+  for(const line of lines){if(/^\s*\|.*\|\s*$/.test(line)){table.push(line.trim().slice(1,-1).split('|').map(c=>c.trim()));}else{flush();if(line.trim())parts.push('<div class="prompt">'+e(line)+'</div>');}}
+  flush();return parts.join('');
+ };
+ const pages=items.map(p=>'<article><h1>Remédiation personnalisée</h1><p><strong>'+e(names.get(p.sid)||p.sid)+'</strong> · '+e(cl)+'</p>'+ (p.questions.length?p.questions.map(q=>'<section><h2>Question '+q.number+' — '+e(q.competence)+'</h2>'+formatPrompt(bank[q.key])+'<div class="answer '+(variant(p.subject)==='standard'?'':'compact')+'"></div></section>').join(''):'<h2>Approfondissement</h2><p class="prompt">'+e(bank.enrichment||'')+'</p><div class="answer"></div>')+'</article>').join('');
+ w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Remédiations personnalisées</title><style>@page{size:A4;margin:12mm}body{font:12pt Arial;color:#000}article{break-after:page}article:last-child{break-after:auto}h1{font-size:19pt}h2{font-size:14pt;margin:12pt 0 5pt}.prompt{white-space:pre-wrap;line-height:1.5;margin:2mm 0}.prompt-table{border-collapse:collapse;margin:3mm 0;width:100%}.prompt-table td{border:1px solid #777;padding:2mm 3mm}.answer.compact{height:16mm}section{break-inside:avoid}.answer{height:40mm;background:repeating-linear-gradient(white 0,white 8mm,#999 8mm,#999 8.2mm);print-color-adjust:exact;border-bottom:1px solid #999}</style><body>'+pages+'</body></html>');w.document.close();w.focus();w.print();
 }
 // Helpers testables sans accès aux données de production.
 window.personalRemediationMath={plan,gain,analyze,catalog};
