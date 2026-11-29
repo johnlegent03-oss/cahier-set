@@ -252,7 +252,7 @@ function renderGrid(){
  const timeSet=new Set(state.slots.filter(s=>s.week_pattern==='AB'||s.week_pattern===pattern).map(s=>`${s.start_time.slice(0,5)}|${s.end_time.slice(0,5)}`));occ.forEach(o=>timeSet.add(`${o.start_time.slice(0,5)}|${o.end_time.slice(0,5)}`));
  events.timed.forEach(e=>timeSet.add(`${e.from}|${e.to}`));
  const times=[...timeSet].sort();
- const eventHtml=e=>'<div class="planning-week-event" data-week-event-id="'+esc(e.id)+'"><strong>'+esc(e.title)+'</strong><small>'+esc(e.from)+'–'+esc(e.to)+(e.class_name?' · '+esc(e.class_name):'')+'</small>'+(e.description?'<small>'+esc(e.description)+'</small>':'')+'</div>';
+ const eventHtml=e=>'<button type="button" class="planning-week-event" data-week-event-id="'+esc(e.id)+'" style="display:block;width:100%;text-align:left;cursor:pointer" title="Modifier cet événement"><strong>'+esc(e.title)+'</strong><small>'+esc(e.from)+'–'+esc(e.to)+(e.class_name?' · '+esc(e.class_name):'')+'</small>'+(e.description?'<small>'+esc(e.description)+'</small>':'')+'<small>✏ Modifier</small></button>';
  const allDayRow=events.allDay.length?'<tr><td>Toute la journée</td>'+DAYS.map((_,i)=>{const day=iso(plusDays(state.weekStart,i));return '<td>'+events.allDay.filter(e=>e.day===day).map(eventHtml).join('')+'</td>'}).join('')+'</tr>':'';
  const rows=times.map(t=>{
  const [a,b]=t.split('|');
@@ -298,13 +298,14 @@ function renderGrid(){
 }).join('');
   $('#planningGrid').innerHTML=`<thead><tr><th>Horaire</th>${head}</tr></thead><tbody>${allDayRow}${rows||(!allDayRow?'<tr><td colspan="6">Aucun créneau pour cette semaine.</td></tr>':'')}</tbody>`;
  fillContinuingCells(times,events.allDay.length>0);
- $$('#planningGrid [data-occ]').forEach(b=>b.addEventListener('click',()=>editOccurrence(b.dataset.occ)));
+ $('#planningGrid [data-week-event-id]').forEach(b=>b.addEventListener('click',()=>editEvent(b.dataset.weekEventId)));
+ $('#planningGrid [data-occ]').forEach(b=>b.addEventListener('click',()=>editOccurrence(b.dataset.occ)));
  $$('#planningGrid [data-quick-done]').forEach(b=>b.addEventListener('click',()=>openQuickCompletion(b.dataset.quickDone)));
 }
 function colorFor(c){const i=CLASSES.indexOf(c);return ['#71966a','#8ba96b','#5d927d','#a2a66a','#7297a5','#b28c63','#8c9b71','#a48a78','#7d91a8','#9b8ba7'][Math.max(0,i)]}
 function statusLabel(s){return ({planned:'À venir',completed:'Effectué',postponed:'Reporté',cancelled:'Annulé'})[s]||s}
 function renderEvents(){
- $('#planningEvents').innerHTML=state.events.slice().sort((a,b)=>a.start_at.localeCompare(b.start_at)).map(e=>`<article class="planning-card"><strong>${esc(e.title)}</strong><div class="planning-muted">${new Date(e.start_at).toLocaleString('fr-FR')} · ${e.all_day?'Toute la journée':new Date(e.end_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</div><p>${esc(e.description||'')}</p><span class="planning-status ${esc(e.status)}">${statusLabel(e.status)}</span><div class="planning-event-actions"><button class="planning-btn" type="button" data-event-week="${esc(e.id)}">Voir dans ma semaine</button></div></article>`).join('')||'<p class="planning-muted">Aucun événement enregistré.</p>';
+ $('#planningEvents').innerHTML=state.events.slice().sort((a,b)=>a.start_at.localeCompare(b.start_at)).map(e=>`<article class="planning-card"><strong>${esc(e.title)}</strong><div class="planning-muted">${new Date(e.start_at).toLocaleString('fr-FR')} · ${e.all_day?'Toute la journée':new Date(e.end_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</div><p>${esc(e.description||'')}</p><span class="planning-status ${esc(e.status)}">${statusLabel(e.status)}</span><div class="planning-event-actions"><button class="planning-btn" type="button" data-event-week="${esc(e.id)}">Voir dans ma semaine</button> <button class="planning-btn primary" type="button" data-event-edit="${esc(e.id)}">✏ Modifier</button></div></article>`).join('')||'<p class="planning-muted">Aucun événement enregistré.</p>';
 }
 function showEventInWeek(eventId){
  const event=state.events.find(e=>String(e.id)===String(eventId));
@@ -1195,10 +1196,61 @@ async function openPlanningBulk(){
  await fillSessions();
 }
 
-async function addEvent(){
- openModal('Ajouter un événement',`<form id="eventForm"><div class="planning-form-grid"><div class="planning-field full"><label>Intitulé</label><input class="planning-input" name="title" required maxlength="180" placeholder="Conseil de classe, réunion…"></div><div class="planning-field"><label>Début</label><input class="planning-input" type="datetime-local" name="start_at" required></div><div class="planning-field"><label>Fin</label><input class="planning-input" type="datetime-local" name="end_at" required></div><div class="planning-field"><label>Type</label><select class="planning-select" name="event_type"><option value="meeting">Conseil de classe / réunion</option><option value="outing">Sortie ou voyage</option><option value="training">Formation</option><option value="other">Autre</option></select></div><div class="planning-field"><label>Classe (facultatif)</label><select class="planning-select" name="class_name"><option value="">Toutes</option>${CLASSES.map(c=>`<option>${c}</option>`).join('')}</select></div><div class="planning-field full"><label>Description</label><textarea class="planning-textarea" name="description"></textarea></div></div><div class="planning-footer"><button type="button" class="planning-btn" id="eventCancel">Annuler</button><button class="planning-btn primary">Créer l’événement</button></div></form>`);
- $('#eventCancel').onclick=closeModal;
- $('#eventForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);if(f.get('end_at')<=f.get('start_at'))return notify('La fin doit être après le début.',true);try{await query('planning_events','insert',{owner_id:state.user.id,period_id:state.period?.id||null,title:f.get('title'),description:f.get('description'),event_type:f.get('event_type'),start_at:new Date(f.get('start_at')).toISOString(),end_at:new Date(f.get('end_at')).toISOString(),status:'upcoming',class_name:f.get('class_name')||null,all_day:false});closeModal();await loadPeriod();render();notify('Événement ajouté.')}catch(err){notify(err.message,true)}};
+function eventLocalDateTime(value){
+ const d=new Date(value);
+ if(!value||!Number.isFinite(d.getTime()))return '';
+ return iso(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function eventFormPayload(form,event=null){
+ const title=String(form.get('title')||'').trim();
+ const startValue=String(form.get('start_at')||''),endValue=String(form.get('end_at')||'');
+ const start=new Date(event&&startValue===eventLocalDateTime(event.start_at)?event.start_at:startValue);
+ const end=new Date(event&&endValue===eventLocalDateTime(event.end_at)?event.end_at:endValue);
+ if(!title||title.length>180)throw new Error('Renseigne un intitulé de 180 caractères maximum.');
+ if(!startValue||!endValue||!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start)
+  throw new Error('La fin doit être après le début.');
+ return {title,description:String(form.get('description')||''),event_type:String(form.get('event_type')||'other'),
+  start_at:start.toISOString(),end_at:end.toISOString(),class_name:form.get('class_name')||null};
+}
+function addEvent(){openEventForm(null);}
+function editEvent(eventId){
+ const event=state.events.find(e=>String(e.id)===String(eventId));
+ if(!event)return notify('Événement introuvable. Actualise le planning.',true);
+ openEventForm(event);
+}
+function openEventForm(event){
+ if(!state.user||!state.period)return notify('Configure une période de planning avant de créer ou modifier un événement.',true);
+ const ownerId=state.user.id,periodId=state.period.id;
+ const types=[['meeting','Conseil de classe / réunion'],['outing','Sortie ou voyage'],['training','Formation'],['other','Autre']];
+ if(event?.event_type&&!types.some(([v])=>v===event.event_type))types.push([event.event_type,event.event_type]);
+ const classes=[...new Set([...CLASSES,...(event?.class_name?[event.class_name]:[])])];
+ openModal(event?'Modifier un événement':'Ajouter un événement',`<form id="eventForm"><div class="planning-form-grid"><div class="planning-field full"><label>Intitulé</label><input class="planning-input" name="title" required maxlength="180" placeholder="Conseil de classe, réunion…" value="${esc(event?.title||'')}"></div><div class="planning-field"><label>Début</label><input class="planning-input" type="datetime-local" name="start_at" required value="${esc(eventLocalDateTime(event?.start_at))}"></div><div class="planning-field"><label>Fin</label><input class="planning-input" type="datetime-local" name="end_at" required value="${esc(eventLocalDateTime(event?.end_at))}"></div><div class="planning-field"><label>Type</label><select class="planning-select" name="event_type">${types.map(([v,label])=>'<option value="'+esc(v)+'" '+(event?.event_type===v?'selected':'')+'>'+esc(label)+'</option>').join('')}</select></div><div class="planning-field"><label>Classe (facultatif)</label><select class="planning-select" name="class_name"><option value="">Toutes</option>${classes.map(c=>'<option value="'+esc(c)+'" '+(event?.class_name===c?'selected':'')+'>'+esc(c)+'</option>').join('')}</select></div><div class="planning-field full"><label>Description</label><textarea class="planning-textarea" name="description">${esc(event?.description||'')}</textarea></div></div><p id="eventFormError" class="planning-alert planning-error" role="alert" hidden></p><div class="planning-footer"><button type="button" class="planning-btn" id="eventCancel">Annuler</button><button type="submit" class="planning-btn primary">${event?'Enregistrer les modifications':'Créer l’événement'}</button></div></form>`);
+ const form=$('#eventForm'),save=form.querySelector('[type="submit"]'),cancel=$('#eventCancel');
+ let saving=false;
+ cancel.onclick=closeModal;
+ form.onsubmit=async e=>{
+  e.preventDefault();if(saving)return;
+  const error=form.querySelector('#eventFormError');
+  error.hidden=true;
+  saving=true;save.disabled=true;cancel.disabled=true;
+  try{
+   const payload=eventFormPayload(new FormData(form),event);
+   if(state.user?.id!==ownerId||state.period?.id!==periodId)throw new Error('La période a changé. Rouvre le formulaire.');
+   if(event){
+    const rows=await query('planning_events','update',payload,[['id','eq',event.id],['owner_id','eq',ownerId],['period_id','eq',periodId]]);
+    if(rows.length!==1||String(rows[0].id)!==String(event.id))throw new Error('Modification non confirmée. Actualise le planning.');
+    state.events=state.events.map(item=>String(item.id)===String(event.id)?{...item,...payload}:item);
+   }else{
+    const rows=await query('planning_events','insert',{...payload,owner_id:ownerId,period_id:periodId,status:'upcoming',all_day:false});
+    if(rows.length!==1||!rows[0].id)throw new Error('Création non confirmée. Actualise le planning avant de réessayer.');
+    state.events=[...state.events,rows[0]];
+   }
+   if($('#eventForm')===form)closeModal();
+   render();
+   notify(event?'Événement modifié.':'Événement ajouté.');
+  }catch(err){error.textContent=err.message||'Enregistrement impossible.';error.hidden=false;notify(error.textContent,true);}
+  finally{saving=false;save.disabled=false;cancel.disabled=false;}
+ };
 }
 function bind(){
  $('#planningSettings').addEventListener('submit',e=>{if(e.target.id==='periodForm'){e.preventDefault();createPeriod(e.target)}});
@@ -1212,7 +1264,7 @@ function bind(){
  $('#planningPattern').onchange=e=>{state.weekPattern=e.target.value;render()};
  $$('.planning-tabs button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;render();if(state.tab==='followup'&&state.followupClass&&state.followupLoadedClass!==state.followupClass&&!state.followupLoading)loadFollowupCahier(state.followupClass)});
  window.addEventListener('pagehide',savePlanningNav);window.addEventListener('scroll',()=>{clearTimeout(window.__planningNavTimer);window.__planningNavTimer=setTimeout(savePlanningNav,250)},{passive:true});
- $('#planningEvents').addEventListener('click',e=>{const button=e.target.closest('[data-event-week]');if(button)showEventInWeek(button.dataset.eventWeek)});
+ $('#planningEvents').addEventListener('click',e=>{const edit=e.target.closest('[data-event-edit]');if(edit){editEvent(edit.dataset.eventEdit);return;}const button=e.target.closest('[data-event-week]');if(button)showEventInWeek(button.dataset.eventWeek)});
  $('#planningFollowupClass').addEventListener('change',e=>{state.followupClass=e.target.value;loadFollowupCahier(state.followupClass)});
  $('#planningFollowupFilter').addEventListener('change',e=>{state.followupFilter=e.target.value;renderFollowup()});
  $('#planningRemarksRefresh').addEventListener('click',()=>{void loadRemarks()});
