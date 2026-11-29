@@ -5791,6 +5791,25 @@ function copiesBoardDrafts(ctx){
   }catch(e){return {byStudent:result,warning:'Lecture des brouillons locaux impossible : '+e.message};}
   return {byStudent:result,warning:warnings?warnings+' brouillon(s) local(aux) illisible(s) ou sans élève identifiable : ils ont été conservés.':''};
 }
+async function copiesBoardAssignments(ev,evaluations,classe,members){
+  const type=String(ev.typeEvaluation||'evaluation');
+  const workId=String(ev.evaluationGroupId||ev.id);
+  const subjects=evaluations.map(evalNormalize).filter(subject=>
+    evaluationAppliesToClass(subject,classe)&&Number(subject.chapitre)===Number(ev.chapitre)&&
+    String(subject.typeEvaluation||'evaluation')===type&&!isHistoricalEvaluation(subject)&&
+    String(subject.evaluationGroupId||subject.id)===workId);
+  if(!subjects.some(e=>String(e.id)===String(ev.id)))subjects.push(ev);
+  const ids=new Set(subjects.map(e=>String(e.id)));
+  const assignments=['evaluation','activite','exercice'].includes(type)&&Number(ev.chapitre)>0
+    ? await copiesBoardRead('EvaluationSubjectAssignments','id,eleve_id,evaluation_id,travail_id',q=>q.eq('classe',classe).eq('chapitre',Number(ev.chapitre)))
+    : [];
+  const workAssignments=assignments.filter(a=>ids.has(String(a.evaluation_id))||String(a.travail_id||'')===workId);
+  const databaseFilter=(subjects.length>1||members.length>1)&&workAssignments.length>0;
+  const localIds=members.length>1?questionRunPrefs({evalId:ev.id,classe}).selectedIds:null;
+  const localFilter=!databaseFilter&&Array.isArray(localIds);
+  return {databaseFilter,assignmentFilterEnabled:databaseFilter||localFilter,
+    assignedStudentIds:new Set(databaseFilter?workAssignments.filter(a=>String(a.evaluation_id)===String(ev.id)).map(a=>String(a.eleve_id)):localFilter?localIds.map(String):[])};
+}
 function copiesBoardRows(ctx){
   const drafts=copiesBoardDrafts(ctx),byStudent=new Map(ctx.roster.map(st=>[String(st.id),[]])),unlinked=[];
   const names=new Map();ctx.roster.forEach(st=>{const aliases=new Set([studentDisplayName(st),`${st.prenom||''} ${st.nom||''}`].map(copiesBoardName));aliases.forEach(name=>{if(!names.has(name))names.set(name,[]);names.get(name).push(String(st.id));});});
@@ -5807,15 +5826,14 @@ function copiesBoardRows(ctx){
     const statuses=ctx.absences.filter(a=>String(a.eleve_id)===String(student.id)&&absenceMatches(a,ctx.ev,ctx.members,ctx.classe));
     const status=ctx.absenceError?'':evaluationStudentStatus(statuses);
     const closed=!corr&&(status==='absent'||status==='non_evalue');
-    const local=drafts.byStudent.get(String(student.id))||[];
+    const local=(drafts.byStudent.get(String(student.id))||[]).filter(d=>!ctx.assignmentFilterEnabled||String(d.evalId)===String(ctx.ev.id));
     return {student,corr,saved,status,closed,drafts:local,draft:local[0]||null,unknown:!corr&&!!ctx.absenceError,pending:!corr&&!closed&&!ctx.absenceError,conflict:!!corr&&statuses.length>0};
   });
   const visibleRows = ctx.assignmentFilterEnabled
     ? rows.filter(r =>
         (ctx.assignedStudentIds instanceof Set && ctx.assignedStudentIds.has(String(r.student.id))) ||
         String(r.corr?.evaluation_id || '') === String(ctx.ev.id) ||
-        r.drafts.some(d => String(d.evalId) === String(ctx.ev.id)) ||
-        r.closed || r.unknown
+        r.drafts.some(d => String(d.evalId) === String(ctx.ev.id))
       )
     : rows;
   return {rows:visibleRows,unlinked,warning:drafts.warning};
@@ -5997,45 +6015,16 @@ async function openCorrection(id,classOverride=""){
     await loadBanks();
     const evaluations=await dashboardReadAll('Evaluations','id,titre,classe,total,criteres,exercices,created_at');
     const members=evaluationScopeMembers(ev,evaluations,classe);if(!members.some(e=>String(e.id)===String(ev.id)))members.push(ev);
-    const assignmentFilterEnabled = ["activite", "exercice"].includes(String(ev.typeEvaluation || "evaluation"));
-    // Reconstitue le même travail que dans « Attribuer les sujets » à partir
-    // de l'identifiant de groupe enregistré dans les métadonnées de l'évaluation.
-    const assignmentWorkId = String(ev.evaluationGroupId || `evaluation_${ev.id}`);
-    const workSubjects = evaluations.map(evalNormalize).filter(subject =>
-      evaluationAppliesToClass(subject, classe) &&
-      Number(subject.chapitre) === Number(ev.chapitre) &&
-      String(subject.typeEvaluation || "evaluation") === String(ev.typeEvaluation || "evaluation") &&
-      !isHistoricalEvaluation(subject) &&
-      String(subject.evaluationGroupId || `evaluation_${subject.id}`) === assignmentWorkId
-    );
-    if (!workSubjects.some(subject => String(subject.id) === String(ev.id))) workSubjects.push(ev);
-
-    const [corrections,absenceResult,roster,subjectAssignments]=await Promise.all([
+    const [corrections,absenceResult,roster,assignmentState]=await Promise.all([
       copiesBoardRead('EvaluationCorrections','id,evaluation_id,eleve,eleve_id,resultat,created_at',query=>query.in('evaluation_id',members.map(e=>e.id))),
       copiesBoardRead(ABSENCE_TABLE,'*',query=>query.eq('classe',classe)).then(data=>({data,error:''})).catch(e=>({data:[],error:e.message})),
       copiesBoardRead('Eleves','id,classe,nom,prenom',query=>query.eq('classe',classe)),
-      assignmentFilterEnabled
-        // On lit toutes les attributions de ce chapitre puis on isole le travail
-        // exact avec travail_id / les identifiants de ses versions. Cela récupère
-        // aussi les anciennes lignes dont evaluation_id ne figure plus dans members.
-        ? copiesBoardRead('EvaluationSubjectAssignments','id,eleve_id,evaluation_id,travail_id',query=>query.eq('classe',classe).eq('chapitre',Number(ev.chapitre)))
-        : Promise.resolve([])
+      copiesBoardAssignments(ev,evaluations,classe,members)
     ]);
-    const workSubjectIds = new Set(workSubjects.map(subject => String(subject.id)));
-    const workAssignments = (subjectAssignments || []).filter(assignment =>
-      workSubjectIds.has(String(assignment.evaluation_id)) ||
-      String(assignment.travail_id || '') === assignmentWorkId
-    );
-    // Si le travail ne possède qu'un seul sujet, aucune attribution individuelle
-    // n'est requise. Les copies des sujets multiples, elles, sont filtrées ci-dessous.
-    const hasAssignmentsForWork = assignmentFilterEnabled && workSubjects.length > 1 && workAssignments.length > 0;
-    const assignedStudentIds = new Set(workAssignments
-      .filter(assignment => String(assignment.evaluation_id) === String(ev.id))
-      .map(assignment => String(assignment.eleve_id)));
     if(request!==copiesBoardRequest||loadEvalNav().view!=='correction'||String(loadEvalNav().evaluationId)!==String(id)||String(loadEvalNav().classe)!==classe)return;
     studentsCache=[...studentsCache.filter(st=>String(st.classe||'').trim()!==classe),...roster];
-    const nav=loadEvalNav();copiesBoardState={ev,members,classe,roster:sortStudents(roster),corrections,absences:absenceResult.data,absenceError:absenceResult.error,assignmentFilterEnabled:hasAssignmentsForWork,assignedStudentIds,filter:nav.copiesFilter||'todo',search:nav.copiesSearch||'',openBusy:false};
-    content.innerHTML=`<button type="button" onclick="evalReturnToList()">← Mes évaluations</button><section class="hero" style="margin-top:14px"><span class="eyebrow">${esc(classe)}</span><h2>📝 Copies · ${esc(ev.titre)}</h2><p class="muted">Tous les élèves de la classe, les copies validées, les situations clôturées et les brouillons de cet appareil.</p><div class="row copies-toolbar"><button type="button" class="primary" onclick="pickStudentForCorrection(${jsArg(ev.id)},${jsArg(classe)})">＋ Correction de groupe / choisir les élèves</button><button type="button" class="primary" onclick="questionRunStart()">🎯 Corriger par question</button>${ev && members.length>1&&!hasAssignmentsForWork?'<button type="button" onclick="questionRunStart(true)">Modifier les élèves du sujet</button>':''}<button type="button" onclick="copiesBoardRefresh()">↻ Actualiser</button><button type="button" onclick="openIndicatorReport(${jsArg(ev.id)},${jsArg(classe)})">🎯 Bilan des indicateurs</button><button type="button" onclick="openEvaluationAbsences(${jsArg(ev.id)},${jsArg(classe)})">Absences / non évalués</button><button type="button" onclick="printAllCorrectionGrids(${jsArg(ev.id)})">📥 Grilles validées de ce sujet en PDF</button></div><div id="copiesBoard"></div></section>`;
+    const nav=loadEvalNav();copiesBoardState={ev,members,classe,roster:sortStudents(roster),corrections,absences:absenceResult.data,absenceError:absenceResult.error,...assignmentState,filter:nav.copiesFilter||'todo',search:nav.copiesSearch||'',openBusy:false};
+    content.innerHTML=`<button type="button" onclick="evalReturnToList()">← Mes évaluations</button><section class="hero" style="margin-top:14px"><span class="eyebrow">${esc(classe)}</span><h2>📝 Copies · ${esc(ev.titre)}</h2><p class="muted">${assignmentState.assignmentFilterEnabled?'Élèves affectés à ce sujet, copies validées, situations clôturées et brouillons de cet appareil.':'Tous les élèves de la classe, les copies validées, les situations clôturées et les brouillons de cet appareil.'}</p><div class="row copies-toolbar"><button type="button" class="primary" onclick="pickStudentForCorrection(${jsArg(ev.id)},${jsArg(classe)})">＋ Correction de groupe / choisir les élèves</button><button type="button" class="primary" onclick="questionRunStart()">🎯 Corriger par question</button>${ev && members.length>1&&!assignmentState.databaseFilter?'<button type="button" onclick="questionRunStart(true)">Modifier les élèves du sujet</button>':''}<button type="button" onclick="copiesBoardRefresh()">↻ Actualiser</button><button type="button" onclick="openIndicatorReport(${jsArg(ev.id)},${jsArg(classe)})">🎯 Bilan des indicateurs</button><button type="button" onclick="openEvaluationAbsences(${jsArg(ev.id)},${jsArg(classe)})">Absences / non évalués</button><button type="button" onclick="printAllCorrectionGrids(${jsArg(ev.id)})">📥 Grilles validées de ce sujet en PDF</button></div><div id="copiesBoard"></div></section>`;
     copiesBoardRender();
   }catch(e){if(request===copiesBoardRequest&&(!navigationCommitted||(loadEvalNav().view==='correction'&&String(loadEvalNav().evaluationId)===String(id))))showError(e.message);}
 }
@@ -6248,15 +6237,21 @@ async function pickStudentForCorrection(evalId, selectedClass){
     localStorage.setItem("EVAL_SELECTED_CLASS",currentClass);
   }catch(e){}
 }
-    const students=currentClass?sortStudents(studentsCache.filter(s=>String(s.classe||"").trim()===currentClass)):[];
+    let students=currentClass?sortStudents(studentsCache.filter(s=>String(s.classe||"").trim()===currentClass)):[];
     const existing=await sb.from("EvaluationCorrections").select("id,eleve,eleve_id,resultat").eq("evaluation_id",evalId);
     if(existing.error)throw new Error(existing.error.message);
     const byId=new Map((existing.data||[]).filter(x=>x.eleve_id).map(x=>[String(x.eleve_id),x]));
+    if(currentClass){
+      const active=copiesBoardState;
+      const assignment=active&&String(active.ev.id)===String(evalId)&&active.classe===currentClass
+        ?active:await copiesBoardAssignments(ev,evaluationsCache,currentClass,evaluationScopeMembers(ev,evaluationsCache,currentClass));
+      if(assignment.assignmentFilterEnabled)students=students.filter(st=>assignment.assignedStudentIds.has(String(st.id))||byId.has(String(st.id)));
+    }
     content.innerHTML=`<button onclick="openCorrection('${esc(evalId)}')">← Retour aux copies</button>
       <section class="hero" style="margin-top:14px">
         <span class="eyebrow">${esc(ev.classe||"Correction")}</span>
         <h2>👥 Choisir les élèves à corriger</h2>
-        <p class="muted">Choisis d'abord une classe. Seuls les élèves de cette classe sont affichés. Les élèves sont classés par nom de famille.</p>
+        <p class="muted">Choisis d'abord une classe. Les élèves sont filtrés selon leur sujet lorsqu’une affectation existe, puis classés par nom de famille.</p>
         <div class="editbox" style="margin-top:14px">
           <label for="correctionClass"><strong>Classe à corriger</strong></label>
           <select id="correctionClass" onchange="pickStudentForCorrection('${esc(evalId)}',this.value)" style="width:100%;margin-top:6px">
@@ -6542,17 +6537,19 @@ function questionRunChoose(board,eligible,prefs){
 async function questionRunStart(forceSelection=false){
  const board=copiesBoardState;if(!board||board.openBusy||!document.getElementById('copiesBoard'))return;
  if(board.absenceError){alert('Actualise les statuts d’absence avant de commencer.');return}
- const eligible=(board.rows||[]).filter(row=>!row.status&&!row.closed&&!row.unknown&&!row.conflict&&(!row.corr||String(row.corr.evaluation_id)===String(board.ev.id))&&(!row.corr||String(row.corr.eleve_id)===String(row.student.id))&&!row.drafts.some(d=>d.groupIds?.length||String(d.evalId)!==String(board.ev.id)));
+ const selectionRows=forceSelection&&!board.databaseFilter?copiesBoardRows({...board,assignmentFilterEnabled:false}).rows:(board.rows||[]);
+ const eligible=selectionRows.filter(row=>!row.status&&!row.closed&&!row.unknown&&!row.conflict&&(!row.corr||String(row.corr.evaluation_id)===String(board.ev.id))&&(!row.corr||String(row.corr.eleve_id)===String(row.student.id))&&!row.drafts.some(d=>d.groupIds?.length||String(d.evalId)!==String(board.ev.id)));
  if(!eligible.length){alert('Aucun élève disponible pour ce sujet.');return}
  const run={evalId:board.ev.id,classe:board.classe,students:[],index:0,question:null,questions:[],signature:JSON.stringify(criteriaFromLegacy(board.ev))};
  board.openBusy=true;
  try{
   const prefs=questionRunPrefs(run);let rows=eligible;
-  if(board.members.length>1&&!board.assignmentFilterEnabled){
+  if(board.members.length>1&&!board.databaseFilter){
    let ids=Array.isArray(prefs.selectedIds)?prefs.selectedIds.map(String):null;
    if(forceSelection||!ids||!eligible.some(r=>ids.includes(String(r.student.id)))){
     ids=await questionRunChoose(board,eligible,prefs);if(!ids)return;
-    questionRunPrefsWrite(run,{selectedIds:ids})
+    questionRunPrefsWrite(run,{selectedIds:ids});
+    board.assignmentFilterEnabled=true;board.assignedStudentIds=new Set(ids.map(String));copiesBoardRender();
    }
    rows=eligible.filter(r=>ids.includes(String(r.student.id)))
   }
@@ -10025,7 +10022,13 @@ async function openEvaluationAbsences(evalId,classe){
   try{
     const [evaluations,students,corrections,absences]=await Promise.all([dashboardReadAll('Evaluations','id,titre,classe,total,criteres,exercices,created_at'),dashboardReadAll('Eleves','id,classe,nom,prenom'),dashboardReadAll('EvaluationCorrections','id,evaluation_id,eleve,eleve_id,resultat,created_at'),dashboardReadAll(ABSENCE_TABLE,'*')]);
     const ev=evaluations.map(evalNormalize).find(e=>String(e.id)===String(evalId));if(!ev)throw new Error('Évaluation introuvable.');
-    const members=evaluationScopeMembers(ev,evaluations,classe),roster=sortStudents(students.filter(st=>String(st.classe).trim()===classe));
+    const members=evaluationScopeMembers(ev,evaluations,classe);
+    let roster=sortStudents(students.filter(st=>String(st.classe).trim()===classe));
+    const board=copiesBoardState;
+    if(document.getElementById('copiesBoard')&&board&&String(board.ev.id)===String(evalId)&&board.classe===classe&&board.assignmentFilterEnabled){
+      const visibleIds=new Set(board.rows.map(row=>String(row.student.id)));
+      roster=roster.filter(st=>visibleIds.has(String(st.id)));
+    }
     absencePanelContext={ev,members,roster,classe};
     const summary=scopeStudentSummary(ev,members,roster,corrections,absences,classe);
     const corrected=new Set(roster.filter(st=>![...summary.missing,...summary.absent,...summary.notEvaluated,...summary.retake].some(x=>String(x.id)===String(st.id))).map(st=>String(st.id)));
