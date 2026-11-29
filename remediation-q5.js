@@ -33,7 +33,10 @@
       button.type='button';button.textContent='↻ Remédiation Q5';button.style.margin='6px 0 0';
       button.addEventListener('click',()=>{
         const candidates=students.flatMap(st=>{
-          const single=baseBuild(evals,[st],corrections,assignments,{subjectId:String(ev.id)});
+          const aliasKeys=person=>new Set([studentDisplayName(person),person.nom+' '+person.prenom,person.prenom+' '+person.nom].map(indicatorNameKey).filter(Boolean));
+          const own=aliasKeys(st);
+          const unambiguous=corrections.filter(c=>c.eleve_id||!own.has(indicatorNameKey(c.eleve))||students.filter(other=>aliasKeys(other).has(indicatorNameKey(c.eleve))).length===1);
+          const single=baseBuild(evals,[st],unambiguous,assignments,{subjectId:String(ev.id)});
           const found=single.questions.filter(x=>x.question===q.question&&x.competence===q.competence&&x.subject===q.subject&&x.copies===1);
           return found.length===1?[{st,ratio:found[0].ratioSum}]:[];
         });
@@ -112,6 +115,8 @@
         const crops=[crop(canvas,qr.location,0),crop(canvas,qr.location,16)];
         result.replaceChildren(node('p','Élève identifié : '+(names.get(row.student_id)||row.student_id)));
         const form=editor(result,row,crops);
+        const details=node('details');details.append(node('summary','Afficher la fiche entière pour vérifier le raisonnement'));
+        canvas.style.cssText='display:block;max-width:100%;width:550px;margin:8px 0';details.append(canvas);result.append(details);
         const progress=node('p','Reconnaissance expérimentale des chiffres…');result.append(progress);
         try{
           await ocrLib();
@@ -143,8 +148,8 @@
       fields.forEach(f=>f.addEventListener('input',update));update();
       action(wrap,'Confirmer et enregistrer',async()=>{
         if(fields.some(f=>!f.value.trim())||!reasoning.value)throw Error('Saisir les deux réponses (ou « vide » si aucune) et vérifier le raisonnement.');
-        const {error}=await sb.from(TABLE).update({volume:fields[0].value.trim(),masse:fields[1].value.trim(),reasoning:reasoning.value==='yes',confirmed_at:new Date().toISOString()}).eq('id',row.id);
-        if(error)throw Error(error.message);await refresh();renderHistory();feedback.textContent='Résultat enregistré, note initiale inchangée.';
+        const {error,data}=await sb.from(TABLE).update({volume:fields[0].value.trim(),masse:fields[1].value.trim(),reasoning:reasoning.value==='yes',confirmed_at:new Date().toISOString()}).eq('id',row.id).select('id').single();
+        if(error||!data)throw Error(error?.message||'Enregistrement non confirmé');await refresh();renderHistory();feedback.textContent='Résultat enregistré, note initiale inchangée.';
       });
       return {fields,update};
     }
@@ -170,7 +175,7 @@
     const tl=loc.topLeftCorner,tr=loc.topRightCorner,bl=loc.bottomLeftCorner;
     const a=(tr.x-tl.x)/24,b=(tr.y-tl.y)/24,c=(bl.x-tl.x)/24,d=(bl.y-tl.y)/24;
     const det=a*d-b*c;if(Math.abs(det)<0.01)throw Error('Repérage de la fiche impossible.');
-    const s=9,x=34.5,yy=y+1.5;
+    const s=9,x=90.5,yy=y+1.5;
     const out=node('canvas');out.width=60*s;out.height=11*s;
     const g=out.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,out.width,out.height);
     g.setTransform(s*d/det,-s*b/det,-s*c/det,s*a/det,s*((c*tl.y-d*tl.x)/det-x),s*((b*tl.x-a*tl.y)/det-yy));
@@ -181,8 +186,8 @@
     const html=rows.map(r=>{
       const holder=node('div');new window.QRCode(holder,{text:'SVT-R5:'+r.id,width:256,height:256,correctLevel:window.QRCode.CorrectLevel.M});
       const image=holder.querySelector('canvas')?.toDataURL();if(!image)throw Error('Génération du QR impossible.');
-      return '<article><h2>Remédiation — La marée noire</h2><p><strong>'+escape(names.get(r.student_id)||r.student_id)+'</strong> · '+escape(r.classe)+' · Chapitre 3, question 5</p><p>Le volume total de pétrole déversé est de 25 m³.</p><p><b>1.</b> Convertir ce volume en litres. Indication : 1 m³ = 1 000 L.</p><p>Calcul : ...........................................................................................</p><p><b>2.</b> Sachant qu’un litre de pétrole possède une masse de 0,8 kg, calculer la masse totale de pétrole déversé en kilogrammes à l’aide du tableau de proportionnalité.</p><p>Indique les deux valeurs demandées dans le tableau, en écrivant lisiblement et sans espace entre les chiffres.</p><div class="anchor"><img src="'+image+'" alt="QR"><span class="lab l1">Volume (L) : 1</span><span class="lab l2">Masse (kg) : 0,8</span><div class="ans a1"></div><div class="ans a2"></div></div><p>Calcul : ...........................................................................................</p><p>Phrase de réponse : ...........................................................................</p></article>';
+      return '<article><h2>Remédiation — La marée noire</h2><p><strong>'+escape(names.get(r.student_id)||r.student_id)+'</strong> · '+escape(r.classe)+' · Chapitre 3, question 5</p><p>Le volume total de pétrole déversé est de 25 m³.</p><p><b>1.</b> Convertir ce volume en litres. Indication : 1 m³ = 1 000 L.</p><p>Calcul : ...........................................................................................</p><p><b>2.</b> Sachant qu’un litre de pétrole possède une masse de 0,8 kg, calculer la masse totale de pétrole déversé en kilogrammes à l’aide du tableau de proportionnalité.</p><p>Indique les deux valeurs demandées dans le tableau, en écrivant lisiblement et sans espace entre les chiffres.</p><div class="anchor"><img src="'+image+'" alt="QR"><span class="lab l1">Volume (L)</span><span class="lab l2">Masse (kg)</span><span class="given l1">1</span><span class="given l2">0,8</span><div class="ans a1"></div><div class="ans a2"></div></div><p>Calcul : ...........................................................................................</p><p>Phrase de réponse : ...........................................................................</p></article>';
     }).join('');
-    w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Remédiation Q5</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font:11pt Arial;color:#000;margin:0}article{height:136mm;padding:5mm 4mm;break-inside:avoid;border-bottom:1px dashed #555;overflow:hidden}article:nth-child(2n){break-after:page}h2{font-size:15pt;margin:0 0 3mm}p{margin:2.2mm 0;line-height:1.25}.anchor{position:relative;width:160mm;height:34mm;margin:3mm 0 3mm 4mm}.anchor img{position:absolute;left:0;top:0;width:24mm;height:24mm;image-rendering:pixelated}.lab{position:absolute;left:99mm;font-size:11pt}.l1{top:4mm}.l2{top:20mm}.ans{position:absolute;left:33mm;width:63mm;height:14mm;border:1px solid #000}.a1{top:0}.a2{top:16mm}</style><body>'+html+'</body></html>');w.document.close();await Promise.all(Array.from(w.document.images).map(i=>i.decode().catch(()=>{})));w.focus();w.print();
+    w.document.open();w.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Remédiation Q5</title><style>@page{size:A4;margin:10mm}*{box-sizing:border-box}body{font:11pt Arial;color:#000;margin:0}article{height:136mm;padding:5mm 4mm;break-inside:avoid;border-bottom:1px dashed #555;overflow:hidden}article:nth-child(2n){break-after:page}h2{font-size:15pt;margin:0 0 3mm}p{margin:2.2mm 0;line-height:1.25}.anchor{position:relative;width:160mm;height:34mm;margin:3mm 0 3mm 4mm}.anchor img{position:absolute;left:0;top:0;width:24mm;height:24mm;image-rendering:pixelated}.lab,.given{position:absolute;display:flex;align-items:center;justify-content:center;height:14mm;border:1px solid #000;font-size:11pt}.lab{left:32mm;width:35mm}.given{left:67mm;width:22mm;border-left:0}.l1{top:0}.l2{top:16mm}.ans{position:absolute;left:89mm;width:63mm;height:14mm;border:1px solid #000;border-left:0}.a1{top:0}.a2{top:16mm}</style><body>'+html+'</body></html>');w.document.close();await Promise.all(Array.from(w.document.images).map(i=>i.decode().catch(()=>{})));w.focus();w.print();
   }
 })();
