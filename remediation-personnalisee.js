@@ -149,6 +149,13 @@ async function openPanel(ctx){
  btn(bankBox,'Enregistrer la banque',async()=>{await saveBank();alert('Banque enregistrée.');});
  const controls=node('div');controls.className='row';panel.append(controls);
  const view=node('div');panel.append(view);
+ if(/^6/.test(cl)&&evals.some(e=>Number(e.chapitre)===3&&norm(e.titre).includes('maree noire'))&&window.openRemediationScan){
+  const scanRows=rows.filter(r=>r.excluded||evals.some(e=>String(e.id)===r.evId&&Number(e.chapitre)===3&&norm(e.titre).includes('maree noire')));
+  btn(controls,'📷 Remédiation à scanner',()=>window.openRemediationScan({panel,rows:scanRows,names,cl,cap,limit,strategy,
+    store:payload=>store('scan:'+cl,payload),
+    load:async()=>{const r=await db().select('payload').eq('group_key',group).eq('scope','scan:'+cl).maybeSingle();if(r.error)throw Error(r.error.message);return r.data?.payload||null;}
+  }));
+ }
  btn(controls,'Générer les parcours',async()=>{
   if(session&&session.plans.some(p=>p.done)){if(!confirm('Remplacer le plan courant et ses validations ? Les notes initiales ne seront pas modifiées.'))return;}
   await saveBank();
