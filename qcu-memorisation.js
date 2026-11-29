@@ -186,7 +186,7 @@ async function openSeatEditor(){
   $("qmSeatClose").onclick=()=>{if(canLeave())d.close();};
   d.addEventListener("cancel",e=>{if(!canLeave())e.preventDefault();});
   d.addEventListener("close",()=>d.remove(),{once:true});
-  const initial=$("qmCorrectionClass")?.value||$("qmPermanentClass")?.value||"";
+  const initial=document.querySelector("#qmClassChoices input:checked")?.value||$("qmCorrectionClass")?.value||$("qmPermanentClass")?.value||"";
   if(classes.includes(initial)){sel.value=initial;sel.onchange();}
 }
 
@@ -231,7 +231,7 @@ async function ritualHistory(classe,date){
 function uniqueRitual(rows,roster,subs){
   const counts=new Map(),valid=new Set(subs.map(s=>String(s.id)));
   for(const a of rows){if(!valid.has(String(a.sujet_id)))return false;const k=String(a.eleve_id);counts.set(k,(counts.get(k)||0)+1);}
-  return subs.length>=4&&roster.length>0&&roster.every(st=>counts.get(String(st.id))===1)&&[...counts.values()].every(n=>n===1);
+  return subs.length>=4&&counts.size>0&&[...counts.values()].every(n=>n===1);
 }
 
 async function ritualRows(){
@@ -254,7 +254,7 @@ async function renderRitualRoster(){
   try{
     const rows=await ritualRows(),map=new Map(rows.map(a=>[String(a.eleve_id),a]));if(session?.id!==sid)return;
     host.innerHTML=`<h4>Attributions du rituel · ${rows.filter(a=>a.statut==="corrige").length} corrigée(s)</h4><p class="muted">Le QR identifie le sujet. Tu peux modifier les attributions avant le scan.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${students.map(st=>{
-      const a=map.get(String(st.id));if(!a)return "";
+      const a=map.get(String(st.id));if(!a)return `<div style="padding:8px;border:1px solid #ddd;border-radius:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><p>Non attribué à cette session.</p></div>`;
       return `<div style="border:1px solid #ddd;border-radius:8px;padding:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><select aria-label="Sujet" data-ritual-sub="${esc(a.id)}" ${a.statut!=="attribue"||camera||currentScan?"disabled":""}>${subjects.map(sub=>`<option value="${esc(sub.id)}" ${String(sub.id)===String(a.sujet_id)?"selected":""}>Sujet ${esc(sub.code)}</option>`).join("")}</select><select aria-label="Présence" data-ritual-status="${esc(a.id)}" ${a.statut==="corrige"||camera||currentScan?"disabled":""}><option value="attribue" ${a.statut==="attribue"?"selected":""}>Présent</option><option value="absent" ${a.statut==="absent"?"selected":""}>Absent</option>${a.statut==="corrige"?'<option value="corrige" selected>Corrigé</option>':""}</select></div>`;
     }).join("")}</div>`;
     const edit=async(id,patch)=>{
@@ -311,9 +311,10 @@ async function projectRitual(){
     card.innerHTML = `<span class="tag">Mémorisation active</span>
       <h3>QCU — Banque et sessions</h3>
       <p class="muted">Questions par niveau et chapitre, sujets modulables et suivi individuel.</p>
-      <button class="primary" type="button" id="qcuMemoOpen">Ouvrir le module</button>`;
+      <button class="primary" type="button" id="qcuMemoOpen">Ouvrir le module</button> <button type="button" id="qcuSeatOpen">Plans de classe</button>`;
     grid.appendChild(card);
     $("qcuMemoOpen").onclick = open;
+    $("qcuSeatOpen").onclick = async ()=>{await open();if($("qmSeatManager"))await openSeatEditor();};
   }
 
   async function open() {
