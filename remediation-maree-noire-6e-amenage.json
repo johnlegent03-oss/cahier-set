@@ -7,33 +7,39 @@
   "exercises": [
     {
       "question": 1,
-      "prompt": "a. Définir la masse : ........................................\nb. Indiquer l’unité officielle de la masse : ........................",
-      "correction": "a. Quantité de matière. b. Kilogramme (kg), unité de base du SI ; vérifier l’unité prévue dans la grille."
+      "points": 2.25,
+      "prompt": "a. Définir la masse.\n........................................................................\n\nb. Entourer l’unité de masse.\nlitre            mètre cube            gramme",
+      "correction": "a. La masse représente la quantité de matière. b. Gramme (g), conformément aux choix proposés et à la grille. L’unité de base du SI est le kilogramme."
     },
     {
       "question": 2,
-      "prompt": "a. Définir le volume : ........................................\nb. Écrire les deux unités de volume étudiées : ........................ et ........................",
-      "correction": "a. Espace occupé par la matière. b. Litre (L) et mètre cube (m³)."
+      "points": 2.25,
+      "prompt": "a. Définir le volume.\n........................................................................\n\nb. Entourer les deux unités de volume.\nmètre cube            gramme            litre",
+      "correction": "a. Le volume est l’espace occupé par la matière. b. Mètre cube et litre."
     },
     {
       "question": 3,
-      "prompt": "a. Convertir en millilitres.\n3 L = ........ mL     4 L = ........ mL     6 L = ........ mL\nb. Convertir en grammes.\n2,4 kg = ........ g     3,2 kg = ........ g     4,8 kg = ........ g",
-      "correction": "3 000 mL ; 4 000 mL ; 6 000 mL ; 2 400 g ; 3 200 g ; 4 800 g."
+      "points": 4.25,
+      "prompt": "a. Convertir les volumes en millilitres. Écrire les résultats avec leur unité.\n3 L = ................     4 L = ................     6 L = ................\n\nb. Convertir les masses en grammes. Écrire les résultats avec leur unité.\n2,4 kg = ................     3,2 kg = ................     4,8 kg = ................",
+      "correction": "a. 3 000 mL ; 4 000 mL ; 6 000 mL. b. 2 400 g ; 3 200 g ; 4 800 g. Correspondance des indicateurs numériques : 1→3 L ; 2→4 L ; 5→6 L ; 0,8→2,4 kg ; 1,6→3,2 kg ; 4→4,8 kg. Vérifier les unités et les six conversions."
     },
     {
       "question": 4,
-      "prompt": "a. Compléter les multiplicateurs.\n| Volume (L) | 2 | 4 | × … |\n| Masse (kg) | 1,6 | 3,2 | × … |\n\n| Volume (L) | 2 | 10 | × … |\n| Masse (kg) | 1,6 | 8 | × … |\n\nb. La masse est-elle proportionnelle au volume ? ☐ Oui   ☐ Non\nc. Justifier en une phrase : ........................................",
-      "correction": "a. ×2 sur les deux lignes du premier tableau ; ×5 sur les deux lignes du second. b. Oui. c. Les mêmes multiplicateurs sont appliqués aux masses et aux volumes."
+      "points": 2.75,
+      "prompt": "a. Compléter la masse manquante et les multiplicateurs. Tracer les flèches correspondantes.\nTableau 1\n| Volume (L) | 2 | 6 | × … |\n| Masse (kg) | 1,6 | … | × … |\n\nTableau 2\n| Volume (L) | 2 | 10 | × … |\n| Masse (kg) | 1,6 | 8 | × … |\n\nb. Indiquer si la masse du pétrole est proportionnelle à son volume.\n........................................................................",
+      "correction": "Tableau 1 : ×3 sur les deux lignes ; masse 4,8 kg. Tableau 2 : ×5 sur les deux lignes. Conclusion : la masse du pétrole est proportionnelle au volume. Le premier tableau de remédiation remplace volontairement les valeurs 21,6 et 17,28 de la grille originale, pour tester la détermination du multiplicateur et de la masse sans reproduire l’anomalie de mise en page. Valider séparément les trois indicateurs de qualité correspondants."
     },
     {
       "question": 5,
-      "prompt": "Le volume total de pétrole répandu est de 25 m³.\na. Convertir en litres (1 m³ = 1 000 L).\n25 m³ = ................ L\nb. Compléter le tableau et les multiplicateurs.\n| Volume (L) | 5 | … | × … |\n| Masse (kg) | 4 | … | × … |\nc. Indiquer la masse totale : ................ kg.",
-      "correction": "a. 25 000 L. b. ×5 000 aux deux lignes ; 25 000 L et 20 000 kg. c. 20 000 kg. L’aide commune sur les unités est fournie."
+      "points": 4.75,
+      "prompt": "Le volume total de pétrole répandu est de 25 m³.\na. Convertir en litres. Indication : 1 m³ = 1 000 L.\n25 m³ = ........................................\n\nb. Compléter le tableau et les deux multiplicateurs.\n| Volume (L) | 5 | … | × … |\n| Masse (kg) | 4 | … | × … |\nCalcul : ........................................................\n\nc. Indiquer la masse totale de pétrole en kilogrammes.\n........................................................................",
+      "correction": "a. 25 000 L. b. ×5 000 aux deux lignes ; 25 000 L et 20 000 kg ; 4 × 5 000 = 20 000. c. 20 000 kg. Vérifier les unités écrites et le calcul détaillé. L’équivalence est fournie à tous."
     },
     {
       "question": 6,
-      "prompt": "Document 1 : 2 L de pétrole ont une masse de 1 600 g ; 2 L d’eau de mer ont une masse de 2 060 g.\nDocument 2 : après agitation, des gouttes de pétrole sont visibles dans l’eau de mer. Après repos, on observe une couche de pétrole au-dessus de l’eau de mer.\na. Indiquer le nombre de couches après repos : …\nb. Cocher : ☐ homogène   ☐ hétérogène\nc. Cocher : ☐ miscibles   ☐ non miscibles\nd. Compléter le tableau à partir du document 1.\n| Liquide | Volume | Masse |\n| Pétrole | 2 000 mL | … g |\n| Eau de mer | 2 000 mL | … g |\ne. Expliquer en une ou deux phrases la position du pétrole.",
-      "correction": "a. Deux. b. Hétérogène. c. Non miscibles. d. 1 600 g et 2 060 g. e. Pour un même volume, le pétrole a une masse plus faible que l’eau de mer : il se place au-dessus."
+      "points": 3.75,
+      "prompt": "Document 1 – Mesures des scientifiques\n| Liquide | Volume (L) | Masse (kg) |\n| Pétrole | 2 | 1,6 |\n| Eau de mer | 2 | 2,06 |\nDocument 2 – Les scientifiques agitent les deux liquides. Après repos, ils observent deux couches : le pétrole au-dessus de l’eau de mer.\na. Entourer la bonne réponse : le mélange est homogène / hétérogène.\n\nb. Entourer la bonne réponse : les liquides sont miscibles / non miscibles.\n\nc. Compléter le tableau à partir du document 1 en convertissant les masses en grammes.\n| Liquide | Volume | Masse |\n| Pétrole | 2 000 mL | … g |\n| Eau de mer | 2 000 mL | … g |\n\nd. Expliquer en une ou deux phrases la position du pétrole.\n........................................................................",
+      "correction": "a. Hétérogène. b. Non miscibles. c. 1 600 g et 2 060 g. d. Pour un même volume, le pétrole a une masse plus faible que l’eau de mer ; il se place au-dessus. Valider les deux masses séparément, le choix des valeurs, la mobilisation des documents et les quatre sous-questions."
     }
   ]
 }
