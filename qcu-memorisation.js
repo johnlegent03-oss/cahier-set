@@ -50,12 +50,23 @@
   let editingMemoId = null;
   let assigningMemo = null;
   let qcuImportPreview = null;
+function standardSeatPlan(ids=[]){
+  const seats=Array.from({length:36},(_,i)=>i%9===4?"#":"");
+  let n=0;for(let i=0;i<seats.length;i++)if(seats[i]!=="#"&&n<ids.length)seats[i]=String(ids[n++]);
+  return {rows:4,cols:9,seats,template:"4-allee-4"};
+}
+
+function fixedAisle(plan,i){return plan?.template==="4-allee-4"&&i%9===4;}
+
+function seatGridColumns(plan,min=88){return plan.template==="4-allee-4"?`repeat(4,minmax(${min}px,1fr)) minmax(25px,0.35fr) repeat(4,minmax(${min}px,1fr))`:`repeat(${plan.cols},minmax(${min}px,1fr))`;}
+
 function seatKey(classe){return "svt-qcu-plan-v1:"+window.qcuMemoUserId+":"+classe;}
 
 function normalizePlan(p,roster){
   if(!p||!Number.isInteger(p.rows)||!Number.isInteger(p.cols)||p.rows<1||p.rows>12||p.cols<1||p.cols>12||!Array.isArray(p.seats)||p.seats.length!==p.rows*p.cols)return null;
   const ids=new Set(roster.map(st=>String(st.id))),seen=new Set();
-  return {rows:p.rows,cols:p.cols,seats:p.seats.map(v=>{if(v==="#")return "#";if(typeof v!=="string"||!ids.has(v)||seen.has(v))return "";seen.add(v);return v;})};
+  const fixed=p.template==="4-allee-4"&&p.rows===4&&p.cols===9;
+  return {rows:p.rows,cols:p.cols,...(fixed?{template:"4-allee-4"}:{}),seats:p.seats.map((v,i)=>{if(fixed&&i%9===4)return "#";if(v==="#")return "#";if(typeof v!=="string"||!ids.has(v)||seen.has(v))return "";seen.add(v);return v;})};
 }
 
 function readSeatPlan(classe,roster){
@@ -139,13 +150,14 @@ async function openSeatEditor(){
     if(!plan)return;
     const names=new Map(roster.map(st=>[String(st.id),`${st.prenom||""} ${st.nom||""}`.trim()]));
     const unplaced=roster.filter(st=>!plan.seats.includes(String(st.id)));
-    body.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0"><label>Rangées <input id="qmSeatRows" type="number" min="1" max="12" value="${plan.rows}" style="width:65px"></label><label>Colonnes <input id="qmSeatCols" type="number" min="1" max="12" value="${plan.cols}" style="width:65px"></label><button id="qmSeatResize">Adapter la salle</button><button id="qmSeatFill">Placer les élèves restants</button><button id="qmSeatSave" class="primary">Enregistrer le plan</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="qmSeatEmpty" ${selected===""?'aria-pressed="true"':""}>Libérer une place</button><button id="qmSeatAisle" ${selected==="#"?'aria-pressed="true"':""}>Créer une allée / neutraliser</button><button id="qmSeatSwap">Déplacer / échanger</button><button id="qmSeatExport">Exporter le plan</button><label>Importer <input id="qmSeatImport" type="file" accept=".json,application/json" style="max-width:200px"></label></div><p><strong>${roster.length-unplaced.length}/${roster.length} élèves placés.</strong> ${selected!==null?"Sélection : "+esc(selected==="#"?"allée":selected===""?"place vide":names.get(selected)||"") : place!==null?"Choisis la place de destination.":"Choisis un élève ou une place."}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${roster.map(st=>{const id=String(st.id),placed=plan.seats.includes(id);return `<button data-seat-student="${esc(id)}" aria-pressed="${selected===id}" style="border:1px solid ${selected===id?"#1d4ed8":"#bbb"};background:${selected===id?"#dbeafe":placed?"#e8f1e8":"#fff4cf"};color:#172033">${esc(names.get(id))}${placed?" ✓":""}</button>`;}).join("")}</div><div style="text-align:center;background:#e2e8f0;border-radius:6px;padding:8px;margin:12px 0;font-weight:bold">TABLEAU / BUREAU</div><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(${plan.cols},minmax(88px,1fr));gap:7px;min-width:${plan.cols*95}px">${plan.seats.map((v,i)=>`<button data-seat-index="${i}" style="min-height:62px;padding:5px;white-space:normal;color:#172033;border:2px ${v==="#"?"dashed":"solid"} ${place===i?"#2563eb":"#cbd5e1"};background:${v==="#"?"#e2e8f0":v?"#e0f2fe":"#fff"}"><small>${Math.floor(i/plan.cols)+1}.${i%plan.cols+1}</small><div>${esc(v==="#"?"Allée":v?names.get(v):"Libre")}</div></button>`).join("")}</div></div>`;
+    body.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0"><button id="qmSeatStandard" type="button">Modèle salle : 4 + allée + 4</button><button id="qmSeatCustom" type="button" ${plan.template?"":"disabled"}>Disposition personnalisée</button><label>Rangées <input id="qmSeatRows" ${plan.template?"disabled":""} type="number" min="1" max="12" value="${plan.rows}" style="width:65px"></label><label>Colonnes <input id="qmSeatCols" ${plan.template?"disabled":""} type="number" min="1" max="12" value="${plan.cols}" style="width:65px"></label><button id="qmSeatResize" ${plan.template?"disabled":""}>Adapter la salle</button><button id="qmSeatFill">Placer les élèves restants</button><button id="qmSeatSave" class="primary">Enregistrer le plan</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="qmSeatEmpty" ${selected===""?'aria-pressed="true"':""}>Libérer une place</button><button id="qmSeatAisle" ${selected==="#"?'aria-pressed="true"':""}>Créer une allée / neutraliser</button><button id="qmSeatSwap">Déplacer / échanger</button><button id="qmSeatExport">Exporter le plan</button><label>Importer <input id="qmSeatImport" type="file" accept=".json,application/json" style="max-width:200px"></label></div><p>${plan.template?"4 rangées · 32 places · allée centrale fixe. ":""}<strong>${roster.length-unplaced.length}/${roster.length} élèves placés.</strong> ${plan.template&&roster.length>32?"Effectif supérieur à 32 : passe en disposition personnalisée pour ajouter des places.":""} ${selected!==null?"Sélection : "+esc(selected==="#"?"allée":selected===""?"place vide":names.get(selected)||"") : place!==null?"Choisis la place de destination.":"Choisis un élève ou une place."}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${roster.map(st=>{const id=String(st.id),placed=plan.seats.includes(id);return `<button data-seat-student="${esc(id)}" aria-pressed="${selected===id}" style="border:1px solid ${selected===id?"#1d4ed8":"#bbb"};background:${selected===id?"#dbeafe":placed?"#e8f1e8":"#fff4cf"};color:#172033">${esc(names.get(id))}${placed?" ✓":""}</button>`;}).join("")}</div><div style="text-align:center;background:#e2e8f0;border-radius:6px;padding:8px;margin:12px 0;font-weight:bold">TABLEAU / BUREAU</div><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:${seatGridColumns(plan)};gap:7px;min-width:${plan.template?800:plan.cols*95}px">${plan.seats.map((v,i)=>`<button data-seat-index="${i}" ${fixedAisle(plan,i)?"disabled aria-label=\"Allée centrale\"":""} style="min-height:62px;padding:5px;white-space:normal;color:#172033;border:2px ${v==="#"?"dashed":"solid"} ${place===i?"#2563eb":"#cbd5e1"};background:${v==="#"?"#e2e8f0":v?"#e0f2fe":"#fff"}"><small>${fixedAisle(plan,i)?"":Math.floor(i/plan.cols)+1+"."+(plan.template&&i%9>4?i%9:i%plan.cols+1)}</small><div>${esc(v==="#"?"Allée":v?names.get(v):"Libre")}</div></button>`).join("")}</div></div>`;
     body.querySelectorAll("[data-seat-student]").forEach(b=>b.onclick=()=>{selected=b.dataset.seatStudent;place=null;redraw();});
     $("qmSeatEmpty").onclick=()=>{selected="";place=null;redraw();};
     $("qmSeatAisle").onclick=()=>{selected="#";place=null;redraw();};
     $("qmSeatSwap").onclick=()=>{selected=null;place=null;redraw();};
     body.querySelectorAll("[data-seat-index]").forEach(b=>b.onclick=()=>{
       const i=Number(b.dataset.seatIndex);
+      if(fixedAisle(plan,i))return;
       if(selected!==null){
         const old=plan.seats.indexOf(selected);
         if(selected&&selected!=="#"&&old>=0&&old!==i)plan.seats[old]=plan.seats[i]==="#"?"":plan.seats[i];
@@ -153,7 +165,15 @@ async function openSeatEditor(){
       }else if(place===null){place=i;}else{[plan.seats[place],plan.seats[i]]=[plan.seats[i],plan.seats[place]];place=null;dirty=true;}
       redraw();
     });
+    $("qmSeatStandard").onclick=()=>{
+      if(plan.template==="4-allee-4")return;
+      const ids=plan.seats.filter(v=>v&&v!=="#");
+      if(ids.length&&!confirm("Appliquer le modèle 4 + allée + 4 ? Les élèves déjà placés seront conservés dans leur ordre de lecture, dans la limite de 32 places."))return;
+      plan=standardSeatPlan(ids);selected=null;place=null;dirty=true;redraw();
+    };
+    $("qmSeatCustom").onclick=()=>{if(!plan.template)return;delete plan.template;selected=null;place=null;dirty=true;redraw();};
     $("qmSeatResize").onclick=()=>{
+      if(plan.template)return;
       const rows=Number($("qmSeatRows").value),cols=Number($("qmSeatCols").value);
       if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows>12||cols>12)return alert("Choisis entre 1 et 12 rangées et colonnes.");
       const next=Array(rows*cols).fill("");
@@ -180,7 +200,7 @@ async function openSeatEditor(){
     try{
       const {data,error}=await db.from("Eleves").select("id,nom,prenom,classe").eq("classe",next).order("nom").order("prenom");
       if(error)throw error;if(!d.isConnected)return;
-      roster=data||[];plan=readSeatPlan(next,roster)||{rows:Math.max(1,Math.ceil(roster.length/6)),cols:6,seats:Array(Math.max(1,Math.ceil(roster.length/6))*6).fill("")};redraw();msg.textContent="Sauvegarde dans ce navigateur ; export possible pour transférer le plan.";
+      roster=data||[];plan=readSeatPlan(next,roster)||standardSeatPlan();redraw();msg.textContent="Sauvegarde dans ce navigateur ; export possible pour transférer le plan.";
     }catch(e){msg.textContent="Chargement impossible : "+e.message;}finally{loading=false;sel.disabled=false;}
   };
   $("qmSeatClose").onclick=()=>{if(canLeave())d.close();};
@@ -192,9 +212,9 @@ async function openSeatEditor(){
 
 function seatProjection(plan,rows,students,subjects,colors){
   const map=new Map(students.map(st=>[String(st.id),st])),attrs=new Map(rows.map(a=>[String(a.eleve_id),a]));
-  return `<p style="text-align:center;background:#e2e8f0;padding:7px;border-radius:5px;font-weight:bold">TABLEAU / BUREAU</p><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(${plan.cols},minmax(75px,1fr));gap:7px">${plan.seats.map(id=>{
+  return `<p style="text-align:center;background:#e2e8f0;padding:7px;border-radius:5px;font-weight:bold">TABLEAU / BUREAU</p><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:${seatGridColumns(plan,75)};gap:7px">${plan.seats.map(id=>{
     const st=map.get(id),a=attrs.get(id),i=subjects.findIndex(sub=>String(sub.id)===String(a?.sujet_id));
-    if(!st||!a||a.statut==="absent"||i<0)return `<div style="min-height:48px;background:${id==="#"?"#e2e8f0":"#f8fafc"};border:1px dashed #cbd5e1;border-radius:7px"></div>`;
+    if(!st||!a||a.statut==="absent"||i<0)return id==="#"?`<div aria-label="Allée" style="min-height:48px"></div>`:`<div style="min-height:48px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:7px"></div>`;
     return `<div style="text-align:center;padding:5px;background:${colors[i%colors.length]};border-radius:7px;color:#172033"><strong style="font-size:clamp(19px,3vw,38px)">Sujet ${esc(subjects[i].code)}</strong><div style="font-size:clamp(12px,1.4vw,21px)">${esc(st.prenom)} ${esc(st.nom)}</div></div>`;
   }).join("")}</div></div>`;
 }
