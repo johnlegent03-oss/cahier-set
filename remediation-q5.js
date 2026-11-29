@@ -6,7 +6,7 @@
   const TABLE='evaluation_remediation_q5';
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const number=s=>{const t=String(s??'').trim().replace(/\s/g,'').replace(',','.');return /^\d+(?:\.\d+)?$/.test(t)?Number(t):null;};
-  const isPilot=(q,cl)=>q.question===5&&!q.transversal&&/^6/.test(cl)&&norm(q.subject).includes('maree noire');
+  const isPilot=(q,cl)=>q.question===5&&!q.transversal&&/^6/.test(cl)&&norm(q.subject).includes('maree noire')&&!/ulis|amenag/.test(norm(q.subject));
   let capture=null, ticket=0;
   window.buildIndicatorReport=function(...args){
     const result=baseBuild.apply(this,args);
