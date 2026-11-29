@@ -49,6 +49,103 @@
   let editingMemoId = null;
   let assigningMemo = null;
   let qcuImportPreview = null;
+function ritualPicks(roster,sets,history=new Map()){
+  const n=sets.length,base=Math.floor(roster.length/n),extra=roster.length%n;
+  const extraSlots=new Set(shuffle(Array.from({length:n},(_,i)=>i)).slice(0,extra));
+  const slots=Array.from({length:n},(_,i)=>base+Number(extraSlots.has(i))),out=new Map();
+  for(const st of shuffle(roster)){
+    const seen=history.get(String(st.id))||new Map();
+    const ranked=shuffle(Array.from({length:n},(_,i)=>i).filter(i=>slots[i]>0)).map(i=>({i,score:sets[i].reduce((sum,q)=>sum+(seen.get(String(q.id))||0),0)})).sort((a,b)=>a.score-b.score||slots[b.i]-slots[a.i]);
+    const i=ranked[0].i;slots[i]--;out.set(String(st.id),i);
+  }
+  return out;
+}
+
+async function ritualHistory(classe,date){
+  const db=client(),user=window.qcuMemoUserId,history=new Map();
+  const {data:ses,error:se}=await db.from("qcu_sessions").select("id").eq("created_by",user).eq("classe",classe).lte("date_qcu",date);
+  if(se)throw se;
+  for(const x of ses||[]){
+    const {data:attrs,error:ae}=await db.from("qcu_attributions").select("eleve_id,sujet_id").eq("session_id",x.id).eq("statut","corrige");
+    if(ae)throw ae;if(!attrs?.length)continue;
+    const {data:qs,error:qe}=await db.from("qcu_sujet_questions").select("sujet_id,question_id").in("sujet_id",[...new Set(attrs.map(a=>a.sujet_id))]);
+    if(qe)throw qe;
+    for(const a of attrs){
+      const k=String(a.eleve_id);if(!history.has(k))history.set(k,new Map());const seen=history.get(k);
+      for(const q of qs||[])if(q.question_id&&String(q.sujet_id)===String(a.sujet_id)){const id=String(q.question_id);seen.set(id,(seen.get(id)||0)+1);}
+    }
+  }
+  return history;
+}
+
+function uniqueRitual(rows,roster,subs){
+  const counts=new Map(),valid=new Set(subs.map(s=>String(s.id)));
+  for(const a of rows){if(!valid.has(String(a.sujet_id)))return false;const k=String(a.eleve_id);counts.set(k,(counts.get(k)||0)+1);}
+  return subs.length>=4&&roster.length>0&&roster.every(st=>counts.get(String(st.id))===1)&&[...counts.values()].every(n=>n===1);
+}
+
+async function ritualRows(){
+  const sid=session?.id;if(!sid)return [];
+  const {data,error}=await client().from("qcu_attributions").select("id,eleve_id,sujet_id,statut").eq("session_id",sid);
+  if(error)throw error;if(session?.id!==sid)throw Error("La session a changé.");return data||[];
+}
+
+function clearRitual(){
+  $("qmRitualProjection")?.close();
+  if($("qmRitualButton"))$("qmRitualButton").disabled=true;
+  if(session)session.ritual=false;
+  stopCamera();currentScan=null;
+  if($("qmReview"))$("qmReview").innerHTML="";
+  if($("qmSubjectRoster"))$("qmSubjectRoster").innerHTML="";
+}
+
+async function renderRitualRoster(){
+  const sid=session?.id,host=$("qmSubjectRoster");if(!host||!session?.ritual)return;
+  try{
+    const rows=await ritualRows(),map=new Map(rows.map(a=>[String(a.eleve_id),a]));if(session?.id!==sid)return;
+    host.innerHTML=`<h4>Attributions du rituel · ${rows.filter(a=>a.statut==="corrige").length} corrigée(s)</h4><p class="muted">Le QR identifie le sujet. Tu peux modifier les attributions avant le scan.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${students.map(st=>{
+      const a=map.get(String(st.id));if(!a)return "";
+      return `<div style="border:1px solid #ddd;border-radius:8px;padding:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><select aria-label="Sujet" data-ritual-sub="${esc(a.id)}" ${a.statut!=="attribue"||camera||currentScan?"disabled":""}>${subjects.map(sub=>`<option value="${esc(sub.id)}" ${String(sub.id)===String(a.sujet_id)?"selected":""}>Sujet ${esc(sub.code)}</option>`).join("")}</select><select aria-label="Présence" data-ritual-status="${esc(a.id)}" ${a.statut==="corrige"||camera||currentScan?"disabled":""}><option value="attribue" ${a.statut==="attribue"?"selected":""}>Présent</option><option value="absent" ${a.statut==="absent"?"selected":""}>Absent</option>${a.statut==="corrige"?'<option value="corrige" selected>Corrigé</option>':""}</select></div>`;
+    }).join("")}</div>`;
+    const edit=async(id,patch)=>{
+      const a=rows.find(x=>String(x.id)===id);if(!a||session?.id!==sid||camera||currentScan||a.statut==="corrige")return;
+      try{
+        const {data:ans,error:ae}=await client().from("qcu_reponses").select("attribution_id").eq("attribution_id",id).limit(1);
+        if(ae)throw ae;if(ans?.length)throw Error("Des réponses existent déjà.");
+        const {data,error}=await client().from("qcu_attributions").update(patch).eq("id",id).eq("session_id",sid).eq("statut",a.statut).select("id").maybeSingle();
+        if(error||!data)throw Error(error?.message||"Attribution modifiée entre-temps.");
+      }catch(e){alert("Modification impossible : "+e.message);}
+      await renderRitualRoster();
+    };
+    host.querySelectorAll("[data-ritual-sub]").forEach(el=>el.onchange=()=>edit(el.dataset.ritualSub,{sujet_id:el.value}));
+    host.querySelectorAll("[data-ritual-status]").forEach(el=>el.onchange=()=>edit(el.dataset.ritualStatus,{statut:el.value}));
+  }catch(e){host.textContent="Impossible de charger les attributions : "+e.message;}
+}
+
+async function projectRitual(){
+  if(!session?.ritual||$("qmRitualProjection"))return;
+  try{
+    const rows=await ritualRows(),map=new Map(students.map(st=>[String(st.id),st])),colors=["#dbeafe","#dcfce7","#fef3c7","#f3e8ff","#ffedd5","#cffafe","#fce7f3","#e2e8f0"];
+    const d=document.createElement("dialog");d.id="qmRitualProjection";d.style.cssText="width:98vw;height:96vh;max-width:none;max-height:none;border:0;border-radius:12px;background:white;color:#172033;padding:18px;box-sizing:border-box";
+    d.innerHTML=`<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0;font-size:clamp(24px,3vw,44px)">Rituel QCU · ${esc(session.classe)}</h2><p style="font-size:clamp(16px,2vw,26px)">Prenez votre sujet et préparez votre carte individuelle.</p></div><div style="text-align:center"><div id="qmRitualClock" style="font-size:clamp(32px,5vw,70px);font-weight:bold;font-variant-numeric:tabular-nums">03:00</div><button id="qmRitualStart">Démarrer</button> <button id="qmRitualReset">Réinitialiser</button></div></header><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${subjects.length>8?130:190}px,1fr));gap:10px;margin:14px 0">${subjects.map((sub,i)=>{
+      const list=rows.filter(a=>a.statut!=="absent"&&String(a.sujet_id)===String(sub.id)).map(a=>map.get(String(a.eleve_id))).filter(Boolean).sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),"fr")||String(a.nom).localeCompare(String(b.nom),"fr"));
+      return `<section style="background:${colors[i%colors.length]};padding:10px;border-radius:10px;text-align:center;color:#172033"><h3 style="font-size:clamp(22px,3vw,40px);margin:0 0 5px">Sujet ${esc(sub.code)}</h3>${list.map(st=>`<div style="font-size:clamp(16px,2vw,26px);line-height:1.25">${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")||"—"}</section>`;
+    }).join("")}</div><button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Passer au scan</button> <button id="qmRitualClose">Fermer</button>`;
+    document.body.appendChild(d);let remaining=180,end=0,timer=null;
+    const clock=$("qmRitualClock"),start=$("qmRitualStart");
+    const show=()=>{clock.textContent=String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");};
+    const pause=()=>{if(timer!==null)clearInterval(timer);timer=null;start.textContent=remaining?"Reprendre":"Terminé";};
+    const tick=()=>{remaining=Math.max(0,Math.ceil((end-Date.now())/1000));show();if(!remaining){pause();clock.textContent="Temps écoulé";start.disabled=true;}};
+    start.onclick=()=>{if(timer!==null){tick();pause();return;}if(!remaining)return;end=Date.now()+remaining*1000;start.textContent="Pause";timer=setInterval(tick,200);};
+    $("qmRitualReset").onclick=()=>{pause();remaining=180;start.disabled=false;start.textContent="Démarrer";show();};
+    $("qmRitualFull").onclick=()=>{if(document.fullscreenElement===d)document.exitFullscreen?.();else d.requestFullscreen?.().catch(()=>{});};
+    $("qmRitualClose").onclick=()=>d.close();
+    $("qmRitualScan").onclick=()=>{d.close();$("qmCameraStart").scrollIntoView({block:"center"});};
+    d.addEventListener("close",()=>{pause();if(document.fullscreenElement===d)document.exitFullscreen?.().catch(()=>{});d.remove();},{once:true});
+    d.showModal();
+  }catch(e){alert("Projection impossible : "+e.message);}
+}
+
 
   function addCard() {
     const main = document.querySelector("main#content");
@@ -155,7 +252,7 @@
           <label style="display:block;margin-top:12px">Date de réalisation du QCU
             <input type="date" id="qmQcuDate" style="display:block;max-width:220px;margin-top:5px">
           </label>
-          <p class="muted" id="qmAutoTerm">Le trimestre sera déterminé à partir de la date de réalisation du QCU.</p>
+          <label style="margin:12px 0">Mode d’attribution<select id="qmAssignmentMode"><option value="balanced">Rituel : un sujet par élève, répartition équilibrée</option><option value="history">Rituel : priorité aux questions moins rencontrées</option><option value="all">Historique : tous les sujets pour chaque élève</option></select></label><p class="muted" id="qmAutoTerm">Le trimestre sera déterminé à partir de la date de réalisation du QCU.</p>
           <button class="primary" id="qmMemoAssignGo" type="button">Créer les sessions pour les classes sélectionnées</button>
           <button id="qmMemoAssignCancel" type="button">Fermer</button>
           <p id="qmAssignMsg" class="muted" aria-live="polite"></p>
@@ -172,14 +269,14 @@
         <div id="qmSheets"></div>
         <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
           <h4>Correction des mémorisations</h4>
-          <p class="muted">Sélectionne la classe, la mémorisation et le sujet avant de scanner les fiches permanentes.</p>
+          <p class="muted">Sélectionne la classe et la mémorisation. En mode rituel, le sujet est reconnu automatiquement.</p>
           <div class="qmm-fields" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
             <label>Classe<select id="qmCorrectionClass"><option value="">Choisir une classe</option></select></label>
             <label>Mémorisation<select id="qmCorrectionMemo" disabled><option value="">Choisir une mémorisation</option></select></label>
             <button id="qmDeleteSession" type="button" disabled style="align-self:end;color:#a12622;border:1px solid #c66">Supprimer la session sélectionnée</button>
             <label>Sujet<select id="qmCorrectionSubject" disabled><option value="">Choisir un sujet</option></select></label>
           </div>
-          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p>
+          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p><button class="primary" id="qmRitualButton" type="button" disabled>Lancer le rituel / projeter les sujets</button>
           <div id="qmSubjectRoster" style="margin:10px 0"></div>
           <section style="margin:12px 0;padding:14px;border:1px solid #c8d2df;border-radius:10px;background:#f8fafc">
             <h4 style="margin-top:0">Importer les résultats d'un ancien questionnaire</h4>
@@ -235,6 +332,7 @@
     $("qmMemoAssignCancel").onclick = closeMemoAssign;
     $("qmQcuDate").onchange = updateQcuDateTerm;
     $("qmMemoAssignGo").onclick = assignMemoToClasses;
+    $("qmRitualButton").onclick = projectRitual;
     $("qmPrint").onclick = printSheets;
     $("qmPermanentClass").onchange = loadPermanentRoster;
     $("qmCorrectionClass").onchange = loadCorrectionSessions;
@@ -651,16 +749,25 @@
     const qcuTerm=termForDate(qcuDate);
     if(!qcuDate)return alert("Indique la date de réalisation du QCU.");
     if(!qcuTerm)return alert("La date choisie est en dehors des trois trimestres définis.");
+    const mode=$("qmAssignmentMode").value;
     const btn=$("qmMemoAssignGo");btn.disabled=true;$("qmAssignMsg").textContent="Préparation des sessions…";
     const rosters=[];
     for(const classe of chosen){const {data,error}=await client().from("Eleves").select("id,nom,prenom,classe").eq("classe",classe).order("nom").order("prenom");if(error){$("qmAssignMsg").textContent=`Erreur pour ${classe} : ${error.message}`;btn.disabled=false;return;}if(!data?.length){$("qmAssignMsg").textContent=`Aucun élève trouvé pour ${classe}. Aucune session créée.`;btn.disabled=false;return;}rosters.push({classe,students:data});}
-    const done=[],failed=[];
-    for(const r of rosters){const res=await createSessionForClass(r.classe,r.students,m.contenu,m.niveau,m.chapitres,qcuDate,qcuTerm,m.nom);if(res.error)failed.push(`${r.classe} : ${res.error}`);else done.push(r.classe);}
+    const done=[],failed=[],created=[];
+    for(const r of rosters){
+      try{
+        const history=mode==="history"?await ritualHistory(r.classe,qcuDate):new Map();
+        const picks=mode==="all"?null:ritualPicks(r.students,m.contenu,history);
+        const res=await createSessionForClass(r.classe,r.students,m.contenu,m.niveau,m.chapitres,qcuDate,qcuTerm,m.nom,picks);
+        if(res.error)failed.push(r.classe+" : "+res.error);else {done.push(r.classe);created.push(res.session);}
+      }catch(e){failed.push(r.classe+" : "+e.message);}
+    }
     $("qmAssignMsg").textContent=`Sessions créées : ${done.join(", ")||"aucune"}. ${failed.length?"Échecs : "+failed.join(" ; "):"Toutes les classes ont été traitées."}`;
     btn.disabled=false;
     if(done.length){
-      await loadAssignedSessions();
-      alert(`Sessions créées pour : ${done.join(", ")}. Chaque classe possède une session indépendante. Tu peux imprimer les fiches de chaque classe depuis « Fiches élèves et correction ».`);
+      await loadCorrectionClasses();
+      if(created.length===1){$("qmCorrectionClass").value=created[0].classe;await loadCorrectionSessions();$("qmCorrectionMemo").value=created[0].id;await loadCorrectionSubjects();$("qmCorrectionMsg").scrollIntoView({block:"center"});}
+      alert("Sessions créées pour : "+done.join(", ")+". Les cartes individuelles permanentes restent utilisables.");
     }
   }
 
@@ -740,7 +847,7 @@
     $("qmSessionMsg").textContent=`Chapitres ${chapters.join(", ")} · ${sessionQuestionPool.length} questions disponibles. Réorganise les questions si nécessaire, puis enregistre les sujets dans la banque.`;
   }
 
-  async function createSessionForClass(classe, roster, memoSubjects, level, chapters, date_qcu, term, title) {
+  async function createSessionForClass(classe, roster, memoSubjects, level, chapters, date_qcu, term, title, picks=null) {
     const db=client(),user=window.qcuMemoUserId;
     if(!validMemoContent(memoSubjects))return {error:"La mémorisation est invalide : vérifie le nombre de sujets et les cinq questions de chacun."};
     const automaticTerm=termForDate(date_qcu);
@@ -759,7 +866,7 @@
       if(qe)return {error:`${qe.message} (session ${classe} partiellement créée)`};
     }
     const attrs=[];
-    for(const student of roster)for(let i=0;i<memoSubjects.length;i++)attrs.push({created_by:user,session_id:s.id,sujet_id:subjectIds[i],eleve_id:student.id,classe,statut:"attribue"});
+    for(const student of roster)for(let i=0;i<memoSubjects.length;i++)if(!picks||picks.get(String(student.id))===i)attrs.push({created_by:user,session_id:s.id,sujet_id:subjectIds[i],eleve_id:student.id,classe,statut:"attribue"});
     const {error:ae}=await db.from("qcu_attributions").insert(attrs);
     if(ae)return {error:`${ae.message} (sujets créés mais attributions non terminées pour ${classe})`};
     return {session:s};
@@ -887,6 +994,7 @@
       $("qmCapture").disabled=false;
       $("qmCameraStart").disabled=true;
       $("qmScanStatus").textContent="Caméra active : présente une fiche entière avec ses quatre repères noirs visibles. Le QR code et les réponses seront analysés automatiquement.";
+      if(session?.ritual)await renderRitualRoster();
       scheduleQrScan(150);
     }catch(e){
       stopCamera();
@@ -903,6 +1011,7 @@
     if($("qmCapture"))$("qmCapture").disabled=true;
     if($("qmCameraStart"))$("qmCameraStart").disabled=!students.length;
     if($("qmScanStatus"))$("qmScanStatus").textContent="Caméra arrêtée.";
+    if(session?.ritual&&$("qmSubjectRoster"))renderRitualRoster();
   }
   function scheduleQrScan(delay=320){
     if(!camera || scanTimer!==null)return;
@@ -957,14 +1066,18 @@
       if(!session || !$("qmCorrectionSubject").value)throw Error("Sélectionne d'abord la classe, la mémorisation et le sujet à corriger.");
       const st=students.find(s=>String(s.id)===studentId);
       if(!st)throw Error("Ce QR code ne correspond pas à un élève de la classe sélectionnée.");
-      const subject=subjects.find(x=>String(x.code)===String(session.selectedSubjectCode));
-      if(!subject)throw Error("Le sujet sélectionné est introuvable.");
-      const {data:attendance,error:attendanceError}=await client().from("qcu_attributions").select("statut")
-        .eq("session_id",session.id).eq("sujet_id",subject.id).eq("eleve_id",studentId).single();
+      const sid=session.id;
+      let subject=subjects.find(x=>String(x.code)===String(session.selectedSubjectCode));
+      let query=client().from("qcu_attributions").select("id,sujet_id,statut").eq("session_id",sid).eq("eleve_id",studentId);
+      if(!session.ritual){if(!subject)throw Error("Le sujet sélectionné est introuvable.");query=query.eq("sujet_id",subject.id);}
+      const {data:attendance,error:attendanceError}=await query.single();
+      if(session?.id!==sid)return;
+      if(session.ritual&&attendance){subject=subjects.find(x=>String(x.id)===String(attendance.sujet_id));if(!subject)throw Error("Le sujet attribué est introuvable.");}
+      if(session.ritual&&attendance?.statut==="corrige"){if(automatic)throw Error("Cette fiche est déjà corrigée. Passe à la suivante.");if(!confirm("Cette fiche est déjà corrigée. Remplacer ses réponses ?"))return;}
       if(attendanceError)throw Error("Attribution introuvable pour cet élève et ce sujet : "+attendanceError.message);
       if(attendance?.statut==="absent")throw Error("Cet élève est indiqué absent pour ce sujet. Modifie son statut avant de scanner ses réponses.");
       const detected=detectBubbleAnswers(image,qr,sheet);
-      currentScan={studentId,answers:detected.answers,confidence:detected.confidence,ambiguous:detected.ambiguous,scores:detected.scores};
+      currentScan={studentId,sessionId:sid,subjectCode:String(subject.code),attributionId:attendance.id,answers:detected.answers,confidence:detected.confidence,ambiguous:detected.ambiguous,scores:detected.scores};
       renderAnswerReview();
       if($("qmScanStatus"))$("qmScanStatus").textContent=`Fiche de ${st.prenom} ${st.nom} capturée. Vérifie les réponses puis enregistre pour passer à la suivante.`;
     }catch(e){
@@ -1159,7 +1272,7 @@
         let c=0,t=0;const cells=[];
         for(const sub of orderedSubjects){
           const a=attrByStudentSubject.get(`${st.id}|${sub.id}`);
-          if(!a||a.statut==="absent"){cells.push("ABS");continue;}
+          if(!a){cells.push("N/A");continue;}if(a.statut==="absent"){cells.push("ABS");continue;}
           if(a.statut!=="corrige"){cells.push("—");continue;}
           const qs=subjQuestions.get(String(sub.id))||[];let sc=0,tot=0;
           for(const q of qs){const ans=responseByKey.get(`${a.id}|${q.id}`);if(ans&&ans.is_correct!==null){tot++;if(ans.is_correct===true)sc++;}}
@@ -1170,7 +1283,7 @@
       html+=`<details open style="margin:12px 0;border:1px solid #ddd;border-radius:9px;padding:10px"><summary><strong>${esc(ses.titre||"Mémorisation")}</strong> · ${esc(ses.niveau||"")} · T${esc(termForDate(ses.date_qcu)||"—")} · ${esc(ses.date_qcu||"")}</summary>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:.92em"><thead><tr><th style="text-align:left">Élève</th>${orderedSubjects.map(sub=>`<th>Sujet ${esc(sub.code)}</th>`).join("")}<th>Total des ${orderedSubjects.length} sujets</th></tr></thead><tbody>
         ${studentRows.map(r=>`<tr><td style="padding:6px;border-top:1px solid #ddd">${esc(names.get(String(r.st.id))||r.st.id)}</td>${r.cells.map(v=>`<td style="padding:6px;border-top:1px solid #ddd;text-align:center">${esc(v)}</td>`).join("")}<td style="padding:6px;border-top:1px solid #ddd;text-align:center"><strong>${r.t?esc(scoreLabel(r.c,r.t)):"Non évalué"}</strong></td></tr>`).join("")}
-        </tbody></table></div><p class="muted">ABS = absent à ce sujet (exclu du calcul) · — = pas encore corrigé. Le total est calculé uniquement sur les sujets corrigés.</p></details>`;
+        </tbody></table></div><p class="muted">N/A = sujet non attribué · ABS = absent (exclu du calcul) · — = pas encore corrigé. Le total est calculé uniquement sur les sujets corrigés.</p></details>`;
       // Cumul par chapitre : seules les réponses effectivement évaluées entrent dans le dénominateur.
       for(const a of (attrs||[])){
         if(a.statut!=="corrige")continue;
@@ -1287,13 +1400,14 @@
     sel.innerHTML='<option value="">Choisir une classe</option>'+classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
   }
   async function loadCorrectionSessions(){
+    clearRitual();
     const classe=$("qmCorrectionClass").value,sel=$("qmCorrectionMemo");session=null;students=[];$("qmDeleteSession").disabled=true;
     $("qmCorrectionSubject").innerHTML='<option value="">Choisir un sujet</option>';
     $("qmCorrectionSubject").disabled=true;sel.disabled=true;sel.innerHTML='<option value="">Chargement…</option>';
     if(!classe){sel.innerHTML='<option value="">Choisir une mémorisation</option>';return;}
     const {data,error}=await client().from("qcu_sessions").select("id,classe,titre,niveau,trimestre,date_qcu").eq("created_by",window.qcuMemoUserId).eq("classe",classe).order("date_qcu",{ascending:false});
     if(error){sel.innerHTML='<option value="">Erreur</option>';$("qmCorrectionMsg").textContent="Impossible de charger les mémorisations : "+error.message;return;}
-    sel.innerHTML='<option value="">Choisir une mémorisation</option>'+(data||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.titre||"Mémorisation")} · ${esc(x.niveau||"")} · T${esc(termForDate(x.date_qcu)||"—")}</option>`).join("");sel.disabled=!(data||[]).length;
+    sel.innerHTML='<option value="">Choisir une mémorisation</option>'+(data||[]).map(x=>`<option value="${esc(x.id)}">${esc(x.titre||"Mémorisation")} · ${esc(x.niveau||"")} · T${esc(termForDate(x.date_qcu)||"—")} · ${esc(x.date_qcu||"")}</option>`).join("");sel.disabled=!(data||[]).length;
     $("qmCorrectionMsg").textContent=(data||[]).length?`${data.length} mémorisation(s) trouvée(s) pour ${classe}.`:`Aucune mémorisation attribuée à ${classe}.`;
   }
   async function loadImportKeysForSelectedSession() {
@@ -1349,6 +1463,7 @@
   }
 
   async function loadCorrectionSubjects(){
+    clearRitual();
     const id=$("qmCorrectionMemo").value,sel=$("qmCorrectionSubject");session=null;students=[];$("qmDeleteSession").disabled=true;sel.disabled=true;sel.innerHTML='<option value="">Chargement…</option>';
     if(!id){sel.innerHTML='<option value="">Choisir un sujet</option>';return;}
     const db=client();const [sr,rr]=await Promise.all([
@@ -1363,6 +1478,13 @@
     const {data,error}=await db.from("Eleves").select("id,nom,prenom,classe").eq("classe",session.classe).order("nom").order("prenom");
     if(error){$("qmCorrectionMsg").textContent="Impossible de charger les élèves : "+error.message;return;}
     students=data||[];$("qmCameraStart").disabled=true;$("qmCapture").disabled=true;
+    try{session.ritual=uniqueRitual(await ritualRows(),students,subjects);}catch(e){$("qmCorrectionMsg").textContent="Impossible de vérifier les attributions : "+e.message;sel.disabled=true;return;}
+    if(session.ritual){
+      sel.innerHTML='<option value="auto">Automatique (QR élève)</option>';sel.value="auto";session.selectedSubjectCode="auto";
+      $("qmRitualButton").disabled=false;$("qmCameraStart").disabled=!students.length;$("qmResultsFile").disabled=true;
+      $("qmCorrectionMsg").textContent=students.length+" élève(s) · un sujet par élève. Lance la projection ou active le scanner.";
+      await renderRitualRoster();return;
+    }
     $("qmCorrectionMsg").textContent=`${students.length} élève(s) chargés pour ${session.classe}. Choisis le sujet pour activer le scanner.`;
     await loadSubjectRoster();
   }
@@ -1567,6 +1689,7 @@
 
   async function activateCorrectionScanner(){
     const code=$("qmCorrectionSubject").value;
+    if(camera)stopCamera();currentScan=null;$("qmReview").innerHTML="";
     if(session&&code){session.selectedSubjectCode=code;$("qmCameraStart").disabled=!students.length;await loadSubjectRoster();}
   }
 
@@ -1574,6 +1697,7 @@
     const host=$("qmSubjectRoster"), code=$("qmCorrectionSubject").value;
     if(!host)return;
     if(!session||!code||!students.length){host.innerHTML="";return;}
+    if(session.ritual)return renderRitualRoster();
     const db=client(), subject=subjects.find(x=>String(x.code)===String(code));
     if(!subject){host.textContent="Sujet introuvable.";return;}
     const {data,error}=await db.from("qcu_attributions").select("id,eleve_id,statut")
@@ -1602,7 +1726,7 @@
   }
 
   async function renderAnswerReview() {
-    const st=students.find(s=>String(s.id)===currentScan.studentId), selected=$("qmCorrectionSubject").value;
+    const st=students.find(s=>String(s.id)===currentScan.studentId), selected=currentScan.subjectCode||$("qmCorrectionSubject").value;
     const quality=currentScan.confidence.map((v,i)=>v==="vide"?`Q${i+1} vide`:v==="ambiguë"?`Q${i+1} ambiguë`:v==="à vérifier"?`Q${i+1} à vérifier`:null).filter(Boolean);
     $("qmReview").innerHTML=`<h3>Réponses détectées — ${esc(st.prenom)} ${esc(st.nom)}</h3>
       <p><b>Sujet sélectionné :</b> ${esc(selected)}</p>
@@ -1615,25 +1739,28 @@
     $("qmRetryScan").onclick=()=>{currentScan=null;$("qmReview").innerHTML="";if($("qmScanStatus"))$("qmScanStatus").textContent="Présente de nouveau la fiche.";};
   }
   async function saveAttempt() {
-    const db=client(), user=window.qcuMemoUserId, n=Number(session?.selectedSubjectCode), st=students.find(s=>String(s.id)===currentScan.studentId);
-    if(!session || !session.selectedSubjectCode)return $("qmSaveMsg").textContent="Sélectionne le sujet à corriger avant l'enregistrement.";
-    const subjectId=await db.from("qcu_sujets").select("id").eq("session_id",session.id).eq("code",String(session.selectedSubjectCode||n)).single();
+    const db=client(), user=window.qcuMemoUserId, scan=currentScan, st=students.find(s=>String(s.id)===scan?.studentId);
+    if(!session||!scan||!st||String(session.id)!==String(scan.sessionId))return $("qmSaveMsg").textContent="La session a changé : scanne de nouveau la fiche.";
+    const subjectId=await db.from("qcu_sujets").select("id").eq("session_id",session.id).eq("code",String(scan.subjectCode)).single();
     if(subjectId.error)return $("qmSaveMsg").textContent=subjectId.error.message;
-    const attr=await db.from("qcu_attributions").select("id,sujet_id").eq("session_id",session.id).eq("eleve_id",st.id).eq("sujet_id",subjectId.data.id).single();
+    const attr=await db.from("qcu_attributions").select("id,sujet_id").eq("session_id",session.id).eq("eleve_id",st.id).eq("sujet_id",subjectId.data.id).eq("id",scan.attributionId).single();
     if(attr.error)return $("qmSaveMsg").textContent=attr.error.message;
     const qs=await db.from("qcu_sujet_questions").select("id,position,correct_option_snapshot").eq("sujet_id",subjectId.data.id).order("position");
     if(qs.error)return $("qmSaveMsg").textContent=qs.error.message;
+    if(session?.id!==scan.sessionId||currentScan!==scan)return;
     const answers=[...$("qmReview").querySelectorAll("[data-qm-answer]")].map(x=>x.value);
     const rows=qs.data.map((q,i)=>({created_by:user,attribution_id:attr.data.id,sujet_id:subjectId.data.id,sujet_question_id:q.id,
       scan_id:null,selected_options:answers[i]?[answers[i]]:[],statut:!answers[i]?"sans_reponse":answers[i]===q.correct_option_snapshot?"correct":"incorrect",
       is_correct:answers[i]?answers[i]===q.correct_option_snapshot:null,verification_manuelle:true,reviewed_by:user,reviewed_at:new Date().toISOString()}));
     const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id"});
     if(error)return $("qmSaveMsg").textContent="Enregistrement impossible : "+error.message;
-    await db.from("qcu_attributions").update({statut:"corrige"}).eq("id",attr.data.id);
+    const {error:statusError}=await db.from("qcu_attributions").update({statut:"corrige"}).eq("id",attr.data.id);
+    if(statusError)return $("qmSaveMsg").textContent="Réponses enregistrées, mais statut non actualisé : "+statusError.message;
     const score=rows.filter(r=>r.is_correct===true).length;
     await loadSubjectRoster();
     $("qmSaveMsg").textContent=`Tentative enregistrée : ${score}/5. Les réponses sont enregistrées dans l'attribution de ce sujet, sans photo.`;
     currentScan=null;
+    if($("qmReview"))$("qmReview").innerHTML=`<p class="muted">Tentative enregistrée : ${score}/5.</p>`;
     if($("qmScanStatus"))$("qmScanStatus").textContent="Réponses enregistrées. Présente la fiche suivante devant la caméra.";
   }
 
