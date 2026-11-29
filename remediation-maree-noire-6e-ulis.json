@@ -7,53 +7,63 @@
   "exercises": [
     {
       "question": 1,
-      "prompt": "Relier chaque mot à sa définition.\n| Masse • | • Espace occupé par un objet |\n| Volume • | • Quantité de matière d’un objet |",
-      "correction": "Masse → quantité de matière ; volume → espace occupé."
+      "points": 2.75,
+      "prompt": "Relier chaque mot à sa définition.\n\nMasse     •                                  • Place occupée par un objet.\n\nVolume   •                                  • Quantité de matière d’un objet.",
+      "correction": "Masse → quantité de matière (1 pt) ; volume → place occupée (1 pt). Respect de la consigne : 0,25 pt ; les deux définitions correctes : 0,5 pt."
     },
     {
       "question": 2,
-      "prompt": "Cocher l’unité de la masse.\n☐ L       ☐ m³       ☐ kg",
-      "correction": "kg."
+      "points": 1.5,
+      "prompt": "Cocher l’unité de la masse.\n\n☐ L          ☐ m³          ☐ kg",
+      "correction": "kg (1 pt). Une unité cochée : 0,25 pt ; une seule case cochée : 0,25 pt."
     },
     {
       "question": 3,
-      "prompt": "Cocher les deux unités du volume.\n☐ m³       ☐ g       ☐ L",
-      "correction": "m³ et L."
+      "points": 2.5,
+      "prompt": "Cocher les deux unités du volume.\n\n☐ m³          ☐ g          ☐ L",
+      "correction": "m³ et L (1 pt par unité). Unités cochées : 0,25 pt ; deux cases cochées : 0,25 pt."
     },
     {
       "question": 4,
-      "prompt": "Aide : 1 L = 1 000 mL ; 1 kg = 1 000 g.\nCompléter.\n3 L = ................ mL\n6 kg = ................ g",
-      "correction": "3 000 mL ; 6 000 g."
+      "points": 2.75,
+      "prompt": "Convertir les mesures.\nAide : 1 L = 1 000 mL ; 1 kg = 1 000 g.\n\n3 L = ................ mL\n\n6 kg = ................ g",
+      "correction": "3 L = 3 000 mL (1 pt, remplace 2 L) ; 6 kg = 6 000 g (1 pt, remplace 4 kg). Masse et volume convertis : 0,25 pt chacun ; les deux conversions réalisées : 0,25 pt."
     },
     {
       "question": 5,
+      "points": 1.5,
       "prompt": "Compléter les deux multiplicateurs.\n| Volume (L) | 2 | 4 | × … |\n| Masse (kg) | 1,6 | 3,2 | × … |",
-      "correction": "×2 sur les deux lignes."
+      "correction": "×2 (1 pt) ; valeurs de justification renseignées (0,25 pt) ; même multiplicateur pour les deux lignes (0,25 pt)."
     },
     {
       "question": 6,
-      "prompt": "Les scientifiques savent que 3 L de pétrole ont une masse de 2,4 kg.\nCompléter le tableau pour 6 L.\n| Volume (L) | 3 | 6 |\n| Masse (kg) | 2,4 | … |\nCalcul : ........................................",
-      "correction": "2,4 × 2 = 4,8 kg."
+      "points": 2.75,
+      "prompt": "Les scientifiques savent que 10 L de pétrole ont une masse de 8 kg.\nCalculer la masse de 20 L de pétrole.\n| Volume (L) | 10 | 20 | × … |\n| Masse (kg) | 8 | … | × … |\n\nCalcul : ........................................................",
+      "correction": "Multiplicateur ×2 (1 pt) ; calcul 8 × 2 = 16 kg (1 pt). Multiplicateur associé et calcul détaillé (0,5 pt) ; calcul détaillé (0,25 pt)."
     },
     {
       "question": 7,
-      "prompt": "Après repos, on observe deux couches dans le bécher : du pétrole en haut, de l’eau de mer en bas.\nCocher la bonne réponse.\n☐ homogène       ☐ hétérogène",
-      "correction": "Hétérogène."
+      "points": 1.5,
+      "prompt": "Après repos, les scientifiques observent deux couches de liquide dans le bécher.\n| Couche du haut : pétrole |\n| Couche du bas : eau de mer |\nCocher la bonne réponse.\n☐ hétérogène          ☐ homogène",
+      "correction": "Hétérogène (1 pt) ; une réponse cochée (0,25 pt) ; question traitée (0,25 pt)."
     },
     {
       "question": 8,
-      "prompt": "Les scientifiques agitent du pétrole et de l’eau de mer. Après repos, deux couches se forment.\nCocher la bonne réponse.\n☐ non miscibles       ☐ miscibles",
-      "correction": "Non miscibles."
+      "points": 1.5,
+      "prompt": "Les scientifiques agitent le pétrole et l’eau de mer. Après repos, deux couches se forment.\nCocher la bonne réponse.\n☐ non miscibles          ☐ miscibles",
+      "correction": "Non miscibles (1 pt) ; une réponse cochée (0,25 pt) ; question traitée (0,25 pt)."
     },
     {
       "question": 9,
-      "prompt": "Observer les mesures.\n| Liquide | Volume (mL) | Masse (g) |\n| Pétrole | 500 | 400 |\n| Eau de mer | 500 | 515 |\nEntourer le liquide qui a la plus petite masse.\nPétrole        Eau de mer",
-      "correction": "Pétrole."
+      "points": 1.5,
+      "prompt": "Observer les mesures.\n| Liquide | Volume (mL) | Masse (g) |\n| Eau de mer | 500 | 515 |\n| Pétrole | 500 | 400 |\nEntourer le liquide qui a la plus petite masse.\n\nEau de mer          Pétrole",
+      "correction": "Pétrole (1 pt) ; une réponse entourée (0,25 pt) ; question traitée (0,25 pt)."
     },
     {
       "question": 10,
-      "prompt": "Pour 500 mL de liquide, le pétrole a une masse de 400 g et l’eau de mer une masse de 515 g.\nCompléter la phrase.\nPour un même volume, le pétrole a une masse plus ................ que l’eau de mer. Il se place au-dessus.",
-      "correction": "Plus faible (ou plus petite)."
+      "points": 1.75,
+      "prompt": "Observer les mesures.\n| Liquide | Volume (mL) | Masse (g) |\n| Pétrole | 500 | 400 |\n| Eau de mer | 500 | 515 |\nExpliquer en une phrase comment les masses permettent de comprendre la position du pétrole au-dessus de l’eau de mer.\n\n........................................................................\n........................................................................",
+      "correction": "Pour un même volume, l’eau de mer a une masse plus élevée que le pétrole : elle se place en dessous du pétrole (1 pt). Une phrase rédigée (0,5 pt) ; question traitée (0,25 pt)."
     }
   ]
 }
