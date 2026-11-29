@@ -3137,6 +3137,9 @@ function evaluationChapterSummaryCard(chapterEvaluations, classe, chapitre){
   `;
 }
 async function printAllBlankChapterGrids(chapitre, classe){
+  const printTab=openEvaluationPrintTab();
+  if(!printTab)return;
+  let completed=false;
   try{
     const selectedClass = String(classe || "").trim();
     const chapterNumber = Number(chapitre || 0);
@@ -3290,15 +3293,17 @@ async function printAllBlankChapterGrids(chapitre, classe){
      * 5. Un seul PDF contenant toutes les corrections
      * =========================================================
      */
-    printHtmlInCurrentWindow(
+    completed=!!printHtmlInCurrentWindow(
       `Grilles corrigées — Chapitre ${chapterNumber} — ${selectedClass}`,
-      pages.join("")
+      pages.join(""),"",printTab
     );
   }catch(e){
     alert(
       "Génération des grilles corrigées impossible : " +
       e.message
     );
+  }finally{
+    if(!completed&&!printTab.closed)printTab.close();
   }
 }
 async function groupChapterEvaluations(chapitre, classe, type = "evaluation"){
@@ -3351,6 +3356,9 @@ async function groupChapterEvaluations(chapitre, classe, type = "evaluation"){
   }catch(e){alert("Regroupement impossible : "+e.message);}
 }
 async function generateChapterBilanPDF(chapitre, classe){
+  const printTab=openEvaluationPrintTab();
+  if(!printTab)return;
+  let completed=false;
   try{
     const selectedClass=String(classe||"").trim();
     const chapterNumber=Number(chapitre||0);
@@ -3565,9 +3573,11 @@ async function generateChapterBilanPDF(chapitre, classe){
           <tbody>${competencyHtml}</tbody>
         </table>
       </div>`;
-    printHtmlInCurrentWindow(`Bilan du chapitre ${chapterNumber} — ${selectedClass}`,body);
+    completed=!!printHtmlInCurrentWindow(`Bilan du chapitre ${chapterNumber} — ${selectedClass}`,body,"",printTab);
   }catch(e){
     alert("Génération du bilan du chapitre impossible : " + e.message);
+  }finally{
+    if(!completed&&!printTab.closed)printTab.close();
   }
 }
 async function openChapterAnalysis(chapitre, classe){
@@ -4065,11 +4075,19 @@ async function printDocumentWithLogo(root,prepare){
     window.print();return true;
   }catch(e){alert('Impression non lancée : '+e.message);return false;}
 }
+function openEvaluationPrintTab(){
+  const tab=window.open("about:blank","_blank");
+  if(!tab){alert("Le navigateur a bloqué l’ouverture du nouvel onglet. Autorise les fenêtres surgissantes pour ce site puis réessaie.");return null;}
+  tab.document.title="Préparation du document…";
+  if(tab.document.body)tab.document.body.textContent="Préparation du document…";
+  return tab;
+}
 function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
-  const overlay=document.getElementById("printOverlay");
-  if(!overlay){alert("Zone d'impression introuvable.");return;}
-  const previousTitle=document.title;
-  document.title=title||previousTitle;
+  // Réserver l'onglet au clic pour les exports asynchrones.
+  if(!targetWindow)targetWindow=openEvaluationPrintTab();
+  if(!targetWindow)return null;
+  if(targetWindow.closed){alert("L’onglet d’aperçu a été fermé.");return null;}
+  const overlay=document.createElement("div");
   overlay.innerHTML=`
     <div class="print-preview-wrap">
       <div class="print-preview-toolbar">
@@ -4387,7 +4405,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
       }).join("\n");
     const baseHref=String(document.baseURI||location.href).replace(/[&<>\"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
     const tabContent=overlay.innerHTML
-      .replace(/onclick="printDocumentWithLogo\([^\"]*"/,'onclick="window.print()"')
+      .replace(/onclick="printDocumentWithLogo\([^\"]*"/,'data-print-action="true"')
       .replace(/onclick="closePrintPreview\(\)"/,'onclick="window.close()"');
     targetWindow.document.open();
     targetWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${baseHref}"><title>${String(titleText).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}</title>${headAssets}<style>
@@ -4403,49 +4421,40 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
       }
     </style></head><body><div id="printOverlay">${tabContent}</div></body></html>`);
     targetWindow.document.close();
-    overlay.innerHTML="";
-    overlay.style.display="none";
-    overlay.setAttribute("aria-hidden","true");
-    document.title=previousTitle;
+    // Préparer la pagination et attendre les logos dans le nouvel onglet.
+    const doc=targetWindow.document;
+    const prepare=()=>{
+      const limit=285/25.4*96;
+      doc.querySelectorAll('.svt-a4-grid').forEach(page=>{
+        page.classList.remove('a4-dense');
+        if(page.scrollHeight>limit)page.classList.add('a4-dense');
+      });
+    };
+    const ready=()=>Promise.all([
+      doc.fonts?.ready,
+      ...Array.from(doc.querySelectorAll('.svt-export-brand img'),img=>img.decode?img.decode().catch(()=>{}):Promise.resolve())
+    ]);
+    targetWindow.addEventListener('beforeprint',prepare);
+    ready().then(()=>{if(!targetWindow.closed)prepare();});
+    const printButton=doc.querySelector('[data-print-action]');
+    if(printButton)printButton.addEventListener('click',async()=>{
+      printButton.disabled=true;
+      try{
+        await ready();
+        if(targetWindow.closed)return;
+        prepare();
+        targetWindow.focus();
+        targetWindow.print();
+      }finally{printButton.disabled=false;}
+    });
     return targetWindow;
   }
-  overlay.style.display="block";
-  overlay.setAttribute("aria-hidden","false");
-  window.closePrintPreview=function(){
-    overlay.innerHTML="";
-    overlay.style.display="none";
-    overlay.setAttribute("aria-hidden","true");
-    document.title=previousTitle;
-  };
-  window.preparePrintPages=function(){
-    const compactPages=[...overlay.querySelectorAll('.svt-a4-grid')];
-if(compactPages.length){
-  const limit=285/25.4*96;
-  compactPages.forEach(page=>{
-    page.classList.remove('a4-dense');
-    if(page.scrollHeight>limit){
-      page.classList.add('a4-dense');
-    }
-  });
-  return true;
-}
-    return true;
-  };
-  // Prépare aussi l'aperçu avant que l'utilisateur clique sur PDF.
-  requestAnimationFrame(()=>{
-    setTimeout(()=>window.preparePrintPages(),100);
-  });
-  if(!window.__printPreviewKeyHandler){
-    window.__printPreviewKeyHandler=function(e){
-      if(e.key==="Escape")window.closePrintPreview?.();
-    };
-    document.addEventListener(
-      "keydown",
-      window.__printPreviewKeyHandler
-    );
-  }
+  return null;
 }
 async function generateBlankEvaluationGrid(evalId){
+  const printTab=openEvaluationPrintTab();
+  if(!printTab)return;
+  let completed=false;
   try{
     const ev=await getEvaluationById(evalId);
     if(!ev){alert("Évaluation introuvable.");return;}
@@ -4537,9 +4546,11 @@ ${isTransversalLanguageCompetency(question.nom)
       ${questionHtml}
       <div class="total">Résultat final : __________ / ${Number(ev.total||0)} pt</div>
     </div>`;
-    printHtmlInCurrentWindow(`Grille vierge — ${ev.titre}`,body);
+    completed=!!printHtmlInCurrentWindow(`Grille vierge — ${ev.titre}`,body,"",printTab);
   }catch(e){
     alert("Impression impossible : "+e.message);
+  }finally{
+    if(!completed&&!printTab.closed)printTab.close();
   }
 }
 let evaluationStatisticsCache = {};
