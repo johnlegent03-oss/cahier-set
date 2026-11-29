@@ -1,0 +1,47 @@
+{
+  "format": "svt-remediation-v1",
+  "title": "La marée noire",
+  "niveau": "6e",
+  "chapitre": 3,
+  "subject": "standard",
+  "exercises": [
+    {
+      "question": 1,
+      "points": 2.25,
+      "prompt": "1. Donner la définition scientifique de la masse.\n2. Indiquer une unité de masse utilisée en sciences, avec son symbole.",
+      "correction": "La masse représente la quantité de matière d’un objet ou d’une substance. Le gramme (g), attendu dans la grille, et le kilogramme (kg), unité de base du SI, sont corrects."
+    },
+    {
+      "question": 2,
+      "points": 2.25,
+      "prompt": "1. Donner la définition scientifique du volume.\n2. Indiquer une unité de volume utilisée en sciences, avec son symbole.",
+      "correction": "Le volume est l’espace occupé par la matière. Le litre (L) ou le mètre cube (m³) sont acceptés selon la grille."
+    },
+    {
+      "question": 3,
+      "points": 6,
+      "prompt": "Lors d’une autre expérience, les scientifiques prélèvent trois volumes de pétrole et mesurent leur masse.\nPrélèvement A : 3 L et 2,4 kg.\nPrélèvement B : 4 L et 3,2 kg.\nPrélèvement C : 6 L et 4,8 kg.\nConvertir les trois volumes en millilitres et les trois masses en grammes. Écrire les six conversions avec leurs unités. Aucun tableau de conversion fourni.",
+      "correction": "A : 3 L = 3 000 mL ; 2,4 kg = 2 400 g. B : 4 L = 4 000 mL ; 3,2 kg = 3 200 g. C : 6 L = 6 000 mL ; 4,8 kg = 4 800 g. Vérifier séparément chaque conversion, les symboles, la complétude et l’absence d’aide individuelle."
+    },
+    {
+      "question": 4,
+      "points": 2.5,
+      "prompt": "Les scientifiques obtiennent les résultats suivants :\nVolume de pétrole (L) : 2 ; 4 ; 10.\nMasse de pétrole (kg) : 1,6 ; 3,2 ; 8.\nReproduire le tableau à deux lignes. Montrer que la masse du pétrole est proportionnelle à son volume en justifiant à l’aide de calculs ou de flèches. Rédiger une conclusion.",
+      "correction": "De 2 à 4 L : ×2 ; de 1,6 à 3,2 kg : ×2. De 2 à 10 L : ×5 ; de 1,6 à 8 kg : ×5. Pour ces mesures, la masse est proportionnelle au volume."
+    },
+    {
+      "question": 5,
+      "points": 3.25,
+      "prompt": "Le volume total de pétrole répandu est de 25 m³.\n1. Convertir le volume en litres (indication : 1 m³ = 1 000 L).\n2. Sachant qu’un litre de pétrole possède une masse de 0,8 kg, calculer la masse totale de pétrole en kilogrammes en utilisant la proportionnalité. Construire un tableau de proportionnalité, détailler le calcul et indiquer les unités.",
+      "correction": "25 × 1 000 = 25 000 L. Dans le tableau : 1 L → 0,8 kg ; 25 000 L → 20 000 kg. Multiplicateur ×25 000 appliqué aux deux lignes. Masse totale : 20 000 kg. L’équivalence m³/L est fournie à tous : noter séparément toute aide individuelle supplémentaire ; ne pas assimiler automatiquement l’exercice guidé à une réussite sans aide."
+    },
+    {
+      "question": 6,
+      "points": 3.75,
+      "prompt": "Document 1 – Mesures : 2 L de pétrole ont une masse de 1 600 g ; 2 L d’eau de mer ont une masse de 2 060 g.\nDocument 2 – Les scientifiques versent les deux liquides dans un bécher et agitent. Après agitation, des gouttelettes de pétrole sont visibles dans l’eau. Après repos, deux couches distinctes apparaissent : le pétrole au-dessus de l’eau de mer.\nEn exploitant les deux documents et tes connaissances, expliquer comment se forme cette superposition. Employer les notions de miscibilité, de mélange hétérogène, de masse et de volume. Rédiger un texte explicatif.",
+      "correction": "Les deux liquides ne se mélangent pas durablement : ils sont non miscibles. Ils forment donc un mélange hétérogène. Pour un même volume (2 L), le pétrole a une masse plus faible que l’eau de mer (1 600 g contre 2 060 g). Ainsi, le pétrole se place au-dessus de l’eau de mer."
+    }
+  ],
+  "enrichment": "Les scientifiques comparent trois liquides non miscibles entre eux. Pour 1 L de chaque liquide, les masses sont : huile 900 g, eau salée 1 050 g, liquide X 1 200 g.\nReprésenter les trois couches après repos dans un bécher et justifier leur ordre à l’aide des données. Puis calculer la masse de 4 L de liquide X en utilisant la proportionnalité.",
+  "enrichmentCorrection": "De haut en bas : huile, eau salée, liquide X. À volume égal, les masses sont croissantes vers le bas. 4 × 1 200 = 4 800 g (4,8 kg)."
+}
