@@ -209,9 +209,9 @@ function planningWeekEvents(events,weekStart,days=5){
  return {timed,allDay};
 }
 // Supprime les cellules vides créées dans un cours long par les horaires d'autres jours.
-function fillContinuingCells(times,hasAllDayRow=false){
+function fillContinuingCells(times,headerRows=0){
  const table=$('#planningGrid');
- const rows=Array.from(table?.tBodies?.[0]?.rows||[]).slice(hasAllDayRow?1:0);
+ const rows=Array.from(table?.tBodies?.[0]?.rows||[]).slice(Number(headerRows));
  const cells=rows.map(row=>Array.from(row.cells).slice(1));
  for(let day=0;day<DAYS.length;day++){
   for(let i=0;i<times.length;i++){
@@ -234,15 +234,48 @@ function fillContinuingCells(times,hasAllDayRow=false){
   }
  }
 }
+function planningLongEventBands(events,weekStart,days=5){
+ const first=new Date(weekStart);first.setHours(0,0,0,0);
+ const last=plusDays(first,days);
+ const bands=[];
+ for(const event of events||[]){
+  const start=new Date(event.start_at),end=new Date(event.end_at);
+  if(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start||start>=last||end<=first)continue;
+  const finalDay=new Date(end.getTime()-1);
+  if(!event.all_day&&iso(start)===iso(finalDay))continue;
+  const occupied=[];
+  for(let day=0;day<days;day++){
+   const begin=plusDays(first,day),finish=plusDays(begin,1);
+   if(start<finish&&end>begin)occupied.push(day);
+  }
+  if(!occupied.length)continue;
+  const from=occupied[0],to=occupied[occupied.length-1];
+  const fmt=d=>d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})+' à '+String(d.getHours()).padStart(2,'0')+'h'+String(d.getMinutes()).padStart(2,'0');
+  const dateFmt=d=>d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+  const label=event.all_day?(iso(start)===iso(finalDay)?dateFmt(start):dateFmt(start)+' – '+dateFmt(finalDay)):('Début : '+fmt(start)+' · Fin : '+fmt(end));
+  bands.push({event,from,to,label});
+ }
+ bands.sort((a,b)=>a.from-b.from||b.to-a.to||String(a.event.id).localeCompare(String(b.event.id)));
+ const lanes=[];
+ for(const band of bands){
+  let lane=lanes.find(items=>items[items.length-1].to<band.from);
+  if(!lane){lane=[];lanes.push(lane);}
+  lane.push(band);
+ }
+ return {lanes,ids:new Set(bands.map(b=>String(b.event.id)))};
+}
 function renderGrid(){
  const pattern=state.weekPattern||weekPatternFor(state.weekStart);const occ=visibleOccurrences();
  const events=planningWeekEvents(state.events||[],state.weekStart,5);
+ const longEvents=planningLongEventBands(state.events||[],state.weekStart,5);
+ events.timed=events.timed.filter(e=>!longEvents.ids.has(String(e.id)));
+ events.allDay=events.allDay.filter(e=>!longEvents.ids.has(String(e.id)));
  const head=DAYS.map((d,i)=>`<th>${d}<br><span>${plusDays(state.weekStart,i).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})}</span></th>`).join('');
  const setupMessage=!state.period
   ?'Aucune année scolaire configurée. Ouvre l’onglet Paramètres pour créer la période.'
   :!state.slots.length
    ?'Aucun créneau enregistré. Ouvre l’onglet Paramètres pour initialiser ton emploi du temps.'
-   :!state.occurrences.length&&!events.timed.length&&!events.allDay.length
+   :!state.occurrences.length&&!events.timed.length&&!events.allDay.length&&!longEvents.lanes.length
     ?'Les créneaux existent, mais les séances ne sont pas encore générées. Ouvre l’onglet Paramètres puis clique sur Générer les cours de l’année.'
     :'';
  if(setupMessage){
@@ -253,6 +286,18 @@ function renderGrid(){
  events.timed.forEach(e=>timeSet.add(`${e.from}|${e.to}`));
  const times=[...timeSet].sort();
  const eventHtml=e=>'<button type="button" class="planning-week-event" data-week-event-id="'+esc(e.id)+'" style="display:block;width:100%;text-align:left;cursor:pointer" title="Modifier cet événement"><strong>'+esc(e.title)+'</strong><small>'+esc(e.from)+'–'+esc(e.to)+(e.class_name?' · '+esc(e.class_name):'')+'</small>'+(e.description?'<small>'+esc(e.description)+'</small>':'')+'<small>✏ Modifier</small></button>';
+ const longRows=longEvents.lanes.map((lane,index)=>{
+  let column=0;
+  let cells='';
+  for(const band of lane){
+   while(column<band.from){cells+='<td style="height:auto"></td>';column++;}
+   const e=band.event;
+   cells+='<td colspan="'+(band.to-band.from+1)+'" style="height:auto;padding:5px"><button type="button" class="planning-week-event" data-week-event-id="'+esc(e.id)+'" style="display:block;width:100%;text-align:left;cursor:pointer;margin:0" title="Modifier cet événement"><strong>'+esc(e.title||'Événement')+(e.class_name?' · '+esc(e.class_name):'')+'</strong><small>'+esc(band.label)+'</small>'+(e.description?'<small>'+esc(e.description)+'</small>':'')+'</button></td>';
+   column=band.to+1;
+  }
+  while(column<DAYS.length){cells+='<td style="height:auto"></td>';column++;}
+  return '<tr class="planning-long-event-row"><td style="height:auto">'+(index===0?'Événements':'')+'</td>'+cells+'</tr>';
+ }).join('');
  const allDayRow=events.allDay.length?'<tr><td>Toute la journée</td>'+DAYS.map((_,i)=>{const day=iso(plusDays(state.weekStart,i));return '<td>'+events.allDay.filter(e=>e.day===day).map(eventHtml).join('')+'</td>'}).join('')+'</tr>':'';
  const rows=times.map(t=>{
  const [a,b]=t.split('|');
@@ -296,10 +341,10 @@ function renderGrid(){
   return '<td>'+(courses+timed||'<span class="planning-empty">—</span>')+'</td>';
  }).join('')}</tr>`;
 }).join('');
-  $('#planningGrid').innerHTML=`<thead><tr><th>Horaire</th>${head}</tr></thead><tbody>${allDayRow}${rows||(!allDayRow?'<tr><td colspan="6">Aucun créneau pour cette semaine.</td></tr>':'')}</tbody>`;
- fillContinuingCells(times,events.allDay.length>0);
- $('#planningGrid [data-week-event-id]').forEach(b=>b.addEventListener('click',()=>editEvent(b.dataset.weekEventId)));
- $('#planningGrid [data-occ]').forEach(b=>b.addEventListener('click',()=>editOccurrence(b.dataset.occ)));
+  $('#planningGrid').innerHTML=`<thead><tr><th>Horaire</th>${head}</tr></thead><tbody>${longRows}${allDayRow}${rows||(!allDayRow&&!longRows?'<tr><td colspan="6">Aucun créneau pour cette semaine.</td></tr>':'')}</tbody>`;
+ fillContinuingCells(times,longEvents.lanes.length+(events.allDay.length?1:0));
+ $$('#planningGrid [data-week-event-id]').forEach(b=>b.addEventListener('click',()=>editEvent(b.dataset.weekEventId)));
+ $$('#planningGrid [data-occ]').forEach(b=>b.addEventListener('click',()=>editOccurrence(b.dataset.occ)));
  $$('#planningGrid [data-quick-done]').forEach(b=>b.addEventListener('click',()=>openQuickCompletion(b.dataset.quickDone)));
 }
 function colorFor(c){const i=CLASSES.indexOf(c);return ['#71966a','#8ba96b','#5d927d','#a2a66a','#7297a5','#b28c63','#8c9b71','#a48a78','#7d91a8','#9b8ba7'][Math.max(0,i)]}
