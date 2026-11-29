@@ -1,0 +1,59 @@
+{
+  "format": "svt-remediation-v1",
+  "title": "La marée noire",
+  "niveau": "6e",
+  "chapitre": 3,
+  "subject": "ulis",
+  "exercises": [
+    {
+      "question": 1,
+      "prompt": "Relier chaque mot à sa définition.\n| Masse • | • Espace occupé par un objet |\n| Volume • | • Quantité de matière d’un objet |",
+      "correction": "Masse → quantité de matière ; volume → espace occupé."
+    },
+    {
+      "question": 2,
+      "prompt": "Cocher l’unité de la masse.\n☐ L       ☐ m³       ☐ kg",
+      "correction": "kg."
+    },
+    {
+      "question": 3,
+      "prompt": "Cocher les deux unités du volume.\n☐ m³       ☐ g       ☐ L",
+      "correction": "m³ et L."
+    },
+    {
+      "question": 4,
+      "prompt": "Aide : 1 L = 1 000 mL ; 1 kg = 1 000 g.\nCompléter.\n3 L = ................ mL\n6 kg = ................ g",
+      "correction": "3 000 mL ; 6 000 g."
+    },
+    {
+      "question": 5,
+      "prompt": "Compléter les deux multiplicateurs.\n| Volume (L) | 2 | 4 | × … |\n| Masse (kg) | 1,6 | 3,2 | × … |",
+      "correction": "×2 sur les deux lignes."
+    },
+    {
+      "question": 6,
+      "prompt": "Les scientifiques savent que 3 L de pétrole ont une masse de 2,4 kg.\nCompléter le tableau pour 6 L.\n| Volume (L) | 3 | 6 |\n| Masse (kg) | 2,4 | … |\nCalcul : ........................................",
+      "correction": "2,4 × 2 = 4,8 kg."
+    },
+    {
+      "question": 7,
+      "prompt": "Après repos, on observe deux couches dans le bécher : du pétrole en haut, de l’eau de mer en bas.\nCocher la bonne réponse.\n☐ homogène       ☐ hétérogène",
+      "correction": "Hétérogène."
+    },
+    {
+      "question": 8,
+      "prompt": "Les scientifiques agitent du pétrole et de l’eau de mer. Après repos, deux couches se forment.\nCocher la bonne réponse.\n☐ non miscibles       ☐ miscibles",
+      "correction": "Non miscibles."
+    },
+    {
+      "question": 9,
+      "prompt": "Observer les mesures.\n| Liquide | Volume (mL) | Masse (g) |\n| Pétrole | 500 | 400 |\n| Eau de mer | 500 | 515 |\nEntourer le liquide qui a la plus petite masse.\nPétrole        Eau de mer",
+      "correction": "Pétrole."
+    },
+    {
+      "question": 10,
+      "prompt": "Pour 500 mL de liquide, le pétrole a une masse de 400 g et l’eau de mer une masse de 515 g.\nCompléter la phrase.\nPour un même volume, le pétrole a une masse plus ................ que l’eau de mer. Il se place au-dessus.",
+      "correction": "Plus faible (ou plus petite)."
+    }
+  ]
+}
