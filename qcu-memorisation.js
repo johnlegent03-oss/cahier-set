@@ -36,6 +36,7 @@
   let questions = [];
   let sessionQuestionPool = [];
   let students = [];
+  let permanentStudents = [];
   let subjects = [];
   let session = null;
   let qrPromise = null;
@@ -49,6 +50,155 @@
   let editingMemoId = null;
   let assigningMemo = null;
   let qcuImportPreview = null;
+function seatKey(classe){return "svt-qcu-plan-v1:"+window.qcuMemoUserId+":"+classe;}
+
+function normalizePlan(p,roster){
+  if(!p||!Number.isInteger(p.rows)||!Number.isInteger(p.cols)||p.rows<1||p.rows>12||p.cols<1||p.cols>12||!Array.isArray(p.seats)||p.seats.length!==p.rows*p.cols)return null;
+  const ids=new Set(roster.map(st=>String(st.id))),seen=new Set();
+  return {rows:p.rows,cols:p.cols,seats:p.seats.map(v=>{if(v==="#")return "#";if(typeof v!=="string"||!ids.has(v)||seen.has(v))return "";seen.add(v);return v;})};
+}
+
+function readSeatPlan(classe,roster){
+  try{return normalizePlan(JSON.parse(localStorage.getItem(seatKey(classe))||"null"),roster);}catch(e){return null;}
+}
+
+function completePlan(p,roster){
+  return !!p&&roster.every(st=>p.seats.includes(String(st.id)));
+}
+
+function seatEdges(p){
+  const edges=[];
+  for(let r=0;r<p.rows;r++)for(let c=0;c<p.cols;c++){
+    const i=r*p.cols+c,a=p.seats[i];if(!a||a==="#")continue;
+    for(const [dr,dc] of [[0,1],[1,0]]){const nr=r+dr,nc=c+dc;if(nr>=p.rows||nc>=p.cols)continue;const b=p.seats[nr*p.cols+nc];if(b&&b!=="#")edges.push([a,b]);}
+  }
+  return edges;
+}
+
+function seatRitualPicks(roster,sets,plan,history=new Map()){
+  if(!completePlan(plan,roster))throw Error("Le plan de classe doit contenir tous les élèves.");
+  const edges=seatEdges(plan),ids=roster.map(st=>String(st.id)),n=sets.length;
+  const neighbors=new Map(ids.map(id=>[id,[]]));
+  for(const [a,b] of edges){neighbors.get(a).push(b);neighbors.get(b).push(a);}
+  const scores=new Map(ids.map(id=>[id,sets.map(set=>set.reduce((total,q)=>total+(history.get(id)?.get(String(q.id))||0),0))]));
+  const conflicts=p=>edges.reduce((sum,[a,b])=>sum+Number(p.get(a)===p.get(b)),0);
+  const cost=p=>ids.reduce((sum,id)=>sum+scores.get(id)[p.get(id)],0);
+  let best=null,bestCost=Infinity;
+  for(let attempt=0;attempt<48;attempt++){
+    const p=ritualPicks(roster,sets,history);
+    let bad=conflicts(p);
+    for(let step=0;bad&&step<ids.length*3;step++){
+      const pairs=shuffle(edges.filter(([a,b])=>p.get(a)===p.get(b)));
+      let improved=false;
+      for(const [a,b] of pairs){
+        for(const x of shuffle([a,b])){
+          const cx=p.get(x);
+          for(const y of shuffle(ids)){
+            const cy=p.get(y);if(cx===cy)continue;
+            p.set(x,cy);p.set(y,cx);const next=conflicts(p);
+            if(next<bad){bad=next;improved=true;break;}
+            p.set(x,cx);p.set(y,cy);
+          }
+          if(improved)break;
+        }
+        if(improved)break;
+      }
+      if(!improved)break;
+    }
+    if(!bad){
+      // Swaps preserve the exact balanced quotas while reducing repeat exposure.
+      for(let pass=0;pass<3;pass++){
+        let improved=false;
+        for(const x of shuffle(ids))for(const y of shuffle(ids)){
+          const a=p.get(x),b=p.get(y);if(a===b||scores.get(x)[b]+scores.get(y)[a]>=scores.get(x)[a]+scores.get(y)[b])continue;
+          p.set(x,b);p.set(y,a);
+          if(neighbors.get(x).some(z=>p.get(z)===b)||neighbors.get(y).some(z=>p.get(z)===a)){p.set(x,a);p.set(y,b);}else improved=true;
+        }
+        if(!improved)break;
+      }
+      const c=cost(p);if(c<bestCost){best=p;bestCost=c;}
+      if(c===0||attempt>=7)break;
+    }
+  }
+  if(!best)throw Error("Aucune répartition équilibrée sans voisins identiques trouvée. Relance le tirage ou augmente le nombre de sujets.");
+  return best;
+}
+
+async function openSeatEditor(){
+  if($("qmSeatEditor"))return;
+  const db=client(),{data,error}=await db.from("Eleves").select("classe").order("classe");
+  if(error)return alert("Impossible de charger les classes : "+error.message);
+  const classes=[...new Set((data||[]).map(x=>String(x.classe||"").trim()).filter(Boolean))];
+  const d=document.createElement("dialog");d.id="qmSeatEditor";d.style.cssText="width:min(1050px,96vw);max-height:92vh;padding:20px;border:1px solid #bbb;border-radius:12px;background:white;color:#172033";
+  d.innerHTML=`<h2 style="margin-top:0">Plans de classe</h2><p>Un plan réutilisable par classe. Choisis un élève puis clique sur une place ; clique sur deux places pour échanger leurs occupants. Une allée sépare les voisins.</p><label>Classe <select id="qmSeatClass"><option value="">Choisir</option>${classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><div id="qmSeatBody"></div><p id="qmSeatMsg" aria-live="polite"></p><button id="qmSeatClose" type="button">Fermer</button>`;
+  document.body.appendChild(d);d.showModal();
+  let roster=[],plan=null,classe="",dirty=false,selected=null,place=null,loading=false;
+  const body=$("qmSeatBody"),msg=$("qmSeatMsg"),sel=$("qmSeatClass");
+  const canLeave=()=>!dirty||confirm("Les modifications du plan ne sont pas enregistrées. Les abandonner ?");
+  function redraw(){
+    if(!plan)return;
+    const names=new Map(roster.map(st=>[String(st.id),`${st.prenom||""} ${st.nom||""}`.trim()]));
+    const unplaced=roster.filter(st=>!plan.seats.includes(String(st.id)));
+    body.innerHTML=`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0"><label>Rangées <input id="qmSeatRows" type="number" min="1" max="12" value="${plan.rows}" style="width:65px"></label><label>Colonnes <input id="qmSeatCols" type="number" min="1" max="12" value="${plan.cols}" style="width:65px"></label><button id="qmSeatResize">Adapter la salle</button><button id="qmSeatFill">Placer les élèves restants</button><button id="qmSeatSave" class="primary">Enregistrer le plan</button></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><button id="qmSeatEmpty" ${selected===""?'aria-pressed="true"':""}>Libérer une place</button><button id="qmSeatAisle" ${selected==="#"?'aria-pressed="true"':""}>Créer une allée / neutraliser</button><button id="qmSeatSwap">Déplacer / échanger</button><button id="qmSeatExport">Exporter le plan</button><label>Importer <input id="qmSeatImport" type="file" accept=".json,application/json" style="max-width:200px"></label></div><p><strong>${roster.length-unplaced.length}/${roster.length} élèves placés.</strong> ${selected!==null?"Sélection : "+esc(selected==="#"?"allée":selected===""?"place vide":names.get(selected)||"") : place!==null?"Choisis la place de destination.":"Choisis un élève ou une place."}</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${roster.map(st=>{const id=String(st.id),placed=plan.seats.includes(id);return `<button data-seat-student="${esc(id)}" aria-pressed="${selected===id}" style="border:1px solid ${selected===id?"#1d4ed8":"#bbb"};background:${selected===id?"#dbeafe":placed?"#e8f1e8":"#fff4cf"};color:#172033">${esc(names.get(id))}${placed?" ✓":""}</button>`;}).join("")}</div><div style="text-align:center;background:#e2e8f0;border-radius:6px;padding:8px;margin:12px 0;font-weight:bold">TABLEAU / BUREAU</div><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(${plan.cols},minmax(88px,1fr));gap:7px;min-width:${plan.cols*95}px">${plan.seats.map((v,i)=>`<button data-seat-index="${i}" style="min-height:62px;padding:5px;white-space:normal;color:#172033;border:2px ${v==="#"?"dashed":"solid"} ${place===i?"#2563eb":"#cbd5e1"};background:${v==="#"?"#e2e8f0":v?"#e0f2fe":"#fff"}"><small>${Math.floor(i/plan.cols)+1}.${i%plan.cols+1}</small><div>${esc(v==="#"?"Allée":v?names.get(v):"Libre")}</div></button>`).join("")}</div></div>`;
+    body.querySelectorAll("[data-seat-student]").forEach(b=>b.onclick=()=>{selected=b.dataset.seatStudent;place=null;redraw();});
+    $("qmSeatEmpty").onclick=()=>{selected="";place=null;redraw();};
+    $("qmSeatAisle").onclick=()=>{selected="#";place=null;redraw();};
+    $("qmSeatSwap").onclick=()=>{selected=null;place=null;redraw();};
+    body.querySelectorAll("[data-seat-index]").forEach(b=>b.onclick=()=>{
+      const i=Number(b.dataset.seatIndex);
+      if(selected!==null){
+        const old=plan.seats.indexOf(selected);
+        if(selected&&selected!=="#"&&old>=0&&old!==i)plan.seats[old]=plan.seats[i]==="#"?"":plan.seats[i];
+        plan.seats[i]=selected;selected=null;place=null;dirty=true;
+      }else if(place===null){place=i;}else{[plan.seats[place],plan.seats[i]]=[plan.seats[i],plan.seats[place]];place=null;dirty=true;}
+      redraw();
+    });
+    $("qmSeatResize").onclick=()=>{
+      const rows=Number($("qmSeatRows").value),cols=Number($("qmSeatCols").value);
+      if(!Number.isInteger(rows)||!Number.isInteger(cols)||rows<1||cols<1||rows>12||cols>12)return alert("Choisis entre 1 et 12 rangées et colonnes.");
+      const next=Array(rows*cols).fill("");
+      for(let r=0;r<Math.min(rows,plan.rows);r++)for(let c=0;c<Math.min(cols,plan.cols);c++)next[r*cols+c]=plan.seats[r*plan.cols+c];
+      if(plan.seats.some(v=>v&&v!=="#"&&!next.includes(v))&&!confirm("Certains élèves seront replacés dans la liste des élèves non placés. Continuer ?"))return;
+      plan={rows,cols,seats:next};place=null;dirty=true;redraw();
+    };
+    $("qmSeatFill").onclick=()=>{for(const st of unplaced){const i=plan.seats.indexOf("");if(i<0)break;plan.seats[i]=String(st.id);}dirty=true;redraw();};
+    $("qmSeatSave").onclick=()=>{
+      try{localStorage.setItem(seatKey(classe),JSON.stringify(plan));dirty=false;msg.textContent=completePlan(plan,roster)?"Plan enregistré : prêt pour le QCU.":"Plan enregistré, mais certains élèves restent à placer.";}catch(e){msg.textContent="Enregistrement impossible : "+e.message;}
+    };
+    $("qmSeatExport").onclick=()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify({classe,plan},null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="plan-classe-"+classe.replace(/[^a-z0-9_-]/gi,"_")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    };
+    $("qmSeatImport").onchange=async e=>{
+      const file=e.target.files?.[0];if(!file)return;
+      try{const raw=JSON.parse(await file.text());if(raw.classe!==classe)throw Error("Ce fichier correspond à une autre classe.");const next=normalizePlan(raw.plan,roster);if(!next)throw Error("Format de plan invalide.");if(!canLeave())return;plan=next;dirty=true;selected=null;place=null;redraw();msg.textContent="Plan importé. Enregistre-le pour le réutiliser.";}catch(err){msg.textContent="Import impossible : "+err.message;}
+    };
+  }
+  sel.onchange=async()=>{
+    if(!canLeave()){sel.value=classe;return;}
+    const next=sel.value;loading=true;sel.disabled=true;body.innerHTML="";msg.textContent="Chargement…";dirty=false;selected=null;place=null;plan=null;classe=next;
+    if(!next){sel.disabled=false;loading=false;msg.textContent="";return;}
+    try{
+      const {data,error}=await db.from("Eleves").select("id,nom,prenom,classe").eq("classe",next).order("nom").order("prenom");
+      if(error)throw error;if(!d.isConnected)return;
+      roster=data||[];plan=readSeatPlan(next,roster)||{rows:Math.max(1,Math.ceil(roster.length/6)),cols:6,seats:Array(Math.max(1,Math.ceil(roster.length/6))*6).fill("")};redraw();msg.textContent="Sauvegarde dans ce navigateur ; export possible pour transférer le plan.";
+    }catch(e){msg.textContent="Chargement impossible : "+e.message;}finally{loading=false;sel.disabled=false;}
+  };
+  $("qmSeatClose").onclick=()=>{if(canLeave())d.close();};
+  d.addEventListener("cancel",e=>{if(!canLeave())e.preventDefault();});
+  d.addEventListener("close",()=>d.remove(),{once:true});
+  const initial=$("qmCorrectionClass")?.value||$("qmPermanentClass")?.value||"";
+  if(classes.includes(initial)){sel.value=initial;sel.onchange();}
+}
+
+function seatProjection(plan,rows,students,subjects,colors){
+  const map=new Map(students.map(st=>[String(st.id),st])),attrs=new Map(rows.map(a=>[String(a.eleve_id),a]));
+  return `<p style="text-align:center;background:#e2e8f0;padding:7px;border-radius:5px;font-weight:bold">TABLEAU / BUREAU</p><div style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(${plan.cols},minmax(75px,1fr));gap:7px">${plan.seats.map(id=>{
+    const st=map.get(id),a=attrs.get(id),i=subjects.findIndex(sub=>String(sub.id)===String(a?.sujet_id));
+    if(!st||!a||a.statut==="absent"||i<0)return `<div style="min-height:48px;background:${id==="#"?"#e2e8f0":"#f8fafc"};border:1px dashed #cbd5e1;border-radius:7px"></div>`;
+    return `<div style="text-align:center;padding:5px;background:${colors[i%colors.length]};border-radius:7px;color:#172033"><strong style="font-size:clamp(19px,3vw,38px)">Sujet ${esc(subjects[i].code)}</strong><div style="font-size:clamp(12px,1.4vw,21px)">${esc(st.prenom)} ${esc(st.nom)}</div></div>`;
+  }).join("")}</div></div>`;
+}
+
 function ritualPicks(roster,sets,history=new Map()){
   const n=sets.length,base=Math.floor(roster.length/n),extra=roster.length%n;
   const extraSlots=new Set(shuffle(Array.from({length:n},(_,i)=>i)).slice(0,extra));
@@ -127,11 +277,14 @@ async function projectRitual(){
   try{
     const rows=await ritualRows(),map=new Map(students.map(st=>[String(st.id),st])),colors=["#dbeafe","#dcfce7","#fef3c7","#f3e8ff","#ffedd5","#cffafe","#fce7f3","#e2e8f0"];
     const d=document.createElement("dialog");d.id="qmRitualProjection";d.style.cssText="width:98vw;height:96vh;max-width:none;max-height:none;border:0;border-radius:12px;background:white;color:#172033;padding:18px;box-sizing:border-box";
-    d.innerHTML=`<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0;font-size:clamp(24px,3vw,44px)">Rituel QCU · ${esc(session.classe)}</h2><p style="font-size:clamp(16px,2vw,26px)">Prenez votre sujet et préparez votre carte individuelle.</p></div><div style="text-align:center"><div id="qmRitualClock" style="font-size:clamp(32px,5vw,70px);font-weight:bold;font-variant-numeric:tabular-nums">03:00</div><button id="qmRitualStart">Démarrer</button> <button id="qmRitualReset">Réinitialiser</button></div></header><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${subjects.length>8?130:190}px,1fr));gap:10px;margin:14px 0">${subjects.map((sub,i)=>{
+    d.innerHTML=`<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0;font-size:clamp(24px,3vw,44px)">Rituel QCU · ${esc(session.classe)}</h2><p style="font-size:clamp(16px,2vw,26px)">Prenez votre sujet et préparez votre carte individuelle.</p></div><div style="text-align:center"><div id="qmRitualClock" style="font-size:clamp(32px,5vw,70px);font-weight:bold;font-variant-numeric:tabular-nums">03:00</div><button id="qmRitualStart">Démarrer</button> <button id="qmRitualReset">Réinitialiser</button></div></header><div id="qmProjectionGroups" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${subjects.length>8?130:190}px,1fr));gap:10px;margin:14px 0">${subjects.map((sub,i)=>{
       const list=rows.filter(a=>a.statut!=="absent"&&String(a.sujet_id)===String(sub.id)).map(a=>map.get(String(a.eleve_id))).filter(Boolean).sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),"fr")||String(a.nom).localeCompare(String(b.nom),"fr"));
       return `<section style="background:${colors[i%colors.length]};padding:10px;border-radius:10px;text-align:center;color:#172033"><h3 style="font-size:clamp(22px,3vw,40px);margin:0 0 5px">Sujet ${esc(sub.code)}</h3>${list.map(st=>`<div style="font-size:clamp(16px,2vw,26px);line-height:1.25">${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")||"—"}</section>`;
-    }).join("")}</div><button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Passer au scan</button> <button id="qmRitualClose">Fermer</button>`;
-    document.body.appendChild(d);let remaining=180,end=0,timer=null;
+    }).join("")}</div><div id="qmProjectionSeats" hidden></div><button id="qmProjectionToggle" type="button" hidden>Afficher le plan de classe</button> <button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Passer au scan</button> <button id="qmRitualClose">Fermer</button>`;
+    document.body.appendChild(d);
+    const plan=readSeatPlan(session.classe,students);
+    if(completePlan(plan,students)){const group=$("qmProjectionGroups"),seat=$("qmProjectionSeats"),toggle=$("qmProjectionToggle");seat.innerHTML=seatProjection(plan,rows,students,subjects,colors);toggle.hidden=false;toggle.onclick=()=>{seat.hidden=!seat.hidden;group.style.display=seat.hidden?"grid":"none";toggle.textContent=seat.hidden?"Afficher le plan de classe":"Afficher les groupes de sujets";};}
+    let remaining=180,end=0,timer=null;
     const clock=$("qmRitualClock"),start=$("qmRitualStart");
     const show=()=>{clock.textContent=String(Math.floor(remaining/60)).padStart(2,"0")+":"+String(remaining%60).padStart(2,"0");};
     const pause=()=>{if(timer!==null)clearInterval(timer);timer=null;start.textContent=remaining?"Reprendre":"Terminé";};
@@ -252,14 +405,14 @@ async function projectRitual(){
           <label style="display:block;margin-top:12px">Date de réalisation du QCU
             <input type="date" id="qmQcuDate" style="display:block;max-width:220px;margin-top:5px">
           </label>
-          <label style="margin:12px 0">Mode d’attribution<select id="qmAssignmentMode"><option value="balanced">Rituel : un sujet par élève, répartition équilibrée</option><option value="history">Rituel : priorité aux questions moins rencontrées</option><option value="all">Historique : tous les sujets pour chaque élève</option></select></label><p class="muted" id="qmAutoTerm">Le trimestre sera déterminé à partir de la date de réalisation du QCU.</p>
+          <label style="margin:12px 0">Mode d’attribution<select id="qmAssignmentMode"><option value="balanced">Rituel : un sujet par élève, répartition équilibrée</option><option value="history">Rituel : priorité aux questions moins rencontrées</option><option value="seating">Rituel : selon le plan de classe (voisins différents + historique)</option><option value="all">Historique : tous les sujets pour chaque élève</option></select></label><button id="qmSeatFromAssign" type="button">Gérer les plans de classe</button><p class="muted" id="qmAutoTerm">Le trimestre sera déterminé à partir de la date de réalisation du QCU.</p>
           <button class="primary" id="qmMemoAssignGo" type="button">Créer les sessions pour les classes sélectionnées</button>
           <button id="qmMemoAssignCancel" type="button">Fermer</button>
           <p id="qmAssignMsg" class="muted" aria-live="polite"></p>
         </div>
       </section>
       <section class="card" style="padding:18px;margin-top:14px">
-        <h3>4. Fiches élèves permanentes</h3>
+        <h3>4. Fiches élèves permanentes</h3><button id="qmSeatManager" type="button">Plans de classe</button>
         <p class="muted">Génère une seule fois les fiches de tous les élèves d'une classe. Le QR code identifie définitivement l'élève et ne dépend d'aucune mémorisation : conserve et plastifie sa fiche pour toute l'année.</p>
         <div class="qmm-fields" style="grid-template-columns:minmax(180px,1fr) auto;align-items:end">
           <label>Classe<select id="qmPermanentClass"><option value="">Chargement des classes…</option></select></label>
@@ -333,6 +486,8 @@ async function projectRitual(){
     $("qmQcuDate").onchange = updateQcuDateTerm;
     $("qmMemoAssignGo").onclick = assignMemoToClasses;
     $("qmRitualButton").onclick = projectRitual;
+    $("qmSeatManager").onclick = openSeatEditor;
+    $("qmSeatFromAssign").onclick = openSeatEditor;
     $("qmPrint").onclick = printSheets;
     $("qmPermanentClass").onchange = loadPermanentRoster;
     $("qmCorrectionClass").onchange = loadCorrectionSessions;
@@ -753,11 +908,14 @@ async function projectRitual(){
     const btn=$("qmMemoAssignGo");btn.disabled=true;$("qmAssignMsg").textContent="Préparation des sessions…";
     const rosters=[];
     for(const classe of chosen){const {data,error}=await client().from("Eleves").select("id,nom,prenom,classe").eq("classe",classe).order("nom").order("prenom");if(error){$("qmAssignMsg").textContent=`Erreur pour ${classe} : ${error.message}`;btn.disabled=false;return;}if(!data?.length){$("qmAssignMsg").textContent=`Aucun élève trouvé pour ${classe}. Aucune session créée.`;btn.disabled=false;return;}rosters.push({classe,students:data});}
+    if(mode==="seating"){
+      for(const r of rosters){r.plan=readSeatPlan(r.classe,r.students);if(!completePlan(r.plan,r.students)){$("qmAssignMsg").textContent="Plan de classe incomplet ou absent pour "+r.classe+". Ouvre « Gérer les plans de classe ». Aucune session créée.";btn.disabled=false;return;}}
+    }
     const done=[],failed=[],created=[];
     for(const r of rosters){
       try{
-        const history=mode==="history"?await ritualHistory(r.classe,qcuDate):new Map();
-        const picks=mode==="all"?null:ritualPicks(r.students,m.contenu,history);
+        const history=["history","seating"].includes(mode)?await ritualHistory(r.classe,qcuDate):new Map();
+        const picks=mode==="all"?null:mode==="seating"?seatRitualPicks(r.students,m.contenu,r.plan,history):ritualPicks(r.students,m.contenu,history);
         const res=await createSessionForClass(r.classe,r.students,m.contenu,m.niveau,m.chapitres,qcuDate,qcuTerm,m.nom,picks);
         if(res.error)failed.push(r.classe+" : "+res.error);else {done.push(r.classe);created.push(res.session);}
       }catch(e){failed.push(r.classe+" : "+e.message);}
@@ -895,25 +1053,24 @@ async function projectRitual(){
     const classe=$("qmPermanentClass").value;
     $("qmSheets").innerHTML="";
     $("qmPrint").disabled=!classe;
-    $("qmCameraStart").disabled=!classe;
-    if(!classe){students=[];$("qmPermanentMsg").textContent="";return;}
+    if(!classe){permanentStudents=[];$("qmPermanentMsg").textContent="";return;}
     $("qmPermanentMsg").textContent=`Chargement des élèves de ${classe}…`;
     const {data,error}=await client().from("Eleves").select("id,nom,prenom,classe")
       .eq("classe",classe).order("nom").order("prenom");
-    if(error){students=[];$("qmPrint").disabled=true;$("qmPermanentMsg").textContent="Erreur : "+error.message;return;}
-    students=data||[];
-    $("qmPermanentMsg").textContent=students.length
-      ? `${students.length} élève(s) trouvé(s) pour ${classe}. Les QR codes sont permanents : tu peux réimprimer les fiches en cas de perte.`
+    if(error){permanentStudents=[];$("qmPrint").disabled=true;$("qmPermanentMsg").textContent="Erreur : "+error.message;return;}
+    permanentStudents=data||[];
+    $("qmPermanentMsg").textContent=permanentStudents.length
+      ? `${permanentStudents.length} élève(s) trouvé(s) pour ${classe}. Les QR codes sont permanents : tu peux réimprimer les fiches en cas de perte.`
       : `Aucun élève trouvé pour ${classe}.`;
-    $("qmPrint").disabled=!students.length;
+    $("qmPrint").disabled=!permanentStudents.length;
   }
 
   async function printSheets() {
-    if(!students.length)return alert("Sélectionne d'abord une classe.");
+    if(!permanentStudents.length)return alert("Sélectionne d'abord une classe.");
     try{await ensureQr();}catch(e){return alert(e.message);}
     // 2 fiches grand format par page A4 : 18 × 13 cm, adaptées aux boîtes.
     const chunks=[];
-    for(let i=0;i<students.length;i+=2)chunks.push(students.slice(i,i+2));
+    for(let i=0;i<permanentStudents.length;i+=2)chunks.push(permanentStudents.slice(i,i+2));
     const pages=chunks.map(group=>`<section class="print-page">${group.map(st=>`<article class="sheet">
       <svg class="omr-markers" viewBox="0 0 1800 1300" aria-hidden="true">
         <rect x="19" y="19" width="22" height="22" fill="#000"/>
