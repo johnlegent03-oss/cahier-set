@@ -4329,6 +4329,10 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-body .sp-note{font-size:9pt;color:#444;margin:1mm 0 2mm}
 .student-progress-body .sp-bars,.student-progress-body .sp-columns{display:grid;grid-template-columns:1fr 1fr;gap:2mm}
 .student-progress-body .sp-criterion,.student-progress-body .sp-columns>div{border:1px solid #999;padding:2mm;break-inside:avoid}
+.student-progress-body .sp-success{border-left:2mm solid #246942!important}
+.student-progress-body .sp-priority{border-left:2mm solid #87550b!important}
+.student-progress-body .sp-columns small{font-size:9pt!important;color:#555}
+.student-progress-body .sp-recheck{font-size:9.5pt;margin:2mm 0 1mm!important}
 .student-progress-body .sp-criterion span{float:right;margin-left:2mm}
 .student-progress-body .sp-feedback-question{font-size:10pt;margin:1mm 0}
 .student-progress-body .sp-feedback-level{font-weight:700;margin:1mm 0;border-left:2mm solid currentColor;padding-left:1.5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
@@ -7656,6 +7660,22 @@ async function printAllCorrectionGrids(evalId){
 }
 
 /* Restitution élève : synthèse issue exclusivement des indicateurs corrigés. */
+function progressObjective(name,competence,criterion,normalize){
+  const n=normalize(name), q=normalize(competence), cr=normalize(criterion);
+  if(/^(pas d['’]aide|aucune aide|sans aide|aide non utilisee|travail en autonomie)/.test(n))return {name:"Travailler en autonomie",secondary:true};
+  const massUnits=/\b(?:kg|hg|dag|dg|cg|mg|g|tonnes?|kilogrammes?|grammes?|milligrammes?)\b/g;
+  const volumeUnits=/\b(?:ml|cl|dl|hl|dal|l|litres?|millilitres?|centilitres?)\b/g;
+  const distinct=(s,re)=>new Set((s.match(re)||[])).size;
+  if(distinct(n,massUnits)>=2 || (/convert|conversion/.test(n+" "+q)&&/masse/.test(n+" "+q)))return {name:"Convertir des unités de masse"};
+  if(distinct(n,volumeUnits)>=2 || (/convert|conversion/.test(n+" "+q)&&/volume/.test(n+" "+q)))return {name:"Convertir des unités de volume"};
+  if(/masse\s*[:=].*quantite de matiere|definition (?:de la |d’une |d'une )?masse/.test(n))return {name:"Définir la masse"};
+  if(/volume\s*[:=].*(?:espace|place)|definition (?:du |de |d’un |d'un )?volume/.test(n))return {name:"Définir le volume"};
+  if(/multiplicateur|coefficient de proportionnalite/.test(n))return {name:"Utiliser la proportionnalité"};
+  if(/^(phrase|reponse).*complete/.test(n))return {name:"Rédiger une réponse complète"};
+  if(/^(orthographe|syntaxe|grammaire)/.test(n))return {name:"Soigner la langue française"};
+  return {name:name.replace(/[.。]+$/,""),secondary:/respect des consignes/.test(cr)};
+}
+
 function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
   const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
   const groups=[
@@ -7688,7 +7708,7 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
         const key=q.id+"|"+normalize(name)+"|"+ok;
         if(seen.has(key))return;
         seen.add(key);
-        const entry={label:label(q),name,weight:Number(it.points||0),valid,rate:hits/items.length};
+        const entry={label:label(q),...progressObjective(name,q.nom,cr.nom,normalize),weight:Number(it.points||0),valid,rate:hits/items.length};
         (ok?successes:priorities).push(entry);
       });
     });
@@ -7707,16 +7727,28 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     const tip=ratio===null?"":ratio>=0.8?"Je garde cette bonne habitude.":g.tip;
     return '<div class="sp-criterion sp-feedback"><strong>'+escPrint(g.name)+'</strong><p class="sp-feedback-question">'+escPrint(g.question)+'</p><p class="sp-feedback-level sp-feedback-'+level.cls+'">'+escPrint(level.text)+'</p>'+(tip?'<p class="sp-feedback-tip">'+escPrint(tip)+'</p>':'')+'</div>';
   }).join("");
-  const examples=(arr,max,empty)=>arr.length?'<ul>'+arr.slice(0,max).map(x=>'<li><strong>'+escPrint(x.label)+' :</strong> '+escPrint(x.name)+'</li>').join("")+'</ul>':'<p>'+empty+'</p>';
+  const aggregate=arr=>{
+    const grouped=new Map();
+    arr.forEach(x=>{
+      const key=normalize(x.name);
+      if(!grouped.has(key))grouped.set(key,{...x,labels:[]});
+      const g=grouped.get(key);
+      if(!g.labels.includes(x.label))g.labels.push(x.label);
+    });
+    return [...grouped.values()].sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary));
+  };
+  const focus=aggregate(priorities);
+  const missed=new Set(focus.map(x=>normalize(x.name)));
+  const strengths=aggregate(successes).filter(x=>!missed.has(normalize(x.name)));
+  const examples=(arr,max,empty)=>arr.length?'<ul>'+arr.slice(0,max).map(x=>'<li>'+escPrint(x.name)+' <small>('+escPrint(x.labels.join(", "))+')</small></li>').join("")+'</ul>':'<p>'+empty+'</p>';
   const qRows=questionRows.map(x=>'<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td>'+x.checked+' / '+x.count+'</td><td>'+escPrint(x.mastery)+'</td></tr>').join("");
   return '<div class="student-progress-body">'+
     '<h2>1. Comment ai-je travaillé ?</h2><p class="sp-note">Voici mes points forts et les habitudes à prendre pour la prochaine évaluation.</p><div class="sp-bars">'+cards+'</div>'+
-    '<h2>2. Ce que j’ai réussi et ce que je dois retravailler</h2>'+
-    '<div class="sp-columns"><div><strong>Mes réussites</strong>'+examples(successes,2,known?"Aucun indicateur validé.":"Détail non disponible.")+'</div>'+
-    '<div><strong>Mes priorités (3 maximum)</strong>'+examples(priorities,3,known?"Aucun indicateur à retravailler.":"Détail non disponible.")+'</div></div>'+
-    '<h2>3. Je relis ma copie et je corrige</h2>'+
-    (priorities.length?'<p>Je reprends une question signalée ci-dessus et je complète :</p><div class="sp-line">Question choisie : …………</div><div class="sp-line">Mon erreur ou mon oubli :</div><div class="sp-line">Ce que je devais faire :</div><div class="sp-line">&nbsp;</div><p>Après entraînement : □ Je sais refaire seul(e) &nbsp; □ J’ai encore besoin d’aide.</p>':'<p>Je relis ma copie et je vérifie une réponse en expliquant ma démarche.</p><div class="sp-line">&nbsp;</div>')+
-    '<h2>4. Mes résultats par question</h2>'+
+    '<h2>2. Mon bilan pour progresser</h2>'+
+    '<div class="sp-columns"><div class="sp-success"><strong>✓ Ce que j’ai réussi</strong>'+examples(strengths,2,known?"Je poursuis mes efforts.":"Détail non disponible.")+'</div>'+
+    '<div class="sp-priority"><strong>→ Ce que je dois retravailler</strong>'+examples(focus,3,known?"Aucun objectif prioritaire.":"Détail non disponible.")+'</div></div>'+
+    (focus.length?'<p class="sp-recheck"><strong>Après entraînement :</strong> □ Je sais refaire seul(e). &nbsp; □ J’ai encore besoin d’entraînement.</p>':'')+
+    '<h2>3. Mes résultats par question</h2>'+
     (qRows?'<table class="sp-questions"><colgroup><col style="width:16%"><col style="width:52%"><col style="width:17%"><col style="width:15%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Indicateurs réussis</th><th>Maîtrise</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
     '</div>';
 }
