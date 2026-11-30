@@ -4348,6 +4348,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-body li{margin:1mm 0}
 .student-progress-body p{margin:1mm 0}
 .student-progress-body .sp-line{border-bottom:1px solid #888;min-height:7mm;padding-top:1mm}
+.student-progress-body .sp-mastery{text-align:center;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .student-progress-body .sp-questions th,.student-progress-body .sp-questions td{font-size:9.5pt!important;padding:.8mm!important}
 .student-progress-grid.a4-dense .student-progress-body{font-size:10pt}
 .student-progress-grid.a4-dense .sp-line{min-height:5mm}
@@ -7685,14 +7686,16 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     {name:"Travail complet",question:"Est-ce que je donne tous les éléments attendus ?",tip:"Je relis la consigne et je vérifie que je n’ai rien oublié."}
   ].map(g=>({...g,valid:0,total:0}));
   const known=!!r.points && typeof r.points==="object";
-  const successes=[], priorities=[], questionRows=[];
+  const questionRows=[];
   const label=q=>isTransversalLanguageCompetency(q.nom)?"Langue française":"Q"+q.questionNumero;
-  const seen=new Set();
   questions.forEach(q=>{
-    let count=0,checked=0;
+    let hasIndicators=false;
+    const priorities=[];
+    const seen=new Set();
     q.criteres.forEach(cr=>{
       const items=cr.indicateurs||[];
       if(!items.length)return;
+      hasIndicators=true;
       const hits=items.filter((it,i)=>!!r.points?.[cr.id+"_"+i]).length;
       const st=r.criteriaStats?.[cr.id];
       const valid=st?!!st.validated:hits/items.length>=2/3;
@@ -7700,22 +7703,25 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
       const group=groups.find(g=>normalize(g.name)===n)||(/pertinence|choix/.test(n)?groups[2]:null);
       if(group&&(known||st)){group.total++;if(valid)group.valid++;}
       if(!known)return;
-      count+=items.length;checked+=hits;
       items.forEach((it,i)=>{
         const name=String(it.nom||"").trim();
         if(!name)return;
         const ok=!!r.points?.[cr.id+"_"+i];
-        const key=q.id+"|"+normalize(name)+"|"+ok;
+        if(ok)return;
+        const key=normalize(name);
         if(seen.has(key))return;
         seen.add(key);
         const entry={label:label(q),...progressObjective(name,q.nom,cr.nom,normalize),weight:Number(it.points||0),valid,rate:hits/items.length};
-        (ok?successes:priorities).push(entry);
+        priorities.push(entry);
       });
     });
-    if(count)questionRows.push({label:label(q),nom:q.nom,checked,count,mastery:masteryForQuestion(q).mastery.code});
+    if(!hasIndicators)return;
+    priorities.sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary)||Number(a.valid)-Number(b.valid)||a.rate-b.rate||b.weight-a.weight);
+    const distinct=new Map();
+    priorities.forEach(x=>{const key=normalize(x.name);if(!distinct.has(key))distinct.set(key,x.name);});
+    const mastery=(known||q.criteres.some(cr=>r.criteriaStats?.[cr.id]))?masteryForQuestion(q).mastery.code:"—";
+    questionRows.push({label:label(q),nom:q.nom,mastery,objectives:[...distinct.values()]});
   });
-  priorities.sort((a,b)=>Number(a.valid)-Number(b.valid)||a.rate-b.rate||b.weight-a.weight);
-  successes.sort((a,b)=>Number(b.valid)-Number(a.valid)||b.weight-a.weight);
   const cards=groups.map(g=>{
     const ratio=g.total?g.valid/g.total:null;
     const level=ratio===null?{text:"Non évalué",cls:"neutral"}:
@@ -7727,29 +7733,16 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     const tip=ratio===null?"":ratio>=0.8?"Je garde cette bonne habitude.":g.tip;
     return '<div class="sp-criterion sp-feedback"><strong>'+escPrint(g.name)+'</strong><p class="sp-feedback-question">'+escPrint(g.question)+'</p><p class="sp-feedback-level sp-feedback-'+level.cls+'">'+escPrint(level.text)+'</p>'+(tip?'<p class="sp-feedback-tip">'+escPrint(tip)+'</p>':'')+'</div>';
   }).join("");
-  const aggregate=arr=>{
-    const grouped=new Map();
-    arr.forEach(x=>{
-      const key=normalize(x.name);
-      if(!grouped.has(key))grouped.set(key,{...x,labels:[]});
-      const g=grouped.get(key);
-      if(!g.labels.includes(x.label))g.labels.push(x.label);
-    });
-    return [...grouped.values()].sort((a,b)=>Number(!!a.secondary)-Number(!!b.secondary));
-  };
-  const focus=aggregate(priorities);
-  const missed=new Set(focus.map(x=>normalize(x.name)));
-  const strengths=aggregate(successes).filter(x=>!missed.has(normalize(x.name)));
-  const examples=(arr,max,empty)=>arr.length?'<ul>'+arr.slice(0,max).map(x=>'<li>'+escPrint(x.name)+' <small>('+escPrint(x.labels.join(", "))+')</small></li>').join("")+'</ul>':'<p>'+empty+'</p>';
-  const qRows=questionRows.map(x=>'<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td>'+x.checked+' / '+x.count+'</td><td>'+escPrint(x.mastery)+'</td></tr>').join("");
+  const levels={TBM:"sp-feedback-strong",MS:"sp-feedback-good",MF:"sp-feedback-fragile",MI:"sp-feedback-weak"};
+  const qRows=questionRows.map(x=>{
+    const todo=!known?"Détail non disponible.":x.objectives.length?x.objectives.slice(0,2).map(escPrint).join("<br>"): "Aucun objectif à retravailler.";
+    return '<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td class="sp-mastery '+(levels[x.mastery]||"sp-feedback-neutral")+'">'+escPrint(x.mastery)+'</td><td>'+todo+'</td></tr>';
+  }).join("");
   return '<div class="student-progress-body">'+
     '<h2>1. Comment ai-je travaillé ?</h2><p class="sp-note">Voici mes points forts et les habitudes à prendre pour la prochaine évaluation.</p><div class="sp-bars">'+cards+'</div>'+
-    '<h2>2. Mon bilan pour progresser</h2>'+
-    '<div class="sp-columns"><div class="sp-success"><strong>✓ Ce que j’ai réussi</strong>'+examples(strengths,2,known?"Je poursuis mes efforts.":"Détail non disponible.")+'</div>'+
-    '<div class="sp-priority"><strong>→ Ce que je dois retravailler</strong>'+examples(focus,3,known?"Aucun objectif prioritaire.":"Détail non disponible.")+'</div></div>'+
-    (focus.length?'<p class="sp-recheck"><strong>Après entraînement :</strong> □ Je sais refaire seul(e). &nbsp; □ J’ai encore besoin d’entraînement.</p>':'')+
-    '<h2>3. Mes résultats par question</h2>'+
-    (qRows?'<table class="sp-questions"><colgroup><col style="width:16%"><col style="width:52%"><col style="width:17%"><col style="width:15%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Indicateurs réussis</th><th>Maîtrise</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
+    '<h2>2. Mes résultats et mes objectifs de progression</h2>'+
+    (qRows?'<table class="sp-questions"><colgroup><col style="width:12%"><col style="width:33%"><col style="width:13%"><col style="width:42%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Maîtrise</th><th>Ce que je dois retravailler en priorité</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
+    (questionRows.some(x=>x.objectives.length)?'<p class="sp-recheck"><strong>Après entraînement :</strong> □ Je sais refaire seul(e). &nbsp; □ J’ai encore besoin d’entraînement.</p>':'')+
     '</div>';
 }
 
