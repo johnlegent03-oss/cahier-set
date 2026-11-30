@@ -8188,7 +8188,7 @@ async function renderPPDashboard(){
     const overdue=actions.filter(x=>x.statut!=="termine"&&x.echeance&&x.echeance<=ppToday()).length;
     const statsBy=new Map(ids.map(id=>[id,{events:0,contacts:0,amenagements:0,actions:0,overdue:0}]));
     ev.forEach(x=>{const z=statsBy.get(String(x.eleve_id));if(z)z.events++});co.forEach(x=>{const z=statsBy.get(String(x.eleve_id));if(z)z.contacts++});am.forEach(x=>{const z=statsBy.get(String(x.eleve_id));if(z)z.amenagements++});ac.forEach(x=>{const z=statsBy.get(String(x.eleve_id));if(z&&x.statut!=="termine"){z.actions++;if(x.echeance&&x.echeance<=ppToday())z.overdue++}});
-    target.innerHTML=`<div class="pp-grid"><div class="pp-stat"><div class="n">${students.length}</div><div class="l">Élèves suivis</div></div><div class="pp-stat"><div class="n">${am.length}</div><div class="l">Aménagements actifs</div></div><div class="pp-stat"><div class="n">${co.length}</div><div class="l">Contacts (${ppPeriod==="year"?"année":ppPeriod.toUpperCase()})</div></div><div class="pp-stat"><div class="n">${overdue}</div><div class="l">Actions à relancer</div></div></div>${ppPriorities}<section class="pp-section"><div class="entry-head"><div><h3>👥 Élèves</h3><p class="small-note">Clique sur un élève pour ouvrir sa fiche PP.</p></div><div class="row"><button type="button" onclick="ppOpenGradeImport()">📥 Importer ÉcoleDirecte (CSV)</button><button type="button" onclick="ppOpenCompImport()">📊 Importer les compétences (Excel)</button><button type="button" onclick="ppOpenVieImport()">📋 Importer la vie scolaire (CSV)</button><button type="button" onclick="ppOpenColImport()">💬 Appréciations des collègues</button><button type="button" onclick="ppOpenColBatch()">📚 Importer les PDF des collègues en lot</button><button type="button" onclick="openPPCouncil()">📅 Conseil de classe</button><button type="button" data-ppq-launch="1" onclick="ppLaunchConsultation()">🗳 Consultation des élèves</button><button type="button" onclick="ppNewStudentEvent()">＋ Ajouter un suivi</button></div></div><div class="pp-student-list">${students.map(s=>`<div class="pp-student" onclick="openPPStudent('${esc(s.id)}')"><div><strong>${esc(ppName(s))}</strong><div class="small-note">${esc(s.classe||"")}</div></div><div class="pp-badges">${ppStatusBadges(s,statsBy.get(String(s.id))||{})}</div></div>`).join("")||'<div class="pp-empty">Aucun élève dans cette sélection.</div>'}</div></section>`;
+    target.innerHTML=`<div class="pp-grid"><div class="pp-stat"><div class="n">${students.length}</div><div class="l">Élèves suivis</div></div><div class="pp-stat"><div class="n">${am.length}</div><div class="l">Aménagements actifs</div></div><div class="pp-stat"><div class="n">${co.length}</div><div class="l">Contacts (${ppPeriod==="year"?"année":ppPeriod.toUpperCase()})</div></div><div class="pp-stat"><div class="n">${overdue}</div><div class="l">Actions à relancer</div></div></div>${ppPriorities}<section class="pp-section"><div class="entry-head"><div><h3>👥 Élèves</h3><p class="small-note">Clique sur un élève pour ouvrir sa fiche PP.</p></div><div class="row"><button type="button" onclick="ppOpenGradeImport()">📥 Importer ÉcoleDirecte (CSV)</button><button type="button" onclick="ppOpenCompImport()">📊 Importer les compétences (Excel)</button><button type="button" onclick="ppOpenVieImport()">📋 Importer la vie scolaire (CSV)</button><button type="button" onclick="ppOpenColImport()">💬 Appréciations des collègues</button><button type="button" onclick="ppOpenColBatch()">📄 Importer les appréciations (PDF)</button><button type="button" onclick="openPPCouncil()">📅 Conseil de classe</button><button type="button" data-ppq-launch="1" onclick="ppLaunchConsultation()">🗳 Consultation des élèves</button><button type="button" onclick="ppNewStudentEvent()">＋ Ajouter un suivi</button></div></div><div class="pp-student-list">${students.map(s=>`<div class="pp-student" onclick="openPPStudent('${esc(s.id)}')"><div><strong>${esc(ppName(s))}</strong><div class="small-note">${esc(s.classe||"")}</div></div><div class="pp-badges">${ppStatusBadges(s,statsBy.get(String(s.id))||{})}</div></div>`).join("")||'<div class="pp-empty">Aucun élève dans cette sélection.</div>'}</div></section>`;
   }catch(e){target.innerHTML=`<section class="hero error"><h3>⚠️ Suivi PP indisponible</h3><p>${esc(e.message)}</p><p class="small-note">Vérifie que les tables PP ont bien été créées dans Supabase.</p></section>`}
 }
 
@@ -8748,17 +8748,29 @@ async function ppColReadPDF(file,lib){
       });
       pages.push(items);
     }
-    return ppColPDFExtract(pages);
+    return {values:ppColPDFExtract(pages),studentName:ppColPDFStudentName(pages)};
   }finally{await doc.destroy();}
 }
-function ppColFileMatch(file,students){
-  const name=" "+ppImportNormalize(file.name.replace(/\.pdf$/i,""))+" ";
-  const matches=students.filter(st=>[st.nom+" "+st.prenom,st.prenom+" "+st.nom].some(v=>name.includes(" "+ppImportNormalize(v)+" ")));
+function ppColPDFStudentName(pages){
+  const rows=[];
+  for(const item of (pages[0]||[])){
+    if(!item.text.trim()||item.x<180||item.x>790||item.y<85||item.y>210)continue;
+    let row=rows.find(x=>Math.abs(x.y-item.y)<=3);
+    if(!row){row={y:item.y,items:[]};rows.push(row);}
+    row.items.push(item);
+  }
+  const candidates=rows.sort((a,b)=>a.y-b.y).map(row=>row.items.sort((a,b)=>a.x-b.x).map(i=>i.text).join(" ").replace(/\s+/g," ").trim()).filter(x=>/^[\p{L}][\p{L}\s'’.-]+$/u.test(x)&&x.trim().split(/\s+/).length>=2&&!/^(?:CONSEIL DE CLASSE|APPRECIATION|SAISISSEZ)/.test(ppImportNormalize(x)));
+  return candidates.length===1?candidates[0]:"";
+}
+function ppColPDFMatch(name,students){
+  const normalized=ppImportNormalize(name);
+  if(!normalized)return "";
+  const matches=students.filter(st=>[st.nom+" "+st.prenom,st.prenom+" "+st.nom].some(v=>ppImportNormalize(v)===normalized));
   return matches.length===1?String(matches[0].id):"";
 }
-function ppOpenColBatch(){
+function ppOpenColBatch(initialPeriod=ppPeriod){
   const students=ppClassStudents();if(!students.length)return;
-  const modal=ppModal('<h2>Importer les PDF ÉcoleDirecte en lot</h2><p>Classe : '+esc(ppClass)+'</p><p class="small-note">Sélectionne plusieurs PDF individuels. Vérifie l’élève associé à chaque fichier et les textes extraits. Le trimestre doit être confirmé : il n’est pas indiqué dans ce modèle de PDF.</p><div class="editbox"><label>Trimestre</label><select id="ppColBatchPeriod">'+ppSelectOptions([["","Choisir"],["t1","Trimestre 1"],["t2","Trimestre 2"],["t3","Trimestre 3"]],ppPeriod==="year"?"":ppPeriod)+'</select><label>PDF individuels</label><input id="ppColBatchFiles" type="file" accept=".pdf,application/pdf" multiple></div><div class="row"><button id="ppColBatchRead" type="button">Analyser les PDF</button><button id="ppColBatchClose" type="button">Fermer</button></div><div id="ppColBatchOut" role="status"></div>');
+  const modal=ppModal('<h2>Importer les PDF ÉcoleDirecte en lot</h2><p>Classe : '+esc(ppClass)+'</p><p class="small-note">Sélectionne un ou plusieurs PDF individuels, même si leurs noms de fichiers sont identiques. L’élève est recherché dans le contenu du PDF. Vérifie les correspondances et les textes extraits. Le trimestre doit être confirmé : il n’est pas indiqué dans ce modèle de PDF.</p><div class="editbox"><label>Trimestre</label><select id="ppColBatchPeriod">'+ppSelectOptions([["","Choisir"],["t1","Trimestre 1"],["t2","Trimestre 2"],["t3","Trimestre 3"]],initialPeriod==="year"?"":initialPeriod)+'</select><label>PDF individuels</label><input id="ppColBatchFiles" type="file" accept=".pdf,application/pdf" multiple></div><div class="row"><button id="ppColBatchRead" type="button">Analyser les PDF</button><button id="ppColBatchClose" type="button">Fermer</button></div><div id="ppColBatchOut" role="status"></div>');
   const $=id=>modal.querySelector("#"+id),period=$("ppColBatchPeriod"),files=$("ppColBatchFiles"),read=$("ppColBatchRead"),close=$("ppColBatchClose"),out=$("ppColBatchOut");
   const invalidate=()=>out.replaceChildren();period.onchange=files.onchange=invalidate;close.onclick=()=>modal.remove();
   read.onclick=async()=>{
@@ -8774,14 +8786,14 @@ function ppOpenColBatch(){
       for(let i=0;i<list.length;i++){
         if(!modal.isConnected)return;
         const file=list[i];out.textContent="Analyse du PDF "+(i+1)+" / "+list.length+"…";
-        try{parsed.push({file,values:await ppColReadPDF(file,lib)});}
+        try{parsed.push({file,...await ppColReadPDF(file,lib)});}
         catch(e){parsed.push({file,error:e.message});}
       }
       if(!modal.isConnected)return;
       out.innerHTML='<h3>Vérification des correspondances — '+esc(ppPeriodText(selected))+'</h3><p class="small-note">Les fichiers non associés, illisibles ou sans appréciation ne seront pas enregistrés. Les appréciations existantes différentes seront conservées : utilise l’éditeur individuel pour les remplacer.</p>'+
-        parsed.map((entry,i)=>'<div class="pp-item"><strong>'+esc(entry.file.name)+'</strong>'+
+        parsed.map((entry,i)=>'<div class="pp-item"><strong>'+esc(entry.file.name)+'</strong>'+(entry.studentName?'<p>Élève lu dans le PDF : <strong>'+esc(entry.studentName)+'</strong></p>':'<p class="small-note">Nom non identifié automatiquement : vérification manuelle nécessaire.</p>')+
         (entry.error?'<p>Non importable : '+esc(entry.error)+'</p>':!entry.values.size?'<p>Aucune appréciation renseignée.</p>':
-          '<label>Élève correspondant — '+entry.values.size+' appréciation(s)</label><select class="pp-col-batch-student" data-index="'+i+'">'+ppSelectOptions([["","Ne pas importer / choisir l’élève"],...students.map(st=>[String(st.id),ppName(st)])],ppColFileMatch(entry.file,students))+'</select>'+
+          '<label>Élève correspondant — '+entry.values.size+' appréciation(s)</label><select class="pp-col-batch-student" data-index="'+i+'">'+ppSelectOptions([["","Ne pas importer / choisir l’élève"],...students.map(st=>[String(st.id),ppName(st)])],ppColPDFMatch(entry.studentName,students))+'</select>'+
           '<details><summary>Vérifier / corriger les appréciations extraites</summary>'+[...entry.values].map(([d,text])=>'<label style="display:block">'+esc(d)+'<textarea class="pp-col-batch-text" data-index="'+i+'" data-discipline="'+esc(d)+'" rows="3" maxlength="3000" style="width:100%">'+esc(text)+'</textarea></label>').join("")+'</details>')+'</div>').join("")+
         '<label style="display:block;margin-top:12px"><input type="checkbox" id="ppColBatchConfirm"> J’ai vérifié les élèves associés, les textes et le trimestre.</label><button type="button" class="primary" id="ppColBatchSave">Enregistrer les appréciations associées</button><p id="ppColBatchStatus" role="status"></p>';
       const save=$("ppColBatchSave"),msg=$("ppColBatchStatus");
@@ -8789,6 +8801,8 @@ function ppOpenColBatch(){
         const selections=[...out.querySelectorAll(".pp-col-batch-student")].filter(el=>el.value);
         if(!$("ppColBatchConfirm").checked||!selections.length){msg.textContent="Vérifie les associations et coche la confirmation.";return;}
         if(new Set(selections.map(el=>el.value)).size!==selections.length){msg.textContent="Deux PDF sont associés au même élève. Corrige avant l’enregistrement.";return;}
+        const mismatch=selections.find(el=>{const entry=parsed[Number(el.dataset.index)];return entry.studentName&&ppColPDFMatch(entry.studentName,students)!==el.value;});
+        if(mismatch){msg.textContent="Le nom lu dans le PDF ne correspond pas à l’élève choisi. Ne pas importer ce fichier avant vérification.";return;}
         const entries=selections.map(el=>({student:students.find(st=>String(st.id)===el.value),values:[...out.querySelectorAll(".pp-col-batch-text")].filter(t=>t.dataset.index===el.dataset.index&&t.value.trim()).map(t=>({discipline:t.dataset.discipline,value:t.value.trim()}))}));
         if(entries.some(e=>!e.student||e.values.some(v=>v.value.length>3000))){msg.textContent="Association ou longueur de texte invalide.";return;}
         const controls=[...modal.querySelectorAll("button,input,select,textarea")],enabled=controls.filter(x=>!x.disabled);
@@ -8820,9 +8834,10 @@ function ppOpenColBatch(){
 function ppOpenColImport(){
   const students=ppClassStudents();if(!students.length)return;
   const initial=ppPeriod==="year"?"":ppPeriod,studentId=document.getElementById("ppStudentBody")?String(ppStudentId):"";
-  const modal=ppModal('<h2>Importer les appréciations des collègues</h2><p class="small-note">Un PDF individuel sans nom complet doit être associé manuellement à son élève. Importe le CSV converti ou colle les appréciations par discipline. Aucun fichier n’est envoyé à un service externe.</p><div class="editbox"><label>Élève à confirmer</label><select id="ppColStudent">'+ppSelectOptions([["","Choisir l’élève"],...students.map(st=>[String(st.id),ppName(st)])],studentId)+'</select><label>Trimestre</label><select id="ppColPeriod">'+ppSelectOptions([["","Choisir"],["t1","Trimestre 1"],["t2","Trimestre 2"],["t3","Trimestre 3"]],initial)+'</select><button type="button" id="ppColLoad">Ouvrir les appréciations</button></div><div id="ppColEditor"></div><button type="button" id="ppColClose">Fermer</button>');
+  const modal=ppModal('<h2>Importer les appréciations des collègues</h2><p class="small-note">Importe directement tes PDF ÉcoleDirecte (un ou plusieurs), ou utilise la saisie manuelle / CSV ci-dessous. Les PDF sont lus dans le navigateur.</p><div class="row"><button type="button" class="primary" id="ppColPDF">📄 Importer des PDF ÉcoleDirecte</button></div><div class="editbox"><label>Élève à confirmer</label><select id="ppColStudent">'+ppSelectOptions([["","Choisir l’élève"],...students.map(st=>[String(st.id),ppName(st)])],studentId)+'</select><label>Trimestre</label><select id="ppColPeriod">'+ppSelectOptions([["","Choisir"],["t1","Trimestre 1"],["t2","Trimestre 2"],["t3","Trimestre 3"]],initial)+'</select><button type="button" id="ppColLoad">Ouvrir les appréciations</button></div><div id="ppColEditor"></div><button type="button" id="ppColClose">Fermer</button>');
   const $=id=>modal.querySelector("#"+id),sel=$("ppColStudent"),per=$("ppColPeriod"),host=$("ppColEditor"),load=$("ppColLoad"),close=$("ppColClose");
   let dirty=false;
+  $("ppColPDF").onclick=()=>{if(dirty&&!confirm("Abandonner les modifications non enregistrées ?"))return;const selected=per.value;modal.remove();ppOpenColBatch(selected);};
   const reset=()=>{dirty=false;host.replaceChildren();};
   close.onclick=()=>{if(!dirty||confirm("Abandonner les modifications non enregistrées ?"))modal.remove();};
   modal.addEventListener("click",e=>{if(e.target===modal&&dirty){e.stopImmediatePropagation();close.click();}},true);
