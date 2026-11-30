@@ -7665,7 +7665,7 @@ function progressObjective(name,competence,criterion,normalize){
   if(/^(pas d['’]aide|aucune aide|sans aide|aide non utilisee|travail en autonomie)/.test(n))return {name:"Travailler en autonomie",secondary:true};
   const massUnits=/\b(?:kg|hg|dag|dg|cg|mg|g|tonnes?|kilogrammes?|grammes?|milligrammes?)\b/g;
   const volumeUnits=/\b(?:ml|cl|dl|hl|dal|l|litres?|millilitres?|centilitres?)\b/g;
-  const distinct=(s,re)=>new Set((s.match(re)||[])).size;
+  const distinct=(s,re)=>new Set((s.replace(/(\d)(?=[a-z])/g,"$1 ").match(re)||[])).size;
   if(distinct(n,massUnits)>=2 || (/convert|conversion/.test(n+" "+q)&&/masse/.test(n+" "+q)))return {name:"Convertir des unités de masse"};
   if(distinct(n,volumeUnits)>=2 || (/convert|conversion/.test(n+" "+q)&&/volume/.test(n+" "+q)))return {name:"Convertir des unités de volume"};
   if(/masse\s*[:=].*quantite de matiere|definition (?:de la |d’une |d'une )?masse/.test(n))return {name:"Définir la masse"};
