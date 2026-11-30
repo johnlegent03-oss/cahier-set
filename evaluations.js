@@ -4348,6 +4348,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-body li{margin:1mm 0}
 .student-progress-body p{margin:1mm 0}
 .student-progress-body .sp-line{border-bottom:1px solid #888;min-height:7mm;padding-top:1mm}
+.student-progress-body .sp-question-points{text-align:center;white-space:nowrap;font-weight:700}
 .student-progress-body .sp-mastery{text-align:center;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .student-progress-body .sp-questions th,.student-progress-body .sp-questions td{font-size:9.5pt!important;padding:.8mm!important}
 .student-progress-grid.a4-dense .student-progress-body{font-size:10pt}
@@ -7677,7 +7678,7 @@ function progressObjective(name,competence,criterion,normalize){
   return {name:name.replace(/[.。]+$/,""),secondary:/respect des consignes/.test(cr)};
 }
 
-function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
+function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint,total){
   const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
   const groups=[
     {name:"Respect des consignes",question:"Est-ce que je fais ce qui est demandé ?",tip:"Je repère le verbe de la consigne : citer, décrire, expliquer…"},
@@ -7685,17 +7686,23 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     {name:"Choix adaptés",question:"Est-ce que je choisis les bonnes informations et les bonnes méthodes ?",tip:"Je vérifie que mes informations, mes outils ou ma méthode sont utiles pour répondre."},
     {name:"Travail complet",question:"Est-ce que je donne tous les éléments attendus ?",tip:"Je relis la consigne et je vérifie que je n’ai rien oublié."}
   ].map(g=>({...g,valid:0,total:0}));
-  const known=!!r.points && typeof r.points==="object";
+  const known=!r.historique && !!r.points && typeof r.points==="object";
   const questionRows=[];
   const label=q=>isTransversalLanguageCompetency(q.nom)?"Langue française":"Q"+q.questionNumero;
   questions.forEach(q=>{
-    let hasIndicators=false;
+    let hasIndicators=false, earned=0, possible=0;
     const priorities=[];
     const seen=new Set();
     q.criteres.forEach(cr=>{
       const items=cr.indicateurs||[];
       if(!items.length)return;
       hasIndicators=true;
+      // Même pondération que computeCorrection : seuls les points du barème comptent.
+      items.forEach((it,i)=>{
+        const weight=Number(it.points||0);
+        possible+=weight;
+        if(r.points?.[cr.id+"_"+i])earned+=weight;
+      });
       const hits=items.filter((it,i)=>!!r.points?.[cr.id+"_"+i]).length;
       const st=r.criteriaStats?.[cr.id];
       const valid=st?!!st.validated:hits/items.length>=2/3;
@@ -7720,7 +7727,7 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     const distinct=new Map();
     priorities.forEach(x=>{const key=normalize(x.name);if(!distinct.has(key))distinct.set(key,x.name);});
     const mastery=(known||q.criteres.some(cr=>r.criteriaStats?.[cr.id]))?masteryForQuestion(q).mastery.code:"—";
-    questionRows.push({label:label(q),nom:q.nom,mastery,objectives:[...distinct.values()]});
+    questionRows.push({label:label(q),nom:q.nom,mastery,earned,possible,objectives:[...distinct.values()]});
   });
   const cards=groups.map(g=>{
     const ratio=g.total?g.valid/g.total:null;
@@ -7734,14 +7741,21 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint){
     return '<div class="sp-criterion sp-feedback"><strong>'+escPrint(g.name)+'</strong><p class="sp-feedback-question">'+escPrint(g.question)+'</p><p class="sp-feedback-level sp-feedback-'+level.cls+'">'+escPrint(level.text)+'</p>'+(tip?'<p class="sp-feedback-tip">'+escPrint(tip)+'</p>':'')+'</div>';
   }).join("");
   const levels={TBM:"sp-feedback-strong",MS:"sp-feedback-good",MF:"sp-feedback-fragile",MI:"sp-feedback-weak"};
+  const savedScore=r.note??r.score;
+  const same=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-7;
+  const scoresMatch=known&&savedScore!=null&&savedScore!==""&&
+    same(questionRows.reduce((s,x)=>s+x.earned,0),Number(savedScore))&&
+    same(questionRows.reduce((s,x)=>s+x.possible,0),Number(total));
+  const fmtPoints=v=>v.toLocaleString("fr-FR",{maximumFractionDigits:6});
   const qRows=questionRows.map(x=>{
     const todo=!known?"Détail non disponible.":x.objectives.length?x.objectives.slice(0,2).map(escPrint).join("<br>"): "Aucun objectif à retravailler.";
-    return '<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td class="sp-mastery '+(levels[x.mastery]||"sp-feedback-neutral")+'">'+escPrint(x.mastery)+'</td><td>'+todo+'</td></tr>';
+    return '<tr><td>'+escPrint(x.label)+'</td><td>'+escPrint(x.nom)+'</td><td class="sp-question-points">'+(scoresMatch?escPrint(fmtPoints(x.earned)+" / "+fmtPoints(x.possible)):"—")+'</td><td class="sp-mastery '+(levels[x.mastery]||"sp-feedback-neutral")+'">'+escPrint(x.mastery)+'</td><td>'+todo+'</td></tr>';
   }).join("");
   return '<div class="student-progress-body">'+
     '<h2>1. Comment ai-je travaillé ?</h2><p class="sp-note">Voici mes points forts et les habitudes à prendre pour la prochaine évaluation.</p><div class="sp-bars">'+cards+'</div>'+
     '<h2>2. Mes résultats et mes objectifs de progression</h2>'+
-    (qRows?'<table class="sp-questions"><colgroup><col style="width:12%"><col style="width:33%"><col style="width:13%"><col style="width:42%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Maîtrise</th><th>Ce que je dois retravailler en priorité</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
+    (qRows?'<table class="sp-questions"><colgroup><col style="width:11%"><col style="width:29%"><col style="width:12%"><col style="width:12%"><col style="width:36%"></colgroup><thead><tr><th>Question</th><th>Compétence</th><th>Points</th><th>Maîtrise</th><th>Ce que je dois retravailler en priorité</th></tr></thead><tbody>'+qRows+'</tbody></table><p class="sp-note">MI : insuffisante · MF : fragile · MS : satisfaisante · TBM : très bonne maîtrise.</p>':'<p>Résultats détaillés non disponibles.</p>')+
+    (qRows&&!scoresMatch?'<p class="sp-note">Points par question non disponibles : le détail enregistré ne permet pas de retrouver exactement la note et le barème.</p>':'')+
     (questionRows.some(x=>x.objectives.length)?'<p class="sp-recheck"><strong>Après entraînement :</strong> □ Je sais refaire seul(e). &nbsp; □ J’ai encore besoin d’entraînement.</p>':'')+
     '</div>';
 }
@@ -7972,7 +7986,7 @@ const summaryHtml=`
     }).join('');
     return `<section class="a4-question"><h2>${isTransversalLanguageCompetency(question.nom)?'Compétence transversale':'Question '+question.questionNumero} — ${escPrint(question.nom)} <small>(${qm.mastery.code} · ${qm.validated}/${qm.total} critères)</small></h2><table><colgroup><col style="width:24%"><col style="width:38%"><col style="width:38%"></colgroup><thead><tr><th>Critère / bilan</th><th>✓ Validé : indicateurs réussis</th><th>Reste à valider : indicateurs à travailler</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join('');
-  return `<div class="print-page svt-a4-grid student-progress-grid"><div class="svt-a4-content"><h1>${escPrint(ev.titre||'Évaluation')}</h1><div class="a4-identity"><strong>${escPrint(c.eleve||'Élève')}</strong> — ${escPrint(selectedClass||c.classe||ev.classe)} <strong>Note : ${score} / ${total}</strong></div><div class="student-detail-body"><table class="a4-summary"><tbody>${masterySummary}</tbody></table>${summaryHtml}${blocks}</div>${studentProgressGridHtml(questions,r,masteryForQuestion,escPrint)}</div></div>`;
+  return `<div class="print-page svt-a4-grid student-progress-grid"><div class="svt-a4-content"><h1>${escPrint(ev.titre||'Évaluation')}</h1><div class="a4-identity"><strong>${escPrint(c.eleve||'Élève')}</strong> — ${escPrint(selectedClass||c.classe||ev.classe)} <strong>Note : ${score} / ${total}</strong></div><div class="student-detail-body"><table class="a4-summary"><tbody>${masterySummary}</tbody></table>${summaryHtml}${blocks}</div>${studentProgressGridHtml(questions,r,masteryForQuestion,escPrint,total)}</div></div>`;
 }
 async function generateCorrectionPDF(evalId){
   const printTab=window.open("about:blank","_blank");
