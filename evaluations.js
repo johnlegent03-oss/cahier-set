@@ -4354,6 +4354,35 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-grid.a4-dense .student-progress-body{font-size:10pt}
 .student-progress-grid.a4-dense .sp-line{min-height:5mm}
 
+/* Fiche économique : pleine largeur, texte lisible, deux fiches si elles tiennent. */
+#printOverlay .print-preview-page .student-progress-grid.sp-economy{font:10pt/1.12 Arial,sans-serif!important;padding:1.5mm!important;margin:0 auto 3mm!important}
+#printOverlay .student-progress-grid.sp-economy .svt-export-brand{margin:0 0 1mm!important;padding:0!important;gap:2mm!important}
+#printOverlay .student-progress-grid.sp-economy .svt-export-brand img{width:7mm!important;height:7mm!important;object-fit:contain}
+#printOverlay .print-preview-page .student-progress-grid.sp-economy h1{font-size:12pt!important;margin:0!important}
+#printOverlay .print-preview-page .student-progress-grid.sp-economy h2{font-size:10pt!important;margin:1.2mm 0 .7mm!important;padding:.6mm!important}
+#printOverlay .student-progress-grid.sp-economy .a4-identity{margin:0 0 1mm!important;gap:2mm!important}
+#printOverlay .student-progress-grid.sp-economy .student-progress-body{font-size:9.5pt!important;line-height:1.12}
+#printOverlay .student-progress-grid.sp-economy .sp-bars{grid-template-columns:repeat(4,minmax(0,1fr));gap:1mm}
+#printOverlay .student-progress-grid.sp-economy .sp-criterion{padding:1mm!important}
+#printOverlay .student-progress-grid.sp-economy .sp-feedback-question,
+#printOverlay .student-progress-grid.sp-economy .student-progress-body>h2:first-child+.sp-note{display:none!important}
+#printOverlay .student-progress-grid.sp-economy .sp-feedback-level{margin:.6mm 0!important;padding-left:1mm;border-left-width:1mm}
+#printOverlay .student-progress-grid.sp-economy .sp-feedback-tip{font-size:9pt!important;line-height:1.12;margin:.5mm 0 0!important}
+#printOverlay .print-preview-page .student-progress-grid.sp-economy .sp-questions th,
+#printOverlay .print-preview-page .student-progress-grid.sp-economy .sp-questions td{font-size:9.5pt!important;line-height:1.12!important;padding:.55mm .9mm!important}
+#printOverlay .student-progress-grid.sp-economy .sp-note,
+#printOverlay .student-progress-grid.sp-economy .sp-recheck{font-size:9pt!important;line-height:1.12;margin:.8mm 0!important}
+#printOverlay .print-preview-page .student-progress-grid.sp-pair-first{border-bottom:1px dashed #777!important;padding-bottom:2mm!important}
+@media print{
+  #printOverlay .print-preview-page .student-progress-grid.sp-economy{margin:0!important}
+  #printOverlay .print-preview-page .student-progress-grid.sp-pair-first,
+  #printOverlay .print-preview-page .student-progress-grid.sp-pair-second{break-inside:avoid!important;page-break-inside:avoid!important}
+  #printOverlay .print-preview-page .student-progress-grid.sp-pair-first{break-after:avoid!important;page-break-after:avoid!important}
+  #printOverlay .print-preview-page .student-progress-grid.sp-pair-second{break-before:avoid!important;page-break-before:avoid!important}
+  #printOverlay .print-preview-page .student-progress-grid.sp-pair-first.sp-half-cut{min-height:140mm!important}
+}
+
+
 .print-preview-page .svt-a4-grid h1{font-size:16pt!important;margin:0 0 3mm!important}
 .print-preview-page .svt-a4-grid h2{font-size:11pt!important;border:0!important;background:#edf2ef;padding:1.2mm!important;margin:2mm 0 1mm!important}
 .print-preview-page .svt-a4-grid small{font-size:10pt!important}
@@ -4457,19 +4486,43 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
     targetWindow.document.close();
     // Préparer la pagination et attendre les logos dans le nouvel onglet.
     const doc=targetWindow.document;
+    const progressPages=Array.from(doc.querySelectorAll('.student-progress-grid'));
+    let format=progressPages.length>1?'economy':'student';
+    let layoutStatus=null;
     const prepare=()=>{
-      const limit=285/25.4*96;
-      doc.querySelectorAll('.svt-a4-grid').forEach(page=>{
-        page.classList.remove('a4-dense');
+      const mm=96/25.4, limit=285*mm;
+      const pages=Array.from(doc.querySelectorAll('.svt-a4-grid'));
+      pages.forEach(page=>{
+        page.classList.remove('a4-dense','sp-pair-first','sp-pair-second','sp-half-cut');
+        if(page.classList.contains('student-progress-grid')){
+          page.classList.toggle('show-student-detail',format==='detail');
+          page.classList.toggle('sp-economy',format==='economy');
+        }
         if(page.scrollHeight>limit)page.classList.add('a4-dense');
       });
+      let pairs=0;
+      if(format==='economy'){
+        // Mesurer les fiches à leur largeur A4, sans les réduire ni masquer les résultats.
+        const height=page=>Math.max(page.getBoundingClientRect().height,page.scrollHeight);
+        for(let i=0;i<progressPages.length-1;i++){
+          const first=progressPages[i],second=progressPages[i+1];
+          if(first.nextElementSibling!==second)continue;
+          const h1=height(first),h2=height(second);
+          if(h1+h2+5*mm>limit)continue;
+          first.classList.add('sp-pair-first');
+          second.classList.add('sp-pair-second');
+          if(h1<=137*mm&&h2<=142*mm)first.classList.add('sp-half-cut');
+          pairs++;i++;
+        }
+      }
+      if(layoutStatus)layoutStatus.textContent=format==='economy'?
+        (pairs?pairs+' feuille(s) avec deux fiches · '+(progressPages.length-2*pairs)+' fiche(s) seule(s)':'Fiches seules : longueur ou nombre de copies'):'';
     };
     const ready=()=>Promise.all([
       doc.fonts?.ready,
       ...Array.from(doc.querySelectorAll('.svt-export-brand img'),img=>img.decode?img.decode().catch(()=>{}):Promise.resolve())
     ]);
 
-    const progressPages=Array.from(doc.querySelectorAll('.student-progress-grid'));
     if(progressPages.length){
       const toolbar=doc.querySelector('.print-preview-toolbar .row');
       if(toolbar){
@@ -4478,13 +4531,14 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
         label.style.whiteSpace='nowrap';
         const select=doc.createElement('select');
         select.setAttribute('aria-label','Format de restitution');
-        select.innerHTML='<option value="student">Fiche de progression élève</option><option value="detail">Grille détaillée habituelle</option>';
-        select.addEventListener('change',()=>{
-          progressPages.forEach(page=>page.classList.toggle('show-student-detail',select.value==='detail'));
-          prepare();
-        });
+        select.innerHTML='<option value="economy">Économique — jusqu’à 2 fiches/A4</option><option value="student">Fiche de progression — 1 élève/A4</option><option value="detail">Grille détaillée habituelle</option>';
+        select.value=format;
+        select.addEventListener('change',()=>{format=select.value;prepare();});
         label.appendChild(select);
         toolbar.insertBefore(label,toolbar.firstChild);
+        layoutStatus=doc.createElement('small');
+        layoutStatus.style.cssText='display:block;white-space:normal;color:#555;font-size:11px';
+        label.appendChild(layoutStatus);
       }
     }
 
