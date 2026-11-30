@@ -8495,9 +8495,15 @@ async function ppCompRead(period,studentId=null){
 }
 function ppCompAppreciation(items){
   const c=ppCompCounts(items);
-  return c.total?" Maîtrise des compétences : "+String(c.success).replace(".",",")+" % des niveaux renseignés sont satisfaisants ou très bons.":"";
+  if(!c.total)return "";
+  if(c.success===100)return "Les compétences évaluées sont toutes maîtrisées.";
+  if(c.success>=90)return "Les compétences sont très largement maîtrisées.";
+  if(c.success>=75)return "La maîtrise des compétences est globalement satisfaisante.";
+  if(c.success>=50)return "Les compétences sont inégalement maîtrisées et certains acquis restent à consolider.";
+  if(c.success>=25)return "La maîtrise des compétences reste fragile.";
+  return "Les compétences restent insuffisamment maîtrisées."
 }
-async function ppCompRenderInto(host,period,studentId=null){
+async function ppCompRenderInto(host,period,studentId=null,appreciationContext=null){
   if(!host)return;
   try{
     const records=await ppCompRead(period,studentId);
@@ -8507,7 +8513,7 @@ async function ppCompRenderInto(host,period,studentId=null){
     if(!studentId&&records.length)host.insertAdjacentHTML("afterbegin",'<p class="small-note">'+records.length+' / '+ppClassStudents().length+' élèves importés.</p>');
     if(studentId&&String(ppStudentId)===String(studentId)&&ppPeriod.toUpperCase()===period){
       const el=document.getElementById("ppGeneratedAppreciation");
-      if(el&&el.value===el.defaultValue){const mastery=ppCompAppreciation(items).trim();if(mastery&&el.value.length+mastery.length+1<=400)el.value+=" "+mastery;}
+      if(el&&el.value===el.defaultValue&&appreciationContext){el.value=ppColGenerate(appreciationContext.grades,appreciationContext.events,items,appreciationContext.student);el.defaultValue=el.value;}
     }
   }catch(e){if(host.isConnected)host.innerHTML='<section class="pp-section"><h3>Maîtrise des compétences</h3><p class="small-note">Stockage indisponible. Vérifie la création de PP_Competences et la connexion MFA.</p></section>';}
 }
@@ -8899,18 +8905,20 @@ function ppColThemeCounts(events){
   ].map(([name,yes,no])=>({name,n:items.filter(t=>yes.test(t)&&(!no||!no.test(t))).length})).filter(x=>x.n>=1).sort((a,b)=>b.n-a.n);
   return {good,warnings,coverage:items.length};
 }
-function ppColGenerate(grades,events,competences=[]){
-  const avg=ppWeightedAverage(grades),n=ppVieCounts(events),themes=ppColThemeCounts(events),c=ppCompCounts(competences);
-  const result=avg===null?"Résultats chiffrés à compléter.":avg>=18?"Excellent trimestre.":avg>=16?"Très bon trimestre.":avg>=12?"Bon trimestre dans l’ensemble.":avg>=10?"Trimestre correct, à consolider.":avg>=5?"Trimestre fragile.":"Résultats très insuffisants.";
-  const mastery=c.total?"La maîtrise des compétences est satisfaisante ou très bonne pour "+String(c.success).replace(".",",")+" % des niveaux renseignés.":"";
+function ppColGenerate(grades,events,competences=[],student=null){
+  const avg=ppWeightedAverage(grades),n=ppVieCounts(events),themes=ppColThemeCounts(events);
+  const first=String(student?.prenom||"").trim().replace(/\s+/g," ");
+  const forName=first?" pour "+first:"";
+  const result=avg===null?(first?"Les résultats de "+first+" restent à compléter.":"Résultats à compléter."):avg>=18?"Excellent trimestre"+forName+".":avg>=16?"Très bon trimestre"+forName+".":avg>=12?"Bon trimestre"+forName+" dans l’ensemble.":avg>=10?"Trimestre correct"+forName+", à consolider.":avg>=5?"Trimestre fragile"+forName+".":first?"Les résultats de "+first+" sont très insuffisants.":"Résultats très insuffisants.";
+  const mastery=ppCompAppreciation(competences);
   const join=x=>x.length===2?x.join(" et "):x.length>2?x.slice(0,-1).join(", ")+" et "+x.at(-1):x[0]||"";
-  const positive=themes.good.length?"L’équipe souligne "+join(themes.good.slice(0,2).map(x=>({"sérieux":"le sérieux","régularité":"la régularité","participation":"la participation","investissement":"l’investissement"})[x.name]))+".":n.positive>0?"Des appréciations positives sont à valoriser.":"";
+  const positive=themes.good.length?"L’équipe pédagogique souligne "+join(themes.good.slice(0,2).map(x=>({"sérieux":"le sérieux du travail","régularité":"la régularité du travail","participation":"la participation en classe","investissement":"l’investissement"})[x.name]))+".":n.positive>0?"L’attitude positive mérite d’être valorisée.":"";
   const negatives=n.observation+n.exclusion+n.other;
   const repeatedBavardages=events.filter(x=>ppVieIsImported(x)&&ppVieKind(x)!=="positive"&&/\bBAVARDAGES\b/.test(ppImportNormalize(x.titre))).length>=2;
-  const advice=themes.warnings[0]?.name||(repeatedBavardages?"limiter les bavardages":negatives>=2?"veiller au respect des règles de vie scolaire":avg!==null&&avg>=16?"poursuivre sur cette dynamique":avg!==null&&avg<12?"consolider les acquis par un travail régulier":"maintenir les efforts et la régularité");
+  const advice=themes.warnings[0]?.name||(repeatedBavardages?"limiter les bavardages":negatives>=2?"veiller au respect des règles de vie scolaire":avg!==null&&avg>=16?"poursuivre sur cette belle dynamique":avg!==null&&avg<12?"consolider les acquis par un travail régulier":"maintenir les efforts et la régularité");
   const local=events.some(x=>!ppVieIsImported(x)&&!ppColIsImported(x)&&String(x.type)==="vigilance");
   const sentences=[result,mastery,positive,"Il faudra "+advice+"."];
-  if(local&&!positive)sentences[2]="Les points de vigilance du suivi PP restent à prendre en compte.";
+  if(local&&!positive)sentences[2]="Des points de vigilance subsistent.";
   const text=sentences.filter(Boolean).join(" ");
   return text.length<=400?text:[result,mastery,"Il faudra "+advice+"."].filter(Boolean).join(" ");
 }
@@ -8931,7 +8939,7 @@ async function ppColCouncilGenerate(studentId=null){
       if(!el.isConnected||el.value!==initial.get(el))continue;
       const id=String(el.dataset.id),g=marks.filter(x=>String(x.eleve_id)===id),ev=events.filter(x=>String(x.eleve_id)===id&&ppEventInSelectedPeriod(x,period.toLowerCase())),c=comp.filter(x=>String(x.eleve_id)===id).flatMap(x=>x.competences||[]);
       if(!g.length&&!ev.length&&!c.length)continue;
-      el.value=ppColGenerate(g,ev,c);count++;
+      el.value=ppColGenerate(g,ev,c,ppStudentById(id));count++;
     }
     ppCouncilDrawStatus();alert(count+" proposition(s) générée(s). Relis-les avant d’enregistrer. Les remarques libres et les cas particuliers doivent être vérifiés par le PP.");
   }catch(e){alert("Génération impossible : "+e.message);}
@@ -9054,7 +9062,7 @@ async function ppRenderStudent(tab="synthese"){
       if(gradePeriod)grades=await ppLoadGrades(studentId,gradePeriod);
       if(request!==ppStudentRenderRequest||!target.isConnected||studentId!==String(ppStudentId))return;
       const manualAvg=gradePeriod?ppWeightedAverage(grades):null;
-      const generated=gradePeriod?ppColGenerate(grades,visibleEvents):"";
+      const generated=gradePeriod?ppColGenerate(grades,visibleEvents,[],student):"";
       const nextStudent=ppNextStudent(studentId);
       const gradeSection=gradePeriod?
         '<section class="pp-section"><div class="entry-head"><div><h3>📊 Résultats du '+esc(ppPeriodText(currentPeriod).toLowerCase())+'</h3>'+
@@ -9086,7 +9094,7 @@ async function ppRenderStudent(tab="synthese"){
         '</section></div><section class="pp-section"><h3>🧩 Aménagements actifs</h3>'+
         (amenagements.filter(x=>x.actif!==false).map(ppAmenagementHtml).join("")||'<div class="pp-empty">Aucun aménagement actif.</div>')+'</section>';
       ppGradeFormSnapshot=ppCurrentGradeFormSnapshot();
-      if(gradePeriod)void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId);
+      if(gradePeriod)void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId,{grades,events:visibleEvents,student});
     }else if(tab==="events"){
       target.innerHTML=ppListSection("📝 Suivi et observations — "+ppPeriodText(currentPeriod),visibleEvents,"event");
     }else if(tab==="contacts"){
@@ -9275,7 +9283,7 @@ async function ppGenerateAndFillAppreciation(){
     const selectedPeriod=ppPeriod,studentId=String(student.id);
     let comp=[];
     try{comp=(await ppCompRead(selectedPeriod.toUpperCase(),studentId)).flatMap(r=>r.competences||[]);}catch(e){}
-    const txt=ppColGenerate(grades,events,comp);
+    const txt=ppColGenerate(grades,events,comp,student);
     const el=document.getElementById("ppGeneratedAppreciation");
     if(el&&String(ppStudentId)===studentId&&ppPeriod===selectedPeriod)el.value=txt;
   }catch(e){alert("Génération impossible : "+e.message)}
