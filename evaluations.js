@@ -8734,8 +8734,10 @@ function ppColPDFExtract(pages){
 }
 async function ppColReadPDF(file,lib){
   if(file.size>8*1024*1024)throw Error("PDF de plus de 8 Mo.");
-  const doc=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,enableXfa:false,useSystemFonts:false}).promise;
+  const task=lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,enableXfa:false,useSystemFonts:false});
+  let doc;
   try{
+    doc=await task.promise;
     if(doc.numPages>8)throw Error("Plus de 8 pages : un seul élève par PDF est attendu.");
     const pages=[];
     for(let i=1;i<=doc.numPages;i++){
@@ -8749,7 +8751,11 @@ async function ppColReadPDF(file,lib){
       pages.push(items);
     }
     return {values:ppColPDFExtract(pages),studentName:ppColPDFStudentName(pages)};
-  }finally{await doc.destroy();}
+  }finally{
+    // La fermeture appartient au loading task dans les versions récentes de PDF.js.
+    // Une erreur de nettoyage ne doit jamais masquer le résultat ou l’erreur de lecture.
+    try{if(typeof task.destroy==="function")await task.destroy();else if(typeof doc?.destroy==="function")await doc.destroy();else if(typeof doc?.cleanup==="function")await doc.cleanup();}catch(e){console.warn("Nettoyage PDF ÉcoleDirecte :",e);}
+  }
 }
 function ppColPDFStudentName(pages){
   const rows=[];
@@ -8791,7 +8797,7 @@ function ppOpenColBatch(initialPeriod=ppPeriod){
       }
       if(!modal.isConnected)return;
       out.innerHTML='<h3>Vérification des correspondances — '+esc(ppPeriodText(selected))+'</h3><p class="small-note">Les fichiers non associés, illisibles ou sans appréciation ne seront pas enregistrés. Les appréciations existantes différentes seront conservées : utilise l’éditeur individuel pour les remplacer.</p>'+
-        parsed.map((entry,i)=>'<div class="pp-item"><strong>'+esc(entry.file.name)+'</strong>'+(entry.studentName?'<p>Élève lu dans le PDF : <strong>'+esc(entry.studentName)+'</strong></p>':'<p class="small-note">Nom non identifié automatiquement : vérification manuelle nécessaire.</p>')+
+        parsed.map((entry,i)=>'<div class="pp-item"><strong>'+esc(entry.file.name)+'</strong>'+(entry.error?'':entry.studentName?'<p>Élève lu dans le PDF : <strong>'+esc(entry.studentName)+'</strong></p>':'<p class="small-note">Nom non identifié automatiquement : vérification manuelle nécessaire.</p>')+
         (entry.error?'<p>Non importable : '+esc(entry.error)+'</p>':!entry.values.size?'<p>Aucune appréciation renseignée.</p>':
           '<label>Élève correspondant — '+entry.values.size+' appréciation(s)</label><select class="pp-col-batch-student" data-index="'+i+'">'+ppSelectOptions([["","Ne pas importer / choisir l’élève"],...students.map(st=>[String(st.id),ppName(st)])],ppColPDFMatch(entry.studentName,students))+'</select>'+
           '<details><summary>Vérifier / corriger les appréciations extraites</summary>'+[...entry.values].map(([d,text])=>'<label style="display:block">'+esc(d)+'<textarea class="pp-col-batch-text" data-index="'+i+'" data-discipline="'+esc(d)+'" rows="3" maxlength="3000" style="width:100%">'+esc(text)+'</textarea></label>').join("")+'</details>')+'</div>').join("")+
