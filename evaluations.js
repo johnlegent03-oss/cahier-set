@@ -9967,6 +9967,63 @@ async function ppCouncilChangePeriod(value){
   ppPeriod=value.toLowerCase();
   await openPPCouncil();
 }
+/* Export du conseil : lecture seule, impression locale dans un nouvel onglet. */
+function ppCouncilPrintHtml(snapshot,academic,competences,events,warnings=[]){
+  const safe=v=>String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const fmt=v=>v===null||v===undefined?"—":Number(v).toFixed(2).replace(".",",");
+  const percent=(n,d)=>d?(100*n/d).toFixed(1).replace(".",",")+" %":"—";
+  const table=(headers,rows,cls="")=>'<table class="'+cls+'"><thead><tr>'+headers.map(h=>'<th>'+safe(h)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+  const byId=new Map((academic?.pupils||[]).map(p=>[String(p.id),p]));
+  const comps=competences===null?null:competences.flatMap(r=>r.competences||[]);
+  const groups=new Map();
+  for(const item of comps||[]){const key=item.enseignement||"Discipline non précisée";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);}
+  const compRows=(name,items)=>{const c=ppCompCounts(items);return [safe(name),...c.counts.map(n=>safe(n)),safe(percent(c.counts[2]+c.counts[3],c.total))];};
+  const mentions=new Map();for(const r of snapshot.rows){const m=ppCouncilDecisionParts(r.decisions).mention||"À décider";mentions.set(m,(mentions.get(m)||0)+1);}
+  const summary=academic?'<div class="stats">'+[["Moyenne de classe",fmt(academic.average)+"/20"],["Élèves avec moyenne",academic.graded],["Sans moyenne",academic.ungraded],["Élèves avec une discipline sous 10",academic.alerts.length]].map(([l,v])=>'<div><strong>'+safe(v)+'</strong><span>'+safe(l)+'</span></div>').join("")+'</div>'+
+    '<h3>Répartition des moyennes</h3>'+table(["Tranche","Effectif","Part des élèves notés"],["16 à 20","10 à moins de 16","5 à moins de 10","Moins de 5"].map((l,i)=>[safe(l),safe(academic.bins[i]),safe(percent(academic.bins[i],academic.graded))]))+
+    '<h3>Bilan par discipline</h3>'+table(["Discipline","Moyenne /20","Élèves notés","Élèves sous 10","Part sous 10"],academic.subjects.map(d=>[safe(d.name),safe(fmt(d.average)),safe(d.rows.length),safe(d.below.length),safe(percent(d.below.length,d.rows.length))]))+
+    '<p class="note">Les moyennes manquantes ne sont pas assimilées à zéro. Les résultats peuvent être provisoires.</p>'+
+    (academic.alerts.length?'<h3>Points de vigilance individuels</h3>'+table(["Élève","Moyenne /20","Disciplines sous 10"],academic.alerts.map(p=>[safe(p.name),safe(fmt(p.average)),safe(p.below.map(g=>g.discipline+" : "+fmt(g.moyenne)).join(" · "))])):""):'<p>Bilan des moyennes indisponible.</p>';
+  const mastery=comps===null?'<p>Résultats de compétences indisponibles.</p>':!comps.length?'<p>Aucun niveau de compétence importé.</p>':table(["Discipline","MI","MF","MS","TBM","MS + TBM"],[compRows("Ensemble",comps),...[...groups].map(([d,items])=>compRows(d,items))])+'<p class="note">Part des niveaux renseignés satisfaisants ou très bons.</p>';
+  const life=events===null?'<p>Bilan de vie scolaire indisponible.</p>':(()=>{const n=ppVieCounts(events);return table(["Observations","Exclusions","Autres événements négatifs","Appréciations positives"],[[n.observation,n.exclusion,n.other,n.positive].map(safe)]);})();
+  const students=snapshot.rows.map(r=>{
+    const p=byId.get(String(r.id)),parts=ppCouncilDecisionParts(r.decisions);
+    return ['<strong>'+safe(r.name)+'</strong><div class="note">'+safe(fmt(p?.average))+(p?.average!=null?'/20':'')+'</div>',safe(r.appreciation||"À compléter"),'<strong>'+safe(parts.mention||"À décider")+'</strong>'+(parts.notes?'<div class="decision">'+safe(parts.notes)+'</div>':"")];
+  });
+  const title="Conseil de classe — "+snapshot.classe+" — "+snapshot.period;
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+safe(title)+'</title><style>'+
+    '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font:10pt Arial,sans-serif;color:#171717;margin:0}h1{font-size:19pt;margin:0 0 4pt}h2{font-size:14pt;border-bottom:1px solid #555;padding-bottom:4pt;margin:16pt 0 7pt;break-after:avoid;page-break-after:avoid}h3{font-size:11pt;margin:12pt 0 5pt;break-after:avoid;page-break-after:avoid}p{margin:5pt 0;line-height:1.35}.note{font-size:9pt;color:#444}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5pt;margin:8pt 0}.stats div{border:1px solid #aaa;padding:6pt}.stats strong,.stats span{display:block}.stats strong{font-size:15pt}.stats span{font-size:8.5pt;margin-top:3pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5pt 0 8pt;font-size:9.5pt}thead{display:table-header-group}th,td{border:1px solid #888;text-align:left;padding:5pt;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.3}th{background:#eee}tr{break-inside:avoid;page-break-inside:avoid}.pupils th:first-child{width:21%}.pupils th:nth-child(2){width:55%}.pupils th:last-child{width:24%}.decision{margin-top:5pt}.newpage{break-before:page;page-break-before:always}.warning{border:1px solid #888;padding:5pt}.toolbar{margin:0 0 15pt}.toolbar button{font:inherit;padding:7pt 10pt}@media print{.toolbar{display:none}}@media screen{body{max-width:185mm;margin:20px auto;padding:10px}}'+
+    '</style></head><body><div class="toolbar"><button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button></div><h1>'+safe(title)+'</h1><p class="note">Document de travail confidentiel · '+safe(snapshot.rows.length)+' élèves · '+safe(snapshot.date)+'</p>'+
+    (snapshot.dirty?'<p class="warning">Cet export contient les modifications et propositions actuellement affichées, non toutes enregistrées. Les mentions restent à valider.</p>':'<p class="note">Les mentions sont celles renseignées dans le conseil.</p>')+
+    (warnings.length?'<div class="warning">'+warnings.map(w=>'<p>'+safe(w)+'</p>').join("")+'</div>':"")+
+    '<h2>Bilan de la classe</h2>'+summary+'<h3>Maîtrise des compétences</h3>'+mastery+'<h3>Vie scolaire</h3>'+life+
+    '<h3>Répartition des mentions renseignées</h3>'+table(["Mention","Effectif"],[...mentions].map(([m,n])=>[safe(m),safe(n)]))+
+    '<h2 class="newpage">Appréciations PP et mentions — '+safe(snapshot.classe)+'</h2>'+table(["Élève / moyenne","Appréciation PP","Mention / suites"],students,"pupils")+
+    '</body></html>';
+}
+async function ppExportCouncilPDF(){
+  const period=document.getElementById("ppCouncilPeriod")?.value;
+  const students=ppClassStudents(),names=new Map(students.map(st=>[String(st.id),ppName(st)]));
+  const rows=ppCouncilCapture().map(r=>({...r,name:names.get(String(r.id))||"Élève"}));
+  if(!["T1","T2","T3"].includes(period)||!rows.length){alert("Ouvre le conseil de classe et attends le chargement des élèves.");return;}
+  if(rows.length!==students.length){alert("Le tableau des élèves est incomplet. Recharge le conseil avant l’export.");return;}
+  const snapshot={rows,period,classe:ppClass,date:new Date().toLocaleDateString("fr-FR"),dirty:ppCouncilIsDirty()};
+  const tab=openEvaluationPrintTab();if(!tab)return;
+  try{
+    const results=await Promise.allSettled([ppCouncilAcademicRead(period,snapshot.classe),ppCompRead(period),ppLoadTable(PP_TABLES.events,null,snapshot.classe)]);
+    const warnings=[],get=(i,label)=>{if(results[i].status==="fulfilled")return results[i].value;warnings.push(label+" indisponible : "+String(results[i].reason?.message||results[i].reason));return null;};
+    const marks=get(0,"Bilan des moyennes"),comp=get(1,"Compétences"),allEvents=get(2,"Vie scolaire");
+    const academic=marks===null?null:ppCouncilAcademicData(students,marks);
+    const ids=new Set(rows.map(r=>String(r.id)));
+    const events=allEvents===null?null:allEvents.filter(e=>ids.has(String(e.eleve_id))&&ppEventInSelectedPeriod(e,period.toLowerCase()));
+    if(tab.closed)return;
+    const html=ppCouncilPrintHtml(snapshot,academic,comp,events,warnings);
+    tab.document.open();tab.document.write(html);tab.document.close();tab.focus();
+    // Laisser le navigateur terminer la mise en page avant l’impression. Le bouton reste disponible.
+    tab.setTimeout(()=>{if(!tab.closed)tab.print();},350);
+  }catch(e){if(!tab.closed){tab.document.body.textContent="Export impossible : "+e.message;}}
+}
+
 async function openPPCouncil(){
   if(!correctionAllowLeave())return;
   if(!ppClass){alert("Sélectionne d'abord une classe dans le Suivi PP.");return;}
@@ -10001,7 +10058,7 @@ async function openPPCouncil(){
       '<section class="pp-section">'+
       '<div class="entry-head"><div><h3>Préparation du conseil — '+esc(period)+'</h3>'+
       '<p class="small-note">Seules les fiches modifiées sont enregistrées. Aucune appréciation existante n’est remplacée automatiquement.</p></div>'+
-      '<button type="button" onclick="ppColCouncilGenerate()">✨ Générer les appréciations vides</button><button class="primary" type="button" id="ppCouncilSave" onclick="ppSaveCouncil()" disabled>💾 Enregistrer les modifications</button></div>'+
+      '<button type="button" onclick="ppColCouncilGenerate()">✨ Générer les appréciations vides</button><button type="button" onclick="ppExportCouncilPDF()">📄 Export PDF du conseil</button><button class="primary" type="button" id="ppCouncilSave" onclick="ppSaveCouncil()" disabled>💾 Enregistrer les modifications</button></div>'+
       '<p id="ppCouncilAutoStatus" class="small-note" role="status">Préparation automatique des appréciations vides…</p><div id="ppCouncilSummary"></div>'+
       '<div class="row" style="gap:10px;flex-wrap:wrap;margin:10px 0">'+
       '<label style="flex:1;min-width:190px">Rechercher un élève'+
