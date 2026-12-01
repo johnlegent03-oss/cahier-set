@@ -9216,7 +9216,8 @@ async function ppRenderStudent(tab="synthese"){
         '<div class="pp-appreciation" style="margin-top:14px"><strong>💬 Proposition d’appréciation générale</strong>'+
         '<textarea id="ppGeneratedAppreciation" rows="4" style="width:100%;margin-top:8px">'+esc(generated)+'</textarea>'+
         '<div class="row" style="margin-top:8px"><button type="button" onclick="ppGenerateAndFillAppreciation()">✨ Générer la synthèse PP</button></div>'+
-        '<p class="small-note">Proposition modifiable avant le conseil de classe.</p></div></section>':
+        '<p class="small-note">Proposition modifiable avant le conseil de classe.</p>'+
+        '<div id="ppStudentMention" style="border-top:1px solid #bbb;margin-top:12px;padding-top:12px"><strong>🏅 Mention du conseil</strong><p class="small-note">Chargement de la mention…</p></div></div></section>':
         '<section class="pp-section"><h3>📊 Résultats scolaires</h3><p class="small-note">'+
         'Sélectionne le trimestre 1, 2 ou 3 en haut de la fiche pour consulter ou saisir les moyennes. En vue annuelle, aucune moyenne du T1 n’est affichée comme moyenne de l’année.</p></section>';
       target.innerHTML='<div class="pp-grid">'+
@@ -9234,7 +9235,10 @@ async function ppRenderStudent(tab="synthese"){
         '</section></div><section class="pp-section"><h3>🧩 Aménagements actifs</h3>'+
         (amenagements.filter(x=>x.actif!==false).map(ppAmenagementHtml).join("")||'<div class="pp-empty">Aucun aménagement actif.</div>')+'</section>';
       ppGradeFormSnapshot=ppCurrentGradeFormSnapshot();
-      if(gradePeriod)void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId,{grades,events:visibleEvents,student});
+      if(gradePeriod){
+        void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId,{grades,events:visibleEvents,student});
+        void ppStudentMentionLoad(target.querySelector("#ppStudentMention"),student,gradePeriod,grades);
+      }
     }else if(tab==="events"){
       target.innerHTML=ppListSection("📝 Suivi et observations — "+ppPeriodText(currentPeriod),visibleEvents,"event");
     }else if(tab==="contacts"){
@@ -9610,6 +9614,59 @@ function ppCouncilSuggestedMention(avg){
   if(avg===null||avg===undefined||!Number.isFinite(avg))return "";
   return avg>17?"Prix d’excellence":avg>=15?"Félicitations":avg>=13?"Compliments":"";
 }
+async function ppStudentMentionLoad(host,student,period,grades){
+  if(!host)return;
+  const id=String(student.id);
+  const title='<strong>🏅 Mention du conseil — '+esc(period)+'</strong>';
+  try{
+    const read=async()=>{
+      const {data,error}=await sb.from(PP_TABLES.conseils).select("id,decisions").eq("eleve_id",id).eq("classe",student.classe).eq("periode",period);
+      if(error)throw Error(error.message);
+      if((data||[]).length>1)throw Error("Plusieurs fiches du conseil existent pour cet élève.");
+      return data?.[0]||null;
+    };
+    let original=await read();
+    if(!host.isConnected)return;
+    const originalMention=ppCouncilDecisionParts(original?.decisions).mention;
+    const option=v=>'<option value="'+esc(v)+'"'+(originalMention===v?' selected':'')+'>'+esc(v)+'</option>';
+    const average=ppWeightedAverage(grades),complete=ppColSubjects().every(d=>grades.some(g=>g.discipline===d&&ppNumericGrade(g.moyenne)!==null));
+    const suggestion=complete?ppCouncilSuggestedMention(average):"";
+    host.innerHTML=title+'<label style="display:block;margin-top:8px">Mention retenue<select id="ppStudentMentionSelect" style="width:100%;margin-top:4px">'+
+      '<option value="">À décider / non renseignée</option>'+option("Aucune mention")+
+      '<optgroup label="Récompenses">'+PP_COUNCIL_REWARDS.map(option).join("")+'</optgroup>'+
+      '<optgroup label="Sanctions">'+PP_COUNCIL_SANCTIONS.map(option).join("")+'</optgroup></select></label>'+
+      '<p class="small-note">'+esc(suggestion?"Proposition selon la moyenne : "+suggestion+" — à valider selon le travail et le comportement.":!complete?"Moyennes incomplètes : aucune proposition automatique.":"Encouragements possibles sur décision du conseil.")+'</p>'+
+      '<div class="row">'+(suggestion?'<button type="button" id="ppStudentMentionApply">Retenir la proposition</button>':'')+
+      '<button type="button" class="primary" id="ppStudentMentionSave" disabled>Enregistrer la mention</button></div><p id="ppStudentMentionStatus" class="small-note" role="status"></p>';
+    const sel=host.querySelector("#ppStudentMentionSelect"),save=host.querySelector("#ppStudentMentionSave"),apply=host.querySelector("#ppStudentMentionApply"),msg=host.querySelector("#ppStudentMentionStatus");
+    let baseline=originalMention;
+    const sync=()=>{save.disabled=sel.value===baseline;msg.textContent=save.disabled?"":"Mention modifiée, non enregistrée.";};
+    sel.onchange=sync;
+    if(apply)apply.onclick=()=>{if(sel.value&&sel.value!==suggestion&&!confirm("Remplacer la mention choisie ?"))return;sel.value=suggestion;sync();};
+    save.onclick=async()=>{
+      const choice=sel.value;if(choice===baseline)return;
+      if(choice&&!PP_COUNCIL_MENTIONS.includes(choice))return;
+      sel.disabled=save.disabled=true;if(apply)apply.disabled=true;
+      try{
+        const fresh=await read();
+        if(!host.isConnected)return;
+        if(ppCouncilDecisionParts(fresh?.decisions).mention!==baseline)throw Error("La mention a été modifiée ailleurs. Recharge la fiche.");
+        const decisions=ppCouncilDecisionText(choice,ppCouncilDecisionParts(fresh?.decisions).notes);
+        if(fresh){
+          let q=sb.from(PP_TABLES.conseils).update({decisions,updated_at:new Date().toISOString()}).eq("id",fresh.id).eq("eleve_id",id).eq("classe",student.classe).eq("periode",period);
+          q=fresh.decisions===null||fresh.decisions===undefined?q.is("decisions",null):q.eq("decisions",fresh.decisions);
+          const {data,error}=await q.select("id");
+          if(error||!data?.length)throw Error(error?.message||"La décision a changé. Recharge la fiche.");
+        }else if(decisions){
+          const inserted=await ppInsert(PP_TABLES.conseils,{classe:student.classe,periode:period,eleve_id:id,appreciation:"",decisions});
+          if(!inserted?.id)throw Error("Enregistrement non confirmé.");
+        }
+        baseline=choice;msg.textContent="✓ Mention enregistrée pour "+period+".";
+      }catch(e){msg.textContent="Enregistrement impossible : "+e.message;}
+      finally{sel.disabled=false;if(apply)apply.disabled=false;save.disabled=sel.value===baseline;}
+    };
+  }catch(e){if(host.isConnected)host.innerHTML=title+'<p class="small-note">'+esc("Chargement impossible : "+e.message)+'</p>';}
+}
 function ppCouncilMentionEditor(id,decisions){
   const parts=ppCouncilDecisionParts(decisions);
   const option=v=>'<option value="'+esc(v)+'"'+(parts.mention===v?' selected':'')+'>'+esc(v)+'</option>';
@@ -9774,7 +9831,7 @@ async function openPPCouncil(){
       '</select></label></div>'+
       '<p id="ppCouncilShown" class="small-note"></p>'+
       '<div style="overflow:auto"><table class="data-table" style="width:100%">'+
-      '<thead><tr><th>Élève et état</th><th>Appréciation / synthèse</th><th>Mention du conseil / suites</th></tr></thead><tbody>'+
+      '<thead><tr><th>Élève et état</th><th>Appréciation / synthèse et mention du conseil</th></tr></thead><tbody>'+
       students.map(st=>{
         const old=originals.get(String(st.id))||{};
         const name=ppName(st);
@@ -9791,8 +9848,8 @@ async function openPPCouncil(){
             .map(([key,title])=>'<option value="'+key+'"'+(ppCouncilMasteryFromText(old.appreciation)===key?' selected':'')+'>'+title+'</option>').join("")+
           '</select></label>'+
           '<button type="button" onclick="ppCouncilInsertMastery('+jsArg(st.id)+')">Insérer la phrase</button><button type="button" onclick="ppColCouncilGenerate('+jsArg(st.id)+')">✨ Générer</button></div>'+
-          '<div class="small-note">Formulation choisie par le PP, sans déduction automatique de la moyenne.</div></td>'+
-          '<td style="vertical-align:top;min-width:215px">'+ppCouncilMentionEditor(st.id,old.decisions||"")+'</td></tr>';
+          '<div class="small-note">Formulation choisie par le PP, sans déduction automatique de la moyenne.</div>'+
+          '<div style="border-top:1px solid #bbb;margin-top:12px;padding-top:12px"><strong>🏅 Mention du conseil</strong>'+ppCouncilMentionEditor(st.id,old.decisions||"")+'</div></td></tr>';
       }).join("")+'</tbody></table></div></section>';
     ppCouncilDrawStatus();
     void ppCouncilRefreshAcademic();
