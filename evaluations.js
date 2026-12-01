@@ -9002,39 +9002,65 @@ function ppOpenColImport(){
 }
 /* Synthèse locale, prudente : une récurrence est comptée par discipline, pas par mot. */
 function ppColThemeCounts(events){
-  const items=[...ppColRows(events).values()].map(x=>ppImportNormalize(x.contenu));
+  // Un même texte copié dans plusieurs disciplines ne constitue pas plusieurs avis indépendants.
+  const items=[...new Set([...ppColRows(events).values()].map(x=>ppImportNormalize(x.contenu)).filter(Boolean))];
   const rules=[
-    ["sérieux",/\b(?:TRAVAIL SERIEUX|ELEVE SERIEU[XSE]|SERIEUX ET REGULIER|TRAVAIL EST SERIEUX|ELEVE AGREABLE ET APPLIQUEE)\b/,/\b(?:MANQUE|PLUS DE|PAS ASSEZ|PEU DE|DOIT|GAGNER EN)\b.*\bSERIEUX\b/],
-    ["régularité",/\b(?:TRAVAIL SERIEUX ET REGULIER|TRAVAIL REGULIER|TRAVAIL EST REGULIER|REGULARITE DU TRAVAIL)\b/,/\b(?:IRREGULIER|MANQUE DE REGULARITE|PLUS DE REGULARITE)\b/],
-    ["participation",/\b(?:BONNE PARTICIPATION|PARTICIPATION SATISFAISANTE|PARTICIPATION REGULIERE|RESULTATS ET PARTICIPATION|PARTICIPATION ACTIVE|EXCELLENTE PARTICIPATION)\b/,/\b(?:PARTICIPATION INSUFFISANTE|PARTICIPATION TROP|MANQUE DE PARTICIPATION|DOIT PARTICIPER)\b/],
-    ["investissement",/\b(?:BON INVESTISSEMENT|TRES BON INVESTISSEMENT|ELEVE INVESTI[E]?|INVESTISSEMENT D)\b/,/\b(?:MANQUE|PLUS DE|DOIT|PEU D)\b.*\bINVESTISSEMENT\b/]
+    ["sérieux",/\b(?:TRAVAIL SERIEUX|ELEVE SERIEU[XSE]|SERIEUX ET REGULIER|TRAVAIL EST SERIEUX|TRAVAIL PERSONNEL EST (?:FORT |TRES )?SERIEUX|FAIT PREUVE DE SERIEUX)\b/,/\b(?:MANQUE|PLUS DE|PAS ASSEZ|PEU DE|DOIT|GAGNER EN)\b.*\bSERIEUX\b/],
+    ["régularité",/\b(?:TRAVAIL SERIEUX ET REGULIER|TRAVAIL REGULIER|TRAVAIL EST REGULIER|REGULARITE DU TRAVAIL|CONSTANCE DANS LES EFFORTS|EFFORTS REGULIERS)\b/,/\b(?:IRREGULIER|MANQUE DE REGULARITE|PLUS DE REGULARITE)\b/],
+    ["participation",/\b(?:BONNE PARTICIPATION|PARTICIPATION SATISFAISANTE|PARTICIPATION REGULIERE|RESULTATS ET PARTICIPATION|PARTICIPATION ACTIVE|EXCELLENTE PARTICIPATION|PARTICIPE (?:BIEN|REGULIEREMENT|ACTIVEMENT)|ACTI[FV]E? EN CLASSE)\b/,/\b(?:PARTICIPATION INSUFFISANTE|PARTICIPATION TROP|MANQUE DE PARTICIPATION|DOIT PARTICIPER)\b/],
+    ["investissement",/\b(?:BON INVESTISSEMENT|TRES BON INVESTISSEMENT|ELEVE INVESTI[E]?|SERIEUX ET INVESTI|INVESTI[E]? DANS SON TRAVAIL|INVESTISSEMENT D)\b/,/\b(?:MANQUE|PLUS DE|DOIT|PEU D)\b.*\bINVESTISSEMENT\b/],
+    ["progrès",/\b(?:A (?:LEGEREMENT |NETTEMENT |BIEN )?PROGRESSE|PROGRES (?:NOTABLES|VISIBLES|ENCOURAGEANTS|SENSIBLES)|NETTE PROGRESSION)\b/,/\b(?:DOIT|PEUT|POURRA|FAUT)\b.*\bPROGRESS/],
+    ["autonomie",/\b(?:BONNE AUTONOMIE|TRAVAIL AUTONOME|ELEVE AUTONOME|FAIT PREUVE D AUTONOMIE)\b/,/\b(?:MANQUE|PLUS|GAGNER)\b.*\bAUTONOMIE\b/],
+    ["attitude",/\b(?:ATTITUDE (?:EN CLASSE EST )?POSITIVE|COMPORTEMENT (?:EXEMPLAIRE|IRREPROCHABLE)|ELEVE RESPECTUEU[XSE]+)\b/,/\b(?:ATTITUDE|COMPORTEMENT)\b.*\b(?:A REVOIR|INADAPTE|PERTURBATEUR)\b/]
   ];
-  const good=rules.map(([name,yes,no])=>({name,n:items.filter(t=>yes.test(t)&&!no.test(t)).length})).filter(x=>x.n>=2).sort((a,b)=>b.n-a.n);
+  const good=rules.map(([name,yes,no])=>({name,n:items.filter(t=>yes.test(t)&&!no.test(t)).length})).filter(x=>x.n>=1).sort((a,b)=>b.n-a.n);
   const warnings=[
     ["limiter les bavardages",/\b(?:BAVARDAGES|BAVARDE|BAVARD)\b/,/\b(?:MOINS DE BAVARDAGES|PLUS DE BAVARDAGES|NE BAVARDE PLUS|PAS DE BAVARDAGES)\b/],
     ["gagner en régularité dans le travail",/\b(?:TRAVAIL IRREGULIER|MANQUE DE REGULARITE|PLUS DE REGULARITE|GAGNER EN REGULARITE)\b/,null],
-    ["renforcer le travail personnel",/\b(?:TRAVAIL PERSONNEL INSUFFISANT|MANQUE DE TRAVAIL|TRAVAIL NON FAIT|PLUS DE TRAVAIL PERSONNEL)\b/,null],
-    ["participer davantage",/\b(?:PARTICIPATION INSUFFISANTE|MANQUE DE PARTICIPATION|PARTICIPER DAVANTAGE)\b/,null],
-    ["améliorer la concentration",/\b(?:MANQUE DE CONCENTRATION|PLUS DE CONCENTRATION|DOIT SE CONCENTRER)\b/,null]
+    ["renforcer le travail personnel",/\b(?:TRAVAIL PERSONNEL INSUFFISANT|MANQUE DE TRAVAIL|TRAVAIL NON FAIT|PLUS DE TRAVAIL PERSONNEL|APPROFONDIR LE TRAVAIL PERSONNEL)\b/,null],
+    ["participer davantage à l’oral",/\b(?:PARTICIPATION INSUFFISANTE|MANQUE DE PARTICIPATION|PARTICIPER DAVANTAGE|PLUS DE PARTICIPATION|OSER PRENDRE LA PAROLE)\b/,null],
+    ["améliorer la concentration",/\b(?:MANQUE DE CONCENTRATION|PLUS DE CONCENTRATION|DOIT SE CONCENTRER|RESTER CONCENTRE[E]?|ETRE PLUS ATTENTI[FV]E?)\b/,null],
+    ["mieux appliquer les méthodes de travail",/\b(?:APPLIQUER LES (?:NOUVELLES )?METHODES DE TRAVAIL|METHODES DE TRAVAIL A REVOIR|REVOIR (?:SA|SES|LES) METHODES|MIEUX S ORGANISER)\b/,null],
+    ["gagner en autonomie",/\b(?:MANQUE D AUTONOMIE|GAGNER EN AUTONOMIE|PLUS D AUTONOMIE)\b/,null]
   ].map(([name,yes,no])=>({name,n:items.filter(t=>yes.test(t)&&(!no||!no.test(t))).length})).filter(x=>x.n>=1).sort((a,b)=>b.n-a.n);
   return {good,warnings,coverage:items.length};
 }
 function ppColGenerate(grades,events,competences=[],student=null){
   const avg=ppWeightedAverage(grades),n=ppVieCounts(events),themes=ppColThemeCounts(events);
-  const first=String(student?.prenom||"").trim().replace(/\s+/g," ");
-  const forName=first?" pour "+first:"";
-  const result=avg===null?(first?"Les résultats de "+first+" restent à compléter.":"Résultats à compléter."):avg>=18?"Excellent trimestre"+forName+".":avg>=16?"Très bon trimestre"+forName+".":avg>=12?"Bon trimestre"+forName+" dans l’ensemble.":avg>=10?"Trimestre correct"+forName+", à consolider.":avg>=5?"Trimestre fragile"+forName+".":first?"Les résultats de "+first+" sont très insuffisants.":"Résultats très insuffisants.";
-  const mastery=ppCompAppreciation(competences);
+  const first=String(student?.prenom||"").trim().replace(/\s+/g," "),forName=first?" pour "+first:"";
   const join=x=>x.length===2?x.join(" et "):x.length>2?x.slice(0,-1).join(", ")+" et "+x.at(-1):x[0]||"";
-  const positive=themes.good.length?"L’équipe pédagogique souligne "+join(themes.good.slice(0,2).map(x=>({"sérieux":"le sérieux du travail","régularité":"la régularité du travail","participation":"la participation en classe","investissement":"l’investissement"})[x.name]))+".":n.positive>0?"L’attitude positive mérite d’être valorisée.":"";
+  let result=avg===null?(first?"Les résultats de "+first+" restent à compléter":"Résultats à compléter"):avg>=18?"Excellent trimestre"+forName:avg>=16?"Très bon trimestre"+forName:avg>=12?"Bon trimestre"+forName+" dans l’ensemble":avg>=10?"Trimestre correct"+forName:avg>=5?"Trimestre fragile"+forName:first?"Les résultats de "+first+" sont très insuffisants":"Résultats très insuffisants";
+  const valid=[...new Map((grades||[]).filter(g=>ppColSubjects().includes(g.discipline)).map(g=>[g.discipline,ppNumericGrade(g.moyenne)])).entries()].filter(([,v])=>v!==null).sort((a,b)=>a[1]-b[1]);
+  const subject=d=>"en "+(d==="SVT"||d==="EPS"?d:d.toLowerCase());
+  if(valid.length>=5&&avg!==null){
+    const low=valid.filter(([,v])=>v<10),strong=valid.filter(([,v])=>v>=16),spread=valid.at(-1)[1]-valid[0][1];
+    if(low.length&&strong.length)result+=", avec de très bons résultats "+join(strong.slice(-2).reverse().map(([d])=>subject(d)))+" mais des difficultés "+join(low.slice(0,2).map(([d])=>subject(d)));
+    else if(low.length&&low.length<=3)result+=", avec des difficultés "+join(low.slice(0,2).map(([d])=>subject(d)));
+    else if(spread>=6&&strong.length&&avg>=12)result+=", avec de belles réussites "+join(strong.slice(-2).reverse().map(([d])=>subject(d)))+" et des résultats plus contrastés ailleurs";
+    else if(avg>=16&&valid[0][1]>=14)result+=", avec des résultats solides dans l’ensemble des disciplines";
+  }
+  result+=".";
+  const mastery=ppCompAppreciation(competences);
+  const labels={"sérieux":"le sérieux du travail","régularité":"la constance des efforts","participation":"la participation en classe","investissement":"l’investissement","progrès":"les progrès réalisés","autonomie":"l’autonomie","attitude":"l’attitude positive"};
+  const good=themes.good.slice(0,3),recurrent=good.filter(x=>x.n>=2);
+  let positive=good.length?(recurrent.length===good.length?"L’équipe pédagogique souligne ":good.length===1?"Les appréciations font ressortir ":"Les appréciations mettent en valeur ")+join(good.map(x=>labels[x.name]))+".":n.positive>0?"Les remarques positives de vie scolaire sont encourageantes.":"";
   const negatives=n.observation+n.exclusion+n.other;
   const repeatedBavardages=events.filter(x=>ppVieIsImported(x)&&ppVieKind(x)!=="positive"&&/\bBAVARDAGES\b/.test(ppImportNormalize(x.titre))).length>=2;
-  const advice=themes.warnings[0]?.name||(repeatedBavardages?"limiter les bavardages":negatives>=2?"veiller au respect des règles de vie scolaire":avg!==null&&avg>=16?"poursuivre sur cette belle dynamique":avg!==null&&avg<12?"consolider les acquis par un travail régulier":"maintenir les efforts et la régularité");
-  const local=events.some(x=>!ppVieIsImported(x)&&!ppColIsImported(x)&&String(x.type)==="vigilance");
-  const sentences=[result,mastery,positive,"Il faudra "+advice+"."];
-  if(local&&!positive)sentences[2]="Des points de vigilance subsistent.";
-  const text=sentences.filter(Boolean).join(" ");
-  return text.length<=400?text:[result,mastery,"Il faudra "+advice+"."].filter(Boolean).join(" ");
+  const warnings=themes.warnings.filter(x=>x.name!=="limiter les bavardages"||x.n>=2||repeatedBavardages).map(x=>x.name);
+  if(repeatedBavardages&&!warnings.includes("limiter les bavardages"))warnings.push("limiter les bavardages");
+  if((negatives>=2||n.exclusion>0)&&!warnings.includes("limiter les bavardages"))warnings.push("veiller au respect des règles de vie scolaire");
+  const purposes={"limiter les bavardages":"pour favoriser les apprentissages","gagner en régularité dans le travail":"pour consolider les acquis","renforcer le travail personnel":"pour surmonter les difficultés","participer davantage à l’oral":"pour prendre confiance","améliorer la concentration":"pour mieux tirer profit des cours","mieux appliquer les méthodes de travail":"pour gagner en efficacité","gagner en autonomie":"pour progresser dans les apprentissages"};
+  let advice;
+  if(warnings.length)advice="Il faudra "+join(warnings.slice(0,2))+(warnings.length===1&&purposes[warnings[0]]?" "+purposes[warnings[0]]:"")+".";
+  else if(avg!==null&&avg>=16)advice="Il faudra poursuivre "+(good.some(x=>x.name==="régularité"||x.name==="investissement")?"avec la même implication dans le travail.":"sur cette belle dynamique.");
+  else if(avg!==null&&avg<12)advice="Un travail personnel régulier, en reprenant les notions mal comprises, permettra de consolider les acquis.";
+  else if(valid.some(([,v])=>v<10))advice="Il faudra cibler les difficultés rencontrées et reprendre régulièrement les notions mal maîtrisées.";
+  else advice="Il faudra maintenir les efforts et approfondir les acquis pour progresser.";
+  const shortResult=avg===null?(first?"Les résultats de "+first+" restent à compléter.":"Résultats à compléter."):avg>=18?"Excellent trimestre"+forName+".":avg>=16?"Très bon trimestre"+forName+".":avg>=12?"Bon trimestre"+forName+" dans l’ensemble.":avg>=10?"Trimestre correct"+forName+".":avg>=5?"Trimestre fragile"+forName+".":"Résultats très insuffisants"+forName+".";
+  const shortPositive=good.length?"Les appréciations soulignent "+join(good.slice(0,2).map(x=>labels[x.name]))+".":positive;
+  const shortAdvice=warnings.length?"Il faudra "+join(warnings.slice(0,2))+".":advice;
+  const options=[[result,mastery,positive,advice],[result,mastery,shortPositive,shortAdvice],[shortResult,mastery,positive,advice],[shortResult,mastery,shortPositive,shortAdvice],[shortResult,mastery,shortAdvice]];
+  return options.map(parts=>parts.filter(Boolean).join(" ")).find(t=>t.length<=400)||[shortResult,shortAdvice].join(" ");
 }
 async function ppColCouncilGenerate(studentId=null){
   if(ppCouncilSaving)return;
