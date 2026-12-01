@@ -7891,7 +7891,12 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint,total){
       const valid=st?!!st.validated:hits/items.length>=2/3;
       const n=normalize(cr.nom);
       const group=groups.find(g=>normalize(g.name)===n)||(/pertinence|choix/.test(n)?groups[2]:null);
-      if(group&&(known||st)){group.total++;if(valid)group.valid++;}
+      if(group){
+         if(known){group.total+=items.length;group.valid+=hits;}
+         else if(st&&Number.isInteger(st.count)&&st.count>0&&Number.isInteger(st.checked)&&st.checked>=0&&st.checked<=st.count){
+           group.total+=st.count;group.valid+=st.checked;
+         }
+       }
       if(!known)return;
       items.forEach((it,i)=>{
         const name=String(it.nom||"").trim();
@@ -7916,11 +7921,9 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint,total){
     const ratio=g.total?g.valid/g.total:null;
     const level=ratio===null?{text:"Non évalué",cls:"neutral"}:
       ratio===1?{text:"Je réussis à chaque fois",cls:"strong"}:
-      ratio>=0.8?{text:"C’est un point fort",cls:"strong"}:
-      ratio>=2/3?{text:"Je suis en bonne voie",cls:"good"}:
-      ratio>=0.5?{text:"Je dois encore progresser",cls:"fragile"}:
+      ratio>=2/3?{text:"Je réussis généralement",cls:"good"}:
       {text:"À travailler en priorité",cls:"weak"};
-    const tip=ratio===null?"":ratio>=0.8?"Je garde cette bonne habitude.":g.tip;
+    const tip=ratio===null?"":ratio===1?"Je garde cette bonne habitude.":g.tip;
     return '<div class="sp-criterion sp-feedback"><strong>'+escPrint(g.name)+'</strong><p class="sp-feedback-question">'+escPrint(g.question)+'</p><p class="sp-feedback-level sp-feedback-'+level.cls+'">'+escPrint(level.text)+'</p>'+(tip?'<p class="sp-feedback-tip">'+escPrint(tip)+'</p>':'')+'</div>';
   }).join("");
   const levels={TBM:"sp-feedback-strong",MS:"sp-feedback-good",MF:"sp-feedback-fragile",MI:"sp-feedback-weak"};
