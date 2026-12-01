@@ -69,8 +69,73 @@ function normalizePlan(p,roster){
   return {rows:p.rows,cols:p.cols,...(fixed?{template:"4-allee-4"}:{}),seats:p.seats.map((v,i)=>{if(fixed&&i%9===4)return "#";if(v==="#")return "#";if(typeof v!=="string"||!ids.has(v)||seen.has(v))return "";seen.add(v);return v;})};
 }
 
-function readSeatPlan(classe,roster){
-  try{return normalizePlan(JSON.parse(localStorage.getItem(seatKey(classe))||"null"),roster);}catch(e){return null;}
+// Keep the legacy key intact: it is the original local backup.
+function localSeatPlan(classe,roster,suffix=""){
+  try{return normalizePlan(JSON.parse(localStorage.getItem(seatKey(classe)+suffix)||"null"),roster);}catch(e){return null;}
+}
+function cacheSeatPlan(classe,plan,suffix=":cloud"){
+  try{localStorage.setItem(seatKey(classe)+suffix,JSON.stringify(plan));return true;}catch(e){return false;}
+}
+function clearSeatDraft(classe){
+  try{localStorage.removeItem(seatKey(classe)+":draft");}catch(e){}
+}
+function seatError(e){return e?.message||String(e);}
+async function migrateLocalSeatPlans(){
+  const owner=window.qcuMemoUserId,prefix="svt-qcu-plan-v1:"+owner+":",rows=[];
+  if(!owner)return;
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key?.startsWith(prefix)||key.endsWith(":cloud")||key.endsWith(":draft"))continue;
+      const classe=key.slice(prefix.length),raw=JSON.parse(localStorage.getItem(key)||"null");
+      if(!classe||!Array.isArray(raw?.seats))continue;
+      const roster=raw.seats.filter(v=>typeof v==="string"&&v&&v!=="#").map(id=>({id}));
+      const plan=normalizePlan(raw,roster);
+      if(plan)rows.push({owner_id:owner,classe,plan});
+    }
+    // Never replace a plan that another computer has already saved.
+    if(rows.length){
+      const {error}=await client().from("qcu_seating_plans").upsert(rows,{onConflict:"owner_id,classe",ignoreDuplicates:true});
+      if(error)throw error;
+    }
+  }catch(e){console.warn("Plans QCU : migration locale non terminée",seatError(e));}
+}
+async function readSeatPlan(classe,roster){
+  const legacy=localSeatPlan(classe,roster),cached=localSeatPlan(classe,roster,":cloud"),owner=window.qcuMemoUserId;
+  try{
+    if(!owner)throw Error("Compte professeur non identifié.");
+    const db=client();
+    let result=await db.from("qcu_seating_plans").select("plan,updated_at").eq("owner_id",owner).eq("classe",classe).maybeSingle();
+    if(result.error)throw result.error;
+    if(!result.data&&legacy){
+      const {error}=await db.from("qcu_seating_plans").upsert({owner_id:owner,classe,plan:legacy},{onConflict:"owner_id,classe",ignoreDuplicates:true});
+      if(error)throw error;
+      result=await db.from("qcu_seating_plans").select("plan,updated_at").eq("owner_id",owner).eq("classe",classe).maybeSingle();
+      if(result.error)throw result.error;
+      if(!result.data)throw Error("Migration non confirmée.");
+    }
+    const plan=result.data?normalizePlan(result.data.plan,roster):null;
+    if(result.data&&!plan)throw Error("Plan distant invalide.");
+    if(plan)cacheSeatPlan(classe,plan);
+    return {plan,synced:true,message:plan?"Plan synchronisé avec Supabase.":"Aucun plan enregistré dans Supabase."};
+  }catch(e){
+    return {plan:cached||legacy,synced:false,message:"Supabase indisponible : "+seatError(e)+". "+(cached||legacy?"Copie locale de secours affichée.":"Aucune copie locale disponible.")};
+  }
+}
+async function saveSeatPlan(classe,plan){
+  const owner=window.qcuMemoUserId;
+  const draftSaved=cacheSeatPlan(classe,plan,":draft");
+  try{
+    if(!owner)throw Error("Compte professeur non identifié.");
+    const {data,error}=await client().from("qcu_seating_plans").upsert({owner_id:owner,classe,plan,updated_at:new Date().toISOString()},{onConflict:"owner_id,classe"}).select("plan").single();
+    if(error)throw error;
+    if(!data?.plan)throw Error("Enregistrement non confirmé.");
+    cacheSeatPlan(classe,data.plan);
+    clearSeatDraft(classe);
+    return {synced:true,message:"Plan enregistré et synchronisé sur tous tes appareils."};
+  }catch(e){
+    return {synced:false,message:"Synchronisation impossible : "+seatError(e)+". "+(draftSaved?"Brouillon conservé dans ce navigateur ; clique à nouveau sur Enregistrer pour réessayer.":"Sauvegarde locale impossible : exporte le plan avant de fermer.")};
+  }
 }
 
 function completePlan(p,roster){
@@ -143,9 +208,9 @@ async function openSeatEditor(){
   const d=document.createElement("dialog");d.id="qmSeatEditor";d.style.cssText="width:min(1050px,96vw);max-height:92vh;padding:20px;border:1px solid #bbb;border-radius:12px;background:white;color:#172033";
   d.innerHTML=`<h2 style="margin-top:0">Plans de classe</h2><p>Un plan réutilisable par classe. Choisis un élève puis clique sur une place ; clique sur deux places pour échanger leurs occupants. Une allée sépare les voisins.</p><label>Classe <select id="qmSeatClass"><option value="">Choisir</option>${classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select></label><div id="qmSeatBody"></div><p id="qmSeatMsg" aria-live="polite"></p><button id="qmSeatClose" type="button">Fermer</button>`;
   document.body.appendChild(d);d.showModal();
-  let roster=[],plan=null,classe="",dirty=false,selected=null,place=null,loading=false;
+  let roster=[],plan=null,classe="",dirty=false,selected=null,place=null,loading=false,saving=false;
   const body=$("qmSeatBody"),msg=$("qmSeatMsg"),sel=$("qmSeatClass");
-  const canLeave=()=>!dirty||confirm("Les modifications du plan ne sont pas enregistrées. Les abandonner ?");
+  const canLeave=()=>!loading&&!saving&&(!dirty||confirm("Le plan comporte des modifications non synchronisées. Fermer sans les envoyer à Supabase ?"));
   function redraw(){
     if(!plan)return;
     const names=new Map(roster.map(st=>[String(st.id),`${st.prenom||""} ${st.nom||""}`.trim()]));
@@ -182,8 +247,15 @@ async function openSeatEditor(){
       plan={rows,cols,seats:next};place=null;dirty=true;redraw();
     };
     $("qmSeatFill").onclick=()=>{for(const st of unplaced){const i=plan.seats.indexOf("");if(i<0)break;plan.seats[i]=String(st.id);}dirty=true;redraw();};
-    $("qmSeatSave").onclick=()=>{
-      try{localStorage.setItem(seatKey(classe),JSON.stringify(plan));dirty=false;msg.textContent=completePlan(plan,roster)?"Plan enregistré : prêt pour le QCU.":"Plan enregistré, mais certains élèves restent à placer.";}catch(e){msg.textContent="Enregistrement impossible : "+e.message;}
+    $("qmSeatSave").onclick=async()=>{
+      if(saving||loading)return;
+      saving=true;sel.disabled=true;body.querySelectorAll("button,input").forEach(el=>el.disabled=true);
+      msg.textContent="Synchronisation avec Supabase…";
+      try{
+        const result=await saveSeatPlan(classe,plan);
+        dirty=!result.synced;
+        msg.textContent=result.message+(result.synced&&!completePlan(plan,roster)?" Certains élèves restent à placer.":"");
+      }finally{saving=false;sel.disabled=false;redraw();}
     };
     $("qmSeatExport").onclick=()=>{
       const url=URL.createObjectURL(new Blob([JSON.stringify({classe,plan},null,2)],{type:"application/json"})),a=document.createElement("a");a.href=url;a.download="plan-classe-"+classe.replace(/[^a-z0-9_-]/gi,"_")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -200,7 +272,11 @@ async function openSeatEditor(){
     try{
       const {data,error}=await db.from("Eleves").select("id,nom,prenom,classe").eq("classe",next).order("nom").order("prenom");
       if(error)throw error;if(!d.isConnected)return;
-      roster=data||[];plan=readSeatPlan(next,roster)||standardSeatPlan();redraw();msg.textContent="Sauvegarde dans ce navigateur ; export possible pour transférer le plan.";
+      roster=data||[];const result=await readSeatPlan(next,roster);
+      if(!d.isConnected)return;
+      const draft=localSeatPlan(next,roster,":draft");
+      plan=draft||result.plan||standardSeatPlan();dirty=!!draft;redraw();
+      msg.textContent=draft?"Brouillon local non synchronisé récupéré. Enregistre-le pour le transférer à Supabase. "+result.message:result.message;
     }catch(e){msg.textContent="Chargement impossible : "+e.message;}finally{loading=false;sel.disabled=false;}
   };
   $("qmSeatClose").onclick=()=>{if(canLeave())d.close();};
@@ -303,9 +379,10 @@ function ritualSnapshot(subs,questions){
 async function prepareExistingRitual(){
   if(!session||!subjects.length||!students.length||$("qmRitualSetup"))return;
   if(camera||currentScan)return alert("Termine le scan en cours et arrête la caméra avant de lancer un nouveau rituel.");
-  const source={...session},roster=[...students],subs=[...subjects],plan=readSeatPlan(source.classe,roster),hasPlan=completePlan(plan,roster);
+  const source={...session},roster=[...students],subs=[...subjects],seatResult=await readSeatPlan(source.classe,roster),plan=seatResult.plan,hasPlan=completePlan(plan,roster);
+  if(session?.id!==source.id||$("qmRitualSetup"))return;
   const d=document.createElement("dialog");d.id="qmRitualSetup";d.style.cssText="width:min(620px,94vw);border:1px solid #bbb;border-radius:12px;padding:20px;background:white;color:#172033";
-  d.innerHTML=`<h2 style="margin-top:0">Lancer le rituel · ${esc(source.classe)}</h2><p>Cette ancienne session attribue plusieurs sujets par élève (ou ses attributions sont incomplètes). Crée une session de rituel à partir des mêmes sujets, avec un seul sujet par élève. La session d’origine et ses résultats sont conservés.</p><label style="display:block;margin:12px 0">Date du rituel <input id="qmRitualDate" type="date" value="${esc(localDateISO())}"></label><label style="display:block;margin:12px 0">Répartition <select id="qmRitualMode"><option value="balanced">Équilibrée</option><option value="history">Questions les moins rencontrées</option><option value="seating" ${hasPlan?"selected":"disabled"}>Selon le plan de classe</option></select></label><p class="muted">${hasPlan?"Le plan de classe enregistré sera utilisé pour séparer les voisins.":"Aucun plan complet enregistré : tu peux en créer un dans Plans de classe."}</p><p id="qmRitualSetupMsg" aria-live="polite"></p><button id="qmRitualSetupGo" class="primary" type="button">Créer le rituel et projeter</button> <button id="qmRitualSetupClose" type="button">Annuler</button>`;
+  d.innerHTML=`<h2 style="margin-top:0">Lancer le rituel · ${esc(source.classe)}</h2><p>Cette ancienne session attribue plusieurs sujets par élève (ou ses attributions sont incomplètes). Crée une session de rituel à partir des mêmes sujets, avec un seul sujet par élève. La session d’origine et ses résultats sont conservés.</p><label style="display:block;margin:12px 0">Date du rituel <input id="qmRitualDate" type="date" value="${esc(localDateISO())}"></label><label style="display:block;margin:12px 0">Répartition <select id="qmRitualMode"><option value="balanced">Équilibrée</option><option value="history">Questions les moins rencontrées</option><option value="seating" ${hasPlan?"selected":"disabled"}>Selon le plan de classe</option></select></label><p class="muted">${hasPlan?esc(seatResult.synced?"Le plan de classe synchronisé sera utilisé pour séparer les voisins.":seatResult.message+" Vérifie qu’elle est à jour."):"Aucun plan complet enregistré : tu peux en créer un dans Plans de classe."}</p><p id="qmRitualSetupMsg" aria-live="polite"></p><button id="qmRitualSetupGo" class="primary" type="button">Créer le rituel et projeter</button> <button id="qmRitualSetupClose" type="button">Annuler</button>`;
   document.body.appendChild(d);d.showModal();
   const go=$("qmRitualSetupGo"),close=$("qmRitualSetupClose"),msg=$("qmRitualSetupMsg");
   let busy=false;close.onclick=()=>d.close();d.addEventListener("cancel",e=>{if(busy)e.preventDefault();});d.addEventListener("close",()=>d.remove(),{once:true});
@@ -342,6 +419,8 @@ async function launchRitual(){
 async function projectRitual(){
   if(!session?.ritual||$("qmRitualProjection"))return;
   try{
+    const sourceId=session.id,seatResult=await readSeatPlan(session.classe,students);
+    if(session?.id!==sourceId||$("qmRitualProjection"))return;
     const rows=await ritualRows(),map=new Map(students.map(st=>[String(st.id),st])),colors=["#dbeafe","#dcfce7","#fef3c7","#f3e8ff","#ffedd5","#cffafe","#fce7f3","#e2e8f0"];
     const d=document.createElement("dialog");d.id="qmRitualProjection";d.style.cssText="width:98vw;height:96vh;max-width:none;max-height:none;border:0;border-radius:12px;background:white;color:#172033;padding:18px;box-sizing:border-box";
     d.innerHTML=`<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0;font-size:clamp(24px,3vw,44px)">Rituel QCU · ${esc(session.classe)}</h2><p style="font-size:clamp(16px,2vw,26px)">Prenez votre sujet et préparez votre carte individuelle.</p></div><div style="text-align:center"><div id="qmRitualClock" style="font-size:clamp(32px,5vw,70px);font-weight:bold;font-variant-numeric:tabular-nums">03:00</div><button id="qmRitualStart">Démarrer</button> <button id="qmRitualReset">Réinitialiser</button></div></header><div id="qmProjectionGroups" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${subjects.length>8?130:190}px,1fr));gap:10px;margin:14px 0">${subjects.map((sub,i)=>{
@@ -349,7 +428,8 @@ async function projectRitual(){
       return `<section style="background:${colors[i%colors.length]};padding:10px;border-radius:10px;text-align:center;color:#172033"><h3 style="font-size:clamp(22px,3vw,40px);margin:0 0 5px">Sujet ${esc(sub.code)}</h3>${list.map(st=>`<div style="font-size:clamp(16px,2vw,26px);line-height:1.25">${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")||"—"}</section>`;
     }).join("")}</div><div id="qmProjectionSeats" hidden></div><button id="qmProjectionToggle" type="button" hidden>Afficher le plan de classe</button> <button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Passer au scan</button> <button id="qmRitualClose">Fermer</button>`;
     document.body.appendChild(d);
-    const plan=readSeatPlan(session.classe,students);
+    const plan=seatResult.plan;
+    if(!seatResult.synced&&plan){const warning=document.createElement("p");warning.textContent=seatResult.message;d.insertBefore(warning,$("qmProjectionSeats"));}
     if(completePlan(plan,students)){const group=$("qmProjectionGroups"),seat=$("qmProjectionSeats"),toggle=$("qmProjectionToggle");seat.innerHTML=seatProjection(plan,rows,students,subjects,colors);toggle.hidden=false;toggle.onclick=()=>{seat.hidden=!seat.hidden;group.style.display=seat.hidden?"grid":"none";toggle.textContent=seat.hidden?"Afficher le plan de classe":"Afficher les groupes de sujets";};}
     let remaining=180,end=0,timer=null;
     const clock=$("qmRitualClock"),start=$("qmRitualStart");
@@ -391,6 +471,7 @@ async function projectRitual(){
     const { data: auth } = await db.auth.getUser();
     if (!auth?.user) return alert("Connecte-toi à ton espace professeur.");
     window.qcuMemoUserId = auth.user.id;
+    await migrateLocalSeatPlans();
     const host = $("content");
     if (!host) return;
     if (typeof saveEvalNav === "function") saveEvalNav({view:"qcuMemo"});
@@ -977,7 +1058,11 @@ async function projectRitual(){
     const rosters=[];
     for(const classe of chosen){const {data,error}=await client().from("Eleves").select("id,nom,prenom,classe").eq("classe",classe).order("nom").order("prenom");if(error){$("qmAssignMsg").textContent=`Erreur pour ${classe} : ${error.message}`;btn.disabled=false;return;}if(!data?.length){$("qmAssignMsg").textContent=`Aucun élève trouvé pour ${classe}. Aucune session créée.`;btn.disabled=false;return;}rosters.push({classe,students:data});}
     if(mode==="seating"){
-      for(const r of rosters){r.plan=readSeatPlan(r.classe,r.students);if(!completePlan(r.plan,r.students)){$("qmAssignMsg").textContent="Plan de classe incomplet ou absent pour "+r.classe+". Ouvre « Gérer les plans de classe ». Aucune session créée.";btn.disabled=false;return;}}
+      for(const r of rosters){
+        const result=await readSeatPlan(r.classe,r.students);r.plan=result.plan;
+        if(!completePlan(r.plan,r.students)){$("qmAssignMsg").textContent="Plan de classe incomplet ou absent pour "+r.classe+". "+result.message+" Ouvre « Gérer les plans de classe ». Aucune session créée.";btn.disabled=false;return;}
+        if(!result.synced&&!confirm(r.classe+" : "+result.message+" Utiliser cette copie locale pour le rituel ?")){$("qmAssignMsg").textContent="Attribution annulée. Aucune session créée.";btn.disabled=false;return;}
+      }
     }
     const done=[],failed=[],created=[];
     for(const r of rosters){
