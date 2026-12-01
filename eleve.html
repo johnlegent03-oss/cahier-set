@@ -20,6 +20,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 @media(min-width:650px){.tabs{position:static;max-width:760px;margin:18px auto 0;border:1px solid var(--line);border-radius:16px}.tabs button{font-size:14px}body{padding-bottom:20px}}
 .progress-row{padding:12px 0;border-top:1px solid var(--line)}.progress-row:first-child{border-top:0}.progress-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:4px 9px;white-space:nowrap}.TBM{background:#dceee0;color:#285d36}.MS{background:#dcebf8;color:#255988}.MF{background:#fff0cd;color:#855600}.MI{background:#fbe2df;color:#963c35}.action{display:block;width:100%;margin:12px 0 0;background:var(--green);border:0;border-radius:12px;color:#fff;padding:12px;font:inherit;font-weight:700;cursor:pointer}.detail-list{padding-left:20px;margin:6px 0}.detail-list li{margin:5px 0}.progress-row details{margin-top:7px}.progress-row summary{cursor:pointer;color:var(--green);font-weight:600}.tabs button{font-size:11px}.tabs span{font-size:19px}.review-check{display:block;padding:8px 0}.review-check input{width:18px;height:18px;vertical-align:middle}.training-note{background:#f1f5eb;border-radius:10px;padding:12px}.trend{font-size:13px;font-weight:600}.history{font-size:13px}.progress-row p{margin:5px 0}
 .rem-steps{display:flex;gap:5px;margin:12px 0 20px}.rem-steps span{flex:1;background:#edf0e9;border-radius:8px;padding:8px 4px;font-size:12px;text-align:center}.rem-steps .current{background:var(--green);color:white;font-weight:700}.rem-choice{display:block;width:100%;margin:8px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.rem-choice.selected{border:2px solid var(--green);background:var(--pale);font-weight:600}.rem-choice:disabled{cursor:default}.rem-score{font-size:36px;font-weight:800;color:var(--green)}details summary{cursor:pointer;color:var(--green)}
+.rem-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rem-filter{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px;min-width:0}.rem-filter select{width:100%;min-width:0;padding:10px 6px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-weight:400}.rem-chapter{border-top:1px solid var(--line);padding:12px 0}.rem-chapter summary{font-weight:700;color:var(--green)}.rem-chapter .progress-row{margin-top:8px}
 </style></head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mon cahier · mes progrès · mes entraînements</p></div></div></header>
 <main id="app"><section class="panel"><p class="muted">Vérification de ton accès…</p></section></main>
@@ -149,6 +150,7 @@ function reviewAdviceHtml(){
 
 let remediationRun=null;
 const practiceResults=new Map();
+const remFilters={chapter:'',skill:'',difficulty:'',type:''};
 const normRem=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function availablePacks(bank,classe){
  const level=String(classe||'').match(/^\s*([653])/);return level?bank.filter(p=>p.levels.includes(level[1])):[];
@@ -158,10 +160,11 @@ function recommendedPacks(bank,classe,diagnostic){
   const reasons=[];
   for(const x of diagnostic){
    const weak=x.latest.value<2.5;
-   if(p.type==='Compétences'&&weak&&p.match.some(m=>normRem(x.name).includes(m)))reasons.push(x.name);
+   const contextOK=!p.context?.length||p.context.some(m=>normRem(x.latest.title).includes(m));
+   if(p.type==='Compétences'&&contextOK&&weak&&p.match.some(m=>normRem(x.name).includes(m)))reasons.push(x.name);
    for(const d of x.missed||[]){
     const indicator=normRem(d.label);
-    if(p.match.some(m=>indicator.includes(m))&&(p.type==='Compétences'||p.context.some(m=>normRem(x.latest.title).includes(m))))reasons.push(d.label);
+    if(p.match.some(m=>indicator.includes(m))&&contextOK)reasons.push(d.label);
    }
   }
   return {...p,reasons:[...new Set(reasons)]};
@@ -206,17 +209,31 @@ function remRunHtml(){
 }
 function remCard(p){
  const result=practiceResults.get(p.id);
- return '<article class="progress-row"><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.type)+' · 1 rappel, 4 questions</p>'+(p.reasons.length?'<p>À travailler : '+esc(p.reasons[0])+'</p>':'')+(result?'<p><strong>Dernière tentative : '+result.score+'/'+result.total+'</strong> · '+result.count+' essai(s)</p>':'')+'<button class="action" data-rem-start="'+esc(p.id)+'">'+(result?'Refaire la mission':'Commencer')+'</button></article>';
+ return '<article class="progress-row"><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.type)+' · '+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.difficulty||'')+'</p><p class="muted">'+esc(p.skill||'')+' · 1 rappel, 4 questions</p>'+(p.reasons.length?'<p>À travailler : '+esc(p.reasons[0])+'</p>':'')+(result?'<p><strong>Dernière tentative : '+result.score+'/'+result.total+'</strong> · '+result.count+' essai(s)</p>':'')+'<button class="action" data-rem-start="'+esc(p.id)+'">'+(result?'Refaire la mission':'Commencer')+'</button></article>';
 }
+
+function remFilterPacks(bank,filters){
+ return bank.filter(p=>['chapter','skill','difficulty','type'].every(k=>!filters[k]||p[k]===filters[k]));
+}
+function remFilterSelect(bank,k,label){
+ const values=[...new Set(bank.map(p=>p[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+ return '<label class="rem-filter">'+esc(label)+'<select data-rem-filter="'+k+'"><option value="">Tous</option>'+values.map(v=>'<option value="'+esc(v)+'" '+(remFilters[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+}
+function resetRemFilters(){Object.keys(remFilters).forEach(k=>remFilters[k]='');render();}
 function trainingHtml(){
  if(remediationRun)return remRunHtml();
  const bank=recommendedPacks(window.REMEDIATION_BANK||[],portal.student.classe,progressionData(portal.corrections));
- const recommended=bank.filter(p=>p.reasons.length),others=bank.filter(p=>!p.reasons.length);
+ const recommended=bank.filter(p=>p.reasons.length),visible=remFilterPacks(bank,remFilters);
  let out='<section class="panel"><h2>Mes missions de remédiation</h2><p>Comprends, entraîne-toi, puis vérifie tes acquis dans une autre situation.</p><p class="muted">Tes tentatives restent visibles pendant cette session. Elles ne sont pas enregistrées après fermeture et ne modifient pas tes notes.</p></section>';
  if(recommended.length)out+='<section class="panel"><h2>🎯 Missions conseillées</h2><p class="muted">Suggestions à partir des mots-clés de tes dernières grilles.</p>'+recommended.map(remCard).join('')+'</section>';
  else out+='<section class="panel"><p>Aucune mission de la banque ne correspond précisément à tes difficultés pour le moment. Choisis un entraînement déjà étudié ou utilise tes conseils personnalisés.</p></section>';
- for(const kind of ['Connaissances','Compétences']){const group=others.filter(p=>p.type===kind);if(group.length)out+='<section class="panel"><h2>'+esc(kind)+' · Entraînement libre</h2><p class="muted">Choisis un sujet déjà abordé en classe.</p>'+group.map(remCard).join('')+'</section>';}
- return out+reviewAdviceHtml();
+ out+='<section class="panel"><h2>📚 Ma banque d’exercices</h2><p>Choisis un chapitre ou une compétence déjà travaillés en classe.</p><div class="rem-filter-grid">'+[['chapter','Chapitre'],['skill','Compétence'],['type','Type de travail'],['difficulty','Difficulté']].map(([k,l])=>remFilterSelect(bank,k,l)).join('')+'</div><button class="link" onclick="resetRemFilters()">Réinitialiser les filtres</button><p class="muted" role="status">'+visible.length+' mission(s) disponible(s) sur '+bank.length+'</p>';
+ if(!visible.length)out+='<p>Aucun exercice ne correspond à ces filtres.</p>';
+ else {
+ const chapters=[...new Set(visible.map(p=>p.chapter||'Méthodes transversales'))];
+ for(const ch of chapters)out+='<details class="rem-chapter" '+(chapters.length===1?'open':'')+'><summary>'+esc(ch)+' · '+visible.filter(p=>(p.chapter||'Méthodes transversales')===ch).length+' mission(s)</summary>'+visible.filter(p=>(p.chapter||'Méthodes transversales')===ch).map(remCard).join('')+'</details>';
+ }
+ return out+'</section>'+reviewAdviceHtml();
 }
 
 function render(){
@@ -228,7 +245,7 @@ function render(){
   const active=chapters.filter(c=>c.archive!==true);
   html+=active.length?active.map(chapterHtml).join(''):'<section class="panel"><h2>Mon cahier de classe</h2><p class="muted">Aucun chapitre n’est publié pour le moment.</p></section>';
  }else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
- app.innerHTML=html;app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+ app.innerHTML=html;app.querySelectorAll('[data-rem-filter]').forEach(s=>s.addEventListener('change',()=>{remFilters[s.dataset.remFilter]=s.value;render();const next=app.querySelector('[data-rem-filter="'+s.dataset.remFilter+'"]');next?.focus({preventScroll:true});}));app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{
