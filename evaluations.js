@@ -6851,11 +6851,15 @@ function loterieSuggestions(a){
  const method=fullTraits&&(fractions.some(([n,d])=>d===16&&n===target)||new RegExp('\\b'+target+'\\s+(?:cas\\s+)?sur\\s+16\\b').test(calc))?true:null;
  const anyCell=[...sources,...z].some(id=>[...sex(id),...abo(id)].some(Boolean))||gametes.some(id=>gam(id).some(Boolean));
  const anyTraits=z.some(id=>present(id+'_sexe')||present(id+'_groupe'));
- const exactSex=all(z,id=>{const m=gam('row'+id[1]),p=gam('col'+id[2]);return valid('row'+id[1])&&valid('col'+id[2])&&!!sexOf([m[0],p[0]])&&a[id+'_sexe']===sexOf([m[0],p[0]])});
- const exactBlood=all(z,id=>{const m=gam('row'+id[1]),p=gam('col'+id[2]);return valid('row'+id[1])&&valid('col'+id[2])&&a[id+'_groupe']===blood(m[1],p[1])});
+ // Evaluate each phenotype against the chromosomes/allèles actually entered in that cell.
+ // A wrong or missing header in another dimension must not block a correct phenotype.
+ // Missing/incorrect phenotype = false; an uninterpretable genotype = review (null).
+ const traitResult=(key,expected)=>{let review=false;for(const id of z){if(!present(id+'_'+key))return false;const exp=expected(id);if(exp===null){review=true;continue}if(a[id+'_'+key]!==exp)return false}return review?null:true};
+ const exactSex=traitResult('sexe',id=>sexOf(sex(id)));
+ const exactBlood=traitResult('groupe',id=>{const alleles=abo(id);return alleles.every(v=>['A','B','O'].includes(v))?blood(...alleles):null});
  return [
  [anyCell,anyTraits,present('calcul')&&present('conclusion')],
- [sourceOK,gCorrect(mg,expM),gCorrect(pg,expP),headersOK,headersOK&&fuse,headersOK?exactSex:null,headersOK?exactBlood:null,exact,null],
+ [sourceOK,gCorrect(mg,expM),gCorrect(pg,expP),headersOK,headersOK&&fuse,exactSex,exactBlood,exact,null],
  [mei('m_source',mg)&&mei('p_source',pg),fuse,consistentSex&&consistentBlood,method,null],
  [all([...row,...col],id=>complete(id,1)),all(z,id=>complete(id,2)),fullTraits,present('calcul')&&present('conclusion')]
  ];
