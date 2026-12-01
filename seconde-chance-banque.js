@@ -130,8 +130,8 @@ function generate(row){
   const p=num(6,'Convertir la masse du pétrole en grammes.',pv*1000);
   const e=num(6,'Convertir la masse de l’eau de mer en grammes.',ev*1000);
   table('Document 2 – Comparer des masses',[['Liquide','Volume (L)','Masse (kg)','Masse (g)'],['Pétrole',fr(vol),fr(pv),field(p)],['Eau de mer',fr(vol),fr(ev),field(e)]],[p,e]);
-  const order=add(6,'Reconstituer l’explication scientifique dans l’ordre logique.', 'sequence',['obs','comparaison','conclusion'],undefined,2);
-  const facts=[['obs','Les deux liquides ne se mélangent pas durablement.'],['comparaison','Pour un même volume, le pétrole a une masse plus faible.'],['conclusion','Le pétrole se place au-dessus de l’eau de mer.'],['erreur','Le pétrole se place au-dessus car il occupe moins de volume.'],['erreur2','À volume égal, les deux liquides ont la même masse.']];
+  const order=add(6,'Reconstituer l’explication scientifique dans l’ordre logique.', 'sequence',['p','r','t'],undefined,2);
+  const facts=[['p','Les deux liquides ne se mélangent pas durablement.'],['r','Pour un même volume, le pétrole a une masse plus faible.'],['t','Le pétrole se place au-dessus de l’eau de mer.'],['q','Le pétrole se place au-dessus car il occupe moins de volume.'],['s','À volume égal, les deux liquides ont la même masse.']];
   order.steps=Array.from({length:3},(_,i)=>({label:a?['Constat sur le mélange','Comparaison des masses','Conclusion'][i]:'Étape '+(i+1),options:shuffle(facts.map(([value,label])=>({value,label})))}));
   if(weak.includes(6)){
    const r=choose(6,'Les volumes mesurés sont différents. Quelle comparaison permet de prévoir la superposition ?', 'Comparer les masses pour un même volume.',['Comparer uniquement les masses indiquées.','Comparer uniquement les volumes.','Comparer les couleurs.']);
@@ -159,7 +159,8 @@ function correct(tasks,answers){
    const parts=raw.trim().replace(/[\s\u00a0\u202f]/g,'').replace(/,/g,'.').split(/[×*xX]/);
    if(parts.length===2&&parts.every(x=>/^\d+(?:\.\d+)?$/.test(x))){const nums=parts.map(Number);ok=(Math.abs(nums[0]-it.answer[0])<1e-7&&Math.abs(nums[1]-it.answer[1])<1e-7)||(Math.abs(nums[1]-it.answer[0])<1e-7&&Math.abs(nums[0]-it.answer[1])<1e-7);}
   }
-  return {id:it.id,group:it.group,ok,earned:ok?it.points:0,max:it.points};
+  const earned=it.kind==='sequence'&&Array.isArray(raw)&&raw.length===it.answer.length?it.points*it.answer.filter((x,i)=>x===raw[i]).length/it.answer.length:ok?it.points:0;
+  return {id:it.id,group:it.group,ok,earned,max:it.points};
  });
  return {note:Math.round(details.reduce((s,x)=>s+x.earned,0)*100)/100,details};
 }
