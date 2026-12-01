@@ -44,6 +44,8 @@
   let currentScan = null;
   let scanTimer = null;
   let scanBusy = false;
+  let scanSaving=false,scanCandidate=null,scanGeneration=0;
+  const scanSaved=new Set(),scanCompleted=new Set();
   let scanCanvas = null;
   let scanContext = null;
   let savedMemos = [];
@@ -340,7 +342,7 @@ function clearRitual(){
   $("qmRitualProjection")?.close();
   if($("qmRitualButton")){$("qmRitualButton").disabled=true;$("qmRitualButton").title="Sélectionne une classe puis une mémorisation.";}
   if(session)session.ritual=false;
-  stopCamera();currentScan=null;
+  stopCamera();currentScan=null;resetScanTracking();
   if($("qmReview"))$("qmReview").innerHTML="";
   if($("qmSubjectRoster"))$("qmSubjectRoster").innerHTML="";
 }
@@ -498,6 +500,15 @@ async function projectRitual(){
         #content .qmm-module .qmm-radio label{line-height:1.45}
         @media(max-width:760px){#content .qmm-module .qmm-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:480px){#content .qmm-module .qmm-fields,#content .qmm-module .qmm-options{grid-template-columns:1fr}}
+        #qmScanPanel.qm-scanning{position:fixed;inset:0;z-index:10000;background:white;color:#172033;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+        #qmScanPanel.qm-scanning #qmVideo{width:100%;height:auto;max-height:42vh;max-height:42dvh;object-fit:contain;margin:4px auto!important}
+        #qmScanPanel button{min-height:42px}
+        #qmScanPanel .qm-answer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+        #qmScanPanel .qm-answer-grid select{padding:5px 2px;font-size:16px;min-height:40px}
+        #qmScanPanel .qm-answer-grid label{font-size:13px;text-align:center}
+        #qmScanPanel #qmReview h3{margin:4px 0;font-size:17px}
+        #qmScanPanel p{margin:6px 0}
+        #qmScanLast{font-weight:600;color:#17643a;min-height:1.5em}
       </style>
       <div class="qmm-module">
       <section class="card" style="padding:18px;margin-top:14px">
@@ -599,14 +610,16 @@ async function projectRitual(){
             <p id="qmImportMsg" class="muted" aria-live="polite"></p>
             <div id="qmImportPreviewHost"></div>
           </section>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button id="qmCameraStart" type="button" disabled>Activer la caméra</button>
-            <button id="qmCameraStop" type="button" disabled>Arrêter la caméra</button>
+          <div id="qmScanPanel"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <strong id="qmScanCount">Scanner QCU</strong><button id="qmCameraStart" type="button" disabled>Activer la caméra</button>
+            <button id="qmCameraStop" type="button" disabled>Terminer</button>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input id="qmAutoSave" type="checkbox" checked> Enregistrement automatique</label>
+          <p id="qmScanLast" role="status" aria-live="polite"></p>
           <video id="qmVideo" playsinline muted autoplay style="display:none;width:100%;max-width:600px;background:#111;margin-top:10px;border-radius:10px"></video>
           <p id="qmScanStatus" class="muted" aria-live="polite">Après activation, place une fiche entière dans le cadre : la lecture se déclenchera automatiquement.</p>
-          <button id="qmCapture" type="button" disabled>Scanner maintenant</button>
           <div id="qmReview"></div>
+          <button id="qmCapture" type="button" disabled>Scanner manuellement / reprendre une fiche</button></div>
         </div>
       </section>
       <section class="card" style="padding:18px;margin-top:14px">
@@ -650,6 +663,7 @@ async function projectRitual(){
     $("qmCameraStart").onclick = startCamera;
     $("qmCameraStop").onclick = stopCamera;
     $("qmCapture").onclick = captureQr;
+    $("qmAutoSave").onchange=()=>{scanCandidate=null;};
     $("qmResultsLoad").onclick = loadResults;
     $("qmQuestionStatsLoad").onclick = loadQuestionStats;
     $("qmLevel").onchange = loadBank;
@@ -1278,7 +1292,25 @@ async function projectRitual(){
     });
     return window.qmJsQrPromise;
   }
+  function scanKey(studentId,sid=session?.id,code=session?.selectedSubjectCode){
+    return JSON.stringify([String(sid),String(code),String(studentId)]);
+  }
+  function confidentScan(scan){
+    return scan?.answers?.length===5&&scan.answers.every(a=>["A","B","C","D"].includes(a))&&scan.confidence?.length===5&&scan.confidence.every(c=>c==="bonne")&&Array.isArray(scan.ambiguous)&&scan.ambiguous.length===0;
+  }
+  function matchingScan(scan,now=Date.now()){
+    const key=JSON.stringify([scan.sessionId,scan.attributionId,scan.answers]);
+    const matched=scanCandidate?.key===key&&now-scanCandidate.time<=5000;
+    scanCandidate={key,time:now};
+    return matched;
+  }
+  function resetScanTracking(){
+    scanSaved.clear();scanCompleted.clear();scanCandidate=null;
+    if($("qmScanLast"))$("qmScanLast").textContent="";
+    if($("qmScanCount"))$("qmScanCount").textContent="Scanner QCU";
+  }
   async function startCamera() {
+    if(camera||scanSaving)return;
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw Error("La caméra nécessite une connexion sécurisée HTTPS et un navigateur compatible.");
       if(!session || !$("qmCorrectionSubject").value)throw Error("Sélectionne d'abord la classe, la mémorisation et le sujet à corriger.");
@@ -1300,9 +1332,12 @@ async function projectRitual(){
       await video.play();
       scanCanvas=document.createElement("canvas");
       scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
+      scanCandidate=null;
+      $("qmScanPanel").classList.add("qm-scanning");
       $("qmCameraStop").disabled=false;
-      $("qmCapture").disabled=false;
-      $("qmCameraStart").disabled=true;
+      $("qmCapture").disabled=!!currentScan;
+      $("qmCameraStart").hidden=true;$("qmCameraStart").disabled=true;
+      $("qmScanCount").textContent="Scanner · "+session.classe+" · "+scanCompleted.size+" enregistrée(s)";
       $("qmScanStatus").textContent="Caméra active : présente une fiche entière avec ses quatre repères noirs visibles. Le QR code et les réponses seront analysés automatiquement.";
       if(session?.ritual)await renderRitualRoster();
       scheduleQrScan(150);
@@ -1315,13 +1350,15 @@ async function projectRitual(){
   function stopCamera(){
     if(scanTimer!==null){clearTimeout(scanTimer);scanTimer=null;}
     if(camera)camera.getTracks().forEach(t=>t.stop());
-    camera=null;scanBusy=false;scanCanvas=null;scanContext=null;
+    camera=null;scanGeneration++;scanCandidate=null;scanBusy=false;scanCanvas=null;scanContext=null;
+    $("qmScanPanel")?.classList.remove("qm-scanning");
+    if($("qmCameraStart"))$("qmCameraStart").hidden=false;
     if($("qmVideo")){$("qmVideo").pause();$("qmVideo").srcObject=null;$("qmVideo").style.display="none";}
     if($("qmCameraStop"))$("qmCameraStop").disabled=true;
     if($("qmCapture"))$("qmCapture").disabled=true;
     if($("qmCameraStart"))$("qmCameraStart").disabled=!students.length;
     if($("qmScanStatus"))$("qmScanStatus").textContent="Caméra arrêtée.";
-    if(session?.ritual&&$("qmSubjectRoster"))renderRitualRoster();
+    if(session&&$("qmSubjectRoster"))loadSubjectRoster();
   }
   function scheduleQrScan(delay=320){
     if(!camera || scanTimer!==null)return;
@@ -1331,7 +1368,7 @@ async function projectRitual(){
     scanTimer=null;
     const video=$("qmVideo");
     if(!camera || !video || !video.videoWidth)return scheduleQrScan(400);
-    if(scanBusy || currentScan)return scheduleQrScan(400);
+    if(scanBusy || scanSaving || currentScan)return scheduleQrScan(400);
     try{
       if(!scanCanvas || scanCanvas.width!==video.videoWidth || scanCanvas.height!==video.videoHeight){
         scanCanvas=document.createElement("canvas");
@@ -1346,6 +1383,7 @@ async function projectRitual(){
         $("qmScanStatus").textContent="Fiche détectée : lecture du QR code et analyse des cinq lignes…";
         await processQrCapture(image,qr,true,sheet);
       }else{
+        scanCandidate=null;
         $("qmScanStatus").textContent="En attente d'une fiche… Garde les quatre repères noirs, le QR code et les réponses dans le cadre.";
       }
     }catch(e){
@@ -1357,7 +1395,8 @@ async function projectRitual(){
   }
   async function captureQr(){
     const video=$("qmVideo");if(!video?.videoWidth)return;
-    if(scanBusy)return;
+    if(scanBusy||scanSaving||currentScan)return;
+    scanBusy=true;scanCandidate=null;
     try{
       await ensureJsQr();
       const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
@@ -1372,25 +1411,37 @@ async function projectRitual(){
   }
   async function processQrCapture(image,qr,automatic,sheet){
     try{
-      const studentId=qr.data.trim();
+      const studentId=qr.data.trim(),generation=scanGeneration;
       if(!session || !$("qmCorrectionSubject").value)throw Error("Sélectionne d'abord la classe, la mémorisation et le sujet à corriger.");
       const st=students.find(s=>String(s.id)===studentId);
       if(!st)throw Error("Ce QR code ne correspond pas à un élève de la classe sélectionnée.");
-      const sid=session.id;
+      const sid=session.id,key=scanKey(studentId,sid);
+      if(automatic&&scanSaved.has(key)){scanCandidate=null;$("qmScanStatus").textContent="Fiche déjà enregistrée. Présente la suivante.";return;}
       let subject=subjects.find(x=>String(x.code)===String(session.selectedSubjectCode));
       let query=client().from("qcu_attributions").select("id,sujet_id,statut").eq("session_id",sid).eq("eleve_id",studentId);
       if(!session.ritual){if(!subject)throw Error("Le sujet sélectionné est introuvable.");query=query.eq("sujet_id",subject.id);}
       const {data:attendance,error:attendanceError}=await query.single();
-      if(session?.id!==sid)return;
+      if(session?.id!==sid||generation!==scanGeneration)return;
       if(session.ritual&&attendance){subject=subjects.find(x=>String(x.id)===String(attendance.sujet_id));if(!subject)throw Error("Le sujet attribué est introuvable.");}
-      if(session.ritual&&attendance?.statut==="corrige"){if(automatic)throw Error("Cette fiche est déjà corrigée. Passe à la suivante.");if(!confirm("Cette fiche est déjà corrigée. Remplacer ses réponses ?"))return;}
-      if(attendanceError)throw Error("Attribution introuvable pour cet élève et ce sujet : "+attendanceError.message);
+      if(attendanceError||!attendance)throw Error("Attribution introuvable : "+(attendanceError?.message||"aucune attribution"));
+      if(attendance.statut==="corrige"){
+        scanCandidate=null;
+        if(automatic){scanSaved.add(key);$("qmScanStatus").textContent="Fiche déjà enregistrée. Présente la suivante.";return;}
+        if(!confirm("Cette fiche est déjà corrigée. Remplacer ses réponses ?"))return;
+      }
       if(attendance?.statut==="absent")throw Error("Cet élève est indiqué absent pour ce sujet. Modifie son statut avant de scanner ses réponses.");
       const detected=detectBubbleAnswers(image,qr,sheet);
-      currentScan={studentId,sessionId:sid,subjectCode:String(subject.code),attributionId:attendance.id,answers:detected.answers,confidence:detected.confidence,ambiguous:detected.ambiguous,scores:detected.scores};
-      renderAnswerReview();
-      if($("qmScanStatus"))$("qmScanStatus").textContent=`Fiche de ${st.prenom} ${st.nom} capturée. Vérifie les réponses puis enregistre pour passer à la suivante.`;
+      const scan={studentId,sessionId:sid,subjectCode:String(subject.code),subjectId:subject.id,attributionId:attendance.id,answers:detected.answers,confidence:detected.confidence,ambiguous:detected.ambiguous,scores:detected.scores,key,allowReplace:!automatic&&attendance.statut==="corrige"};
+      if(automatic&&$("qmAutoSave")?.checked&&confidentScan(scan)){
+        if(!matchingScan(scan)){$("qmScanStatus").textContent="Cinq réponses détectées. Maintiens la fiche un instant pour confirmer.";return;}
+        scanCandidate=null;currentScan=scan;
+        await saveAttempt(true);
+      }else{
+        scanCandidate=null;currentScan=scan;renderAnswerReview();
+        $("qmScanStatus").textContent="Vérification manuelle : "+st.prenom+" "+st.nom+".";
+      }
     }catch(e){
+      scanCandidate=null;
       if(automatic){
         if($("qmScanStatus"))$("qmScanStatus").textContent=(e.message||"Lecture impossible.")+" Replace la fiche pour continuer.";
       }else throw e;
@@ -2000,7 +2051,7 @@ async function projectRitual(){
 
   async function activateCorrectionScanner(){
     const code=$("qmCorrectionSubject").value;
-    if(camera)stopCamera();currentScan=null;$("qmReview").innerHTML="";
+    if(camera)stopCamera();currentScan=null;resetScanTracking();$("qmReview").innerHTML="";
     if(session&&code){session.selectedSubjectCode=code;$("qmCameraStart").disabled=!students.length;await loadSubjectRoster();}
   }
 
@@ -2036,43 +2087,78 @@ async function projectRitual(){
     if(status==="absent"&&currentScan?.studentId===String(studentId)){currentScan=null;$("qmReview").innerHTML="";}
   }
 
-  async function renderAnswerReview() {
+  function renderAnswerReview(errorMessage="") {
     const st=students.find(s=>String(s.id)===currentScan.studentId), selected=currentScan.subjectCode||$("qmCorrectionSubject").value;
     const quality=currentScan.confidence.map((v,i)=>v==="vide"?`Q${i+1} vide`:v==="ambiguë"?`Q${i+1} ambiguë`:v==="à vérifier"?`Q${i+1} à vérifier`:null).filter(Boolean);
+    $("qmCapture").disabled=true;
     $("qmReview").innerHTML=`<h3>Réponses détectées — ${esc(st.prenom)} ${esc(st.nom)}</h3>
       <p><b>Sujet sélectionné :</b> ${esc(selected)}</p>
       ${quality.length?`<p style="color:#9a5b00">À vérifier : ${quality.join(", ")}. Corrige les cases si nécessaire.</p>`:'<p style="color:#287447">Les cinq réponses ont été détectées. Vérifie-les avant enregistrement.</p>'}
-      ${[1,2,3,4,5].map((n,i)=>`<label>Question ${n}<select data-qm-answer="${n}"><option value="">Sans réponse</option>${["A","B","C","D"].map(v=>`<option ${currentScan.answers[i]===v?"selected":""}>${v}</option>`).join("")}</select></label>`).join("")}
+      <div class="qm-answer-grid">${[1,2,3,4,5].map((n,i)=>`<label style="${currentScan.confidence[i]!=="bonne"?"background:#fff1ce;border-radius:5px":""}">Q${n}<select aria-label="Question ${n}" data-qm-answer="${n}"><option value="">—</option>${["A","B","C","D"].map(v=>`<option ${currentScan.answers[i]===v?"selected":""}>${v}</option>`).join("")}</select></label>`).join("")}</div>
       <details style="margin:10px 0"><summary>Diagnostic du scanner — remplissage des ronds</summary><p class="muted">Pourcentage du centre du rond détecté comme marqué. Valeurs indicatives, à confirmer visuellement.</p><table style="width:100%;text-align:center"><thead><tr><th>Q</th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody>${(currentScan.scores||[]).map((row,i)=>`<tr><th>${i+1}</th>${row.map((v,j)=>`<td style="${currentScan.answers[i]==="ABCD"[j]?"font-weight:bold;color:#287447":""}">${v}%</td>`).join("")}</tr>`).join("")}</tbody></table></details>
       <button type="button" id="qmRetryScan">Reprendre le scan</button>
       <button class="primary" id="qmSaveAttempt">Enregistrer les réponses</button><p id="qmSaveMsg" class="muted"></p>`;
-    $("qmSaveAttempt").onclick=saveAttempt;
-    $("qmRetryScan").onclick=()=>{currentScan=null;$("qmReview").innerHTML="";if($("qmScanStatus"))$("qmScanStatus").textContent="Présente de nouveau la fiche.";};
+    $("qmSaveMsg").textContent=errorMessage;
+    $("qmSaveAttempt").onclick=()=>saveAttempt(false);
+    $("qmRetryScan").onclick=()=>{if(scanSaving)return;currentScan=null;scanCandidate=null;$("qmReview").innerHTML="";$("qmCapture").disabled=!camera;if($("qmScanStatus"))$("qmScanStatus").textContent="Présente de nouveau la fiche.";};
   }
-  async function saveAttempt() {
-    const db=client(), user=window.qcuMemoUserId, scan=currentScan, st=students.find(s=>String(s.id)===scan?.studentId);
-    if(!session||!scan||!st||String(session.id)!==String(scan.sessionId))return $("qmSaveMsg").textContent="La session a changé : scanne de nouveau la fiche.";
-    const subjectId=await db.from("qcu_sujets").select("id").eq("session_id",session.id).eq("code",String(scan.subjectCode)).single();
-    if(subjectId.error)return $("qmSaveMsg").textContent=subjectId.error.message;
-    const attr=await db.from("qcu_attributions").select("id,sujet_id").eq("session_id",session.id).eq("eleve_id",st.id).eq("sujet_id",subjectId.data.id).eq("id",scan.attributionId).single();
-    if(attr.error)return $("qmSaveMsg").textContent=attr.error.message;
-    const qs=await db.from("qcu_sujet_questions").select("id,position,correct_option_snapshot").eq("sujet_id",subjectId.data.id).order("position");
-    if(qs.error)return $("qmSaveMsg").textContent=qs.error.message;
-    if(session?.id!==scan.sessionId||currentScan!==scan)return;
-    const answers=[...$("qmReview").querySelectorAll("[data-qm-answer]")].map(x=>x.value);
-    const rows=qs.data.map((q,i)=>({created_by:user,attribution_id:attr.data.id,sujet_id:subjectId.data.id,sujet_question_id:q.id,
-      scan_id:null,selected_options:answers[i]?[answers[i]]:[],statut:!answers[i]?"sans_reponse":answers[i]===q.correct_option_snapshot?"correct":"incorrect",
-      is_correct:answers[i]?answers[i]===q.correct_option_snapshot:null,verification_manuelle:true,reviewed_by:user,reviewed_at:new Date().toISOString()}));
-    const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id"});
-    if(error)return $("qmSaveMsg").textContent="Enregistrement impossible : "+error.message;
-    const {error:statusError}=await db.from("qcu_attributions").update({statut:"corrige"}).eq("id",attr.data.id);
-    if(statusError)return $("qmSaveMsg").textContent="Réponses enregistrées, mais statut non actualisé : "+statusError.message;
-    const score=rows.filter(r=>r.is_correct===true).length;
-    await loadSubjectRoster();
-    $("qmSaveMsg").textContent=`Tentative enregistrée : ${score}/5. Les réponses sont enregistrées dans l'attribution de ce sujet, sans photo.`;
-    currentScan=null;
-    if($("qmReview"))$("qmReview").innerHTML=`<p class="muted">Tentative enregistrée : ${score}/5.</p>`;
-    if($("qmScanStatus"))$("qmScanStatus").textContent="Réponses enregistrées. Présente la fiche suivante devant la caméra.";
+  async function saveAttempt(automatic=false) {
+    if(scanSaving)return;
+    const db=client(),user=window.qcuMemoUserId,scan=currentScan,st=students.find(s=>String(s.id)===scan?.studentId);
+    if(!session||!scan||!st||String(session.id)!==String(scan.sessionId))return;
+    if(automatic&&!confidentScan(scan))return renderAnswerReview();
+    const answers=automatic?[...scan.answers]:[...$("qmReview").querySelectorAll("[data-qm-answer]")].map(x=>x.value);
+    if(answers.length!==5||answers.some(a=>!["","A","B","C","D"].includes(a)))return renderAnswerReview("Réponses invalides.");
+    scan.answers=answers;scanSaving=true;
+    for(const id of ["qmSaveAttempt","qmRetryScan","qmCameraStop","qmCapture"])if($(id))$(id).disabled=true;
+    $("qmScanStatus").textContent="Enregistrement de "+st.prenom+" "+st.nom+"…";
+    if($("qmSaveMsg"))$("qmSaveMsg").textContent="Enregistrement…";
+    try{
+      const subjectId=scan.subjectId;
+      const [attr,qs]=await Promise.all([
+        db.from("qcu_attributions").select("id,sujet_id,statut").eq("session_id",scan.sessionId).eq("eleve_id",st.id).eq("sujet_id",subjectId).eq("id",scan.attributionId).single(),
+        db.from("qcu_sujet_questions").select("id,position,correct_option_snapshot").eq("sujet_id",subjectId).order("position")
+      ]);
+      if(attr.error||qs.error)throw attr.error||qs.error;
+      if(!attr.data||attr.data.statut==="absent")throw Error("Attribution absente ou invalide.");
+      if(attr.data.statut==="corrige"&&!scan.allowReplace)throw Error("Fiche déjà corrigée. Reprends le scan manuellement pour la modifier.");
+      if(qs.data?.length!==5||qs.data.some((q,i)=>Number(q.position)!==i+1||!["A","B","C","D"].includes(q.correct_option_snapshot)))throw Error("Le corrigé du sujet est incomplet ou invalide.");
+      if(session?.id!==scan.sessionId||currentScan!==scan)throw Error("La session a changé.");
+      const rows=qs.data.map((q,i)=>({created_by:user,attribution_id:attr.data.id,sujet_id:subjectId,sujet_question_id:q.id,
+        scan_id:null,selected_options:answers[i]?[answers[i]]:[],statut:!answers[i]?"sans_reponse":answers[i]===q.correct_option_snapshot?"correct":"incorrect",
+        is_correct:answers[i]?answers[i]===q.correct_option_snapshot:null,verification_manuelle:!automatic,reviewed_by:automatic?null:user,reviewed_at:automatic?null:new Date().toISOString()}));
+      if(automatic){
+        const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id",ignoreDuplicates:true});
+        if(error)throw error;
+        const check=await db.from("qcu_reponses").select("sujet_question_id,selected_options,is_correct").eq("attribution_id",attr.data.id);
+        if(check.error)throw check.error;
+        const actual=new Map((check.data||[]).map(x=>[String(x.sujet_question_id),x]));
+        if(actual.size!==5||!rows.every(x=>{const y=actual.get(String(x.sujet_question_id));return y&&JSON.stringify(x.selected_options)===JSON.stringify(y.selected_options)&&x.is_correct===y.is_correct;}))throw Error("Des réponses différentes existent déjà. Vérifie la fiche avant de les remplacer.");
+      }else{
+        const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id"});
+        if(error)throw error;
+      }
+      const updated=await db.from("qcu_attributions").update({statut:"corrige"}).eq("id",attr.data.id).eq("statut",attr.data.statut).select("id").maybeSingle();
+      if(updated.error||!updated.data)throw updated.error||Error("Réponses écrites mais statut non confirmé. Vérifie la fiche.");
+      const score=rows.filter(x=>x.is_correct===true).length;
+      scanSaved.add(scan.key);scanCompleted.add(scan.key);currentScan=null;scanCandidate=null;
+      if($("qmReview"))$("qmReview").innerHTML="";
+      if($("qmScanLast"))$("qmScanLast").textContent="✓ "+st.prenom+" "+st.nom+" · "+score+"/5 · enregistré";
+      if($("qmScanCount"))$("qmScanCount").textContent="Scanner · "+session.classe+" · "+scanCompleted.size+" enregistrée(s)";
+      if($("qmScanStatus"))$("qmScanStatus").textContent="Présente la fiche suivante.";
+      if(!camera)await loadSubjectRoster();
+      if(navigator.vibrate)navigator.vibrate(70);
+    }catch(e){
+      if(currentScan===scan&&$("qmReview")){
+        renderAnswerReview("Enregistrement non confirmé : "+(e.message||e)+". Vérifie puis réessaie.");
+        $("qmScanStatus").textContent="Enregistrement non confirmé. La lecture suivante est suspendue.";
+      }
+    }finally{
+      scanSaving=false;
+      if($("qmCameraStop"))$("qmCameraStop").disabled=!camera;
+      if($("qmCapture"))$("qmCapture").disabled=!camera||!!currentScan;
+      for(const id of ["qmSaveAttempt","qmRetryScan"])if($(id))$(id).disabled=false;
+    }
   }
 
   window.openQcuMemo=open;
