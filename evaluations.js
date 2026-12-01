@@ -8735,7 +8735,7 @@ async function ppCompRenderInto(host,period,studentId=null,appreciationContext=n
     if(!studentId&&records.length)host.insertAdjacentHTML("afterbegin",'<p class="small-note">'+records.length+' / '+ppClassStudents().length+' élèves importés.</p>');
     if(studentId&&String(ppStudentId)===String(studentId)&&ppPeriod.toUpperCase()===period){
       const el=document.getElementById("ppGeneratedAppreciation");
-      if(el&&el.value===el.defaultValue&&appreciationContext){el.value=ppColGenerate(appreciationContext.grades,appreciationContext.events,items,appreciationContext.student);el.defaultValue=el.value;}
+      if(el&&el.value===el.defaultValue&&appreciationContext&&!appreciationContext.savedApp){el.value=ppColGenerate(appreciationContext.grades,appreciationContext.events,items,appreciationContext.student);el.defaultValue=el.value;}
     }
   }catch(e){if(host.isConnected)host.innerHTML='<section class="pp-section"><h3>Maîtrise des compétences</h3><p class="small-note">Stockage indisponible. Vérifie la création de PP_Competences et la connexion MFA.</p></section>';}
 }
@@ -9191,27 +9191,30 @@ function ppColGenerate(grades,events,competences=[],student=null){
   const options=[[result,mastery,positive,advice],[result,mastery,shortPositive,shortAdvice],[shortResult,mastery,positive,advice],[shortResult,mastery,shortPositive,shortAdvice],[shortResult,mastery,shortAdvice]];
   return options.map(parts=>parts.filter(Boolean).join(" ")).find(t=>t.length<=400)||[shortResult,shortAdvice].join(" ");
 }
-async function ppColCouncilGenerate(studentId=null){
+async function ppColCouncilGenerate(studentId=null,automatic=false){
   if(ppCouncilSaving)return;
   const host=document.getElementById("ppCouncilBody"),period=document.getElementById("ppCouncilPeriod")?.value;
   if(!host||!["T1","T2","T3"].includes(period))return;
   const fields=[...host.querySelectorAll(".pp-council-app")].filter(el=>studentId?String(el.dataset.id)===String(studentId):!el.value.trim());
-  if(!fields.length){alert("Aucune appréciation vide à générer.");return;}
+  if(!fields.length){if(!automatic)alert("Aucune appréciation vide à générer.");return;}
   if(studentId&&fields[0].value.trim()&&!confirm("Remplacer le texte de cette appréciation par une nouvelle proposition ?"))return;
-  if(!studentId&&!confirm("Générer "+fields.length+" appréciations vides ? Les textes déjà rédigés seront conservés."))return;
+  if(!automatic&&!studentId&&!confirm("Générer "+fields.length+" appréciations vides ? Les textes déjà rédigés seront conservés."))return;
   const initial=new Map(fields.map(el=>[el,el.value]));
   try{
     const [marks,events,comp]=await Promise.all([ppCouncilAcademicRead(period,ppClass),ppLoadTable(PP_TABLES.events,null,ppClass),ppCompRead(period).catch(()=>[])]);
     if(!host.isConnected||document.getElementById("ppCouncilPeriod")?.value!==period)return;
-    let count=0;
+    let count=0;const failures=[];
     for(const el of fields){
-      if(!el.isConnected||el.value!==initial.get(el))continue;
+      if(!el.isConnected||el.value!==initial.get(el)||automatic&&el.dataset.edited==="1")continue;
       const id=String(el.dataset.id),g=marks.filter(x=>String(x.eleve_id)===id),ev=events.filter(x=>String(x.eleve_id)===id&&ppEventInSelectedPeriod(x,period.toLowerCase())),c=comp.filter(x=>String(x.eleve_id)===id).flatMap(x=>x.competences||[]);
       if(!g.length&&!ev.length&&!c.length)continue;
-      el.value=ppColGenerate(g,ev,c,ppStudentById(id));count++;
+      try{el.value=ppColGenerate(g,ev,c,ppStudentById(id));count++;}catch(e){failures.push(ppName(ppStudentById(id))+": "+e.message);}
     }
-    ppCouncilDrawStatus();alert(count+" proposition(s) générée(s). Relis-les avant d’enregistrer. Les remarques libres et les cas particuliers doivent être vérifiés par le PP.");
-  }catch(e){alert("Génération impossible : "+e.message);}
+    ppCouncilDrawStatus();
+    const message=count+" proposition(s) générée(s). Relis-les avant d’enregistrer."+(failures.length?" Échecs : "+failures.join(" ; "):"");
+    const status=host.querySelector("#ppCouncilAutoStatus");if(status)status.textContent=message;
+    if(!automatic)alert(message);
+  }catch(e){const status=host.querySelector("#ppCouncilAutoStatus");if(status)status.textContent="Génération impossible : "+e.message;if(!automatic)alert("Génération impossible : "+e.message);}
 }
 
 function ppModal(html){const d=document.createElement("div");d.className="pp-modal";d.innerHTML=`<div class="pp-modal-card">${html}</div>`;d.addEventListener("click",e=>{if(e.target===d)d.remove()});document.body.appendChild(d);return d}
@@ -9327,11 +9330,14 @@ async function ppRenderStudent(tab="synthese"){
         :'<div class="pp-empty">Aucun point de vigilance pour cette période.</div>';
       // Le mode annuel n'a pas de moyenne trimestrielle unique à saisir.
       const gradePeriod=currentPeriod==="year"?null:currentPeriod.toUpperCase();
-      let grades=[];
-      if(gradePeriod)grades=await ppLoadGrades(studentId,gradePeriod);
+      let grades=[],savedApp="";
+      if(gradePeriod){
+        const [loaded,council]=await Promise.all([ppLoadGrades(studentId,gradePeriod),ppLoadTable(PP_TABLES.conseils,studentId).catch(()=>[])]);
+        grades=loaded;savedApp=ppCouncilText(council.find(x=>String(x.periode).toUpperCase()===gradePeriod&&String(x.classe)===String(student.classe))?.appreciation);
+      }
       if(request!==ppStudentRenderRequest||!target.isConnected||studentId!==String(ppStudentId))return;
       const manualAvg=gradePeriod?ppWeightedAverage(grades):null;
-      const generated=gradePeriod?ppColGenerate(grades,visibleEvents,[],student):"";
+      const generated=gradePeriod?(savedApp||ppColGenerate(grades,visibleEvents,[],student)):"";
       const nextStudent=ppNextStudent(studentId);
       const gradeSection=gradePeriod?
         '<section class="pp-section"><div class="entry-head"><div><h3>📊 Résultats du '+esc(ppPeriodText(currentPeriod).toLowerCase())+'</h3>'+
@@ -9344,7 +9350,7 @@ async function ppRenderStudent(tab="synthese"){
           '<span class="small-note">Dernier élève de la classe — utilise « Enregistrer les moyennes ».</span>')+'</div>'+
         '<div class="pp-appreciation" style="margin-top:14px"><strong>💬 Proposition d’appréciation générale</strong>'+
         '<textarea id="ppGeneratedAppreciation" rows="4" style="width:100%;margin-top:8px">'+esc(generated)+'</textarea>'+
-        '<div class="row" style="margin-top:8px"><button type="button" onclick="ppGenerateAndFillAppreciation()">✨ Générer la synthèse PP</button></div>'+
+        '<div class="row" style="margin-top:8px"><button type="button" onclick="ppGenerateAndFillAppreciation()">✨ Générer la synthèse PP</button><button type="button" class="primary" onclick="ppStudentSaveAppreciation(this)">💾 Enregistrer pour le conseil</button></div>'+
         '<p class="small-note">Proposition modifiable avant le conseil de classe.</p>'+
         '<div id="ppStudentMention" style="border-top:1px solid #bbb;margin-top:12px;padding-top:12px"><strong>🏅 Mention du conseil</strong><p class="small-note">Chargement de la mention…</p></div></div></section>':
         '<section class="pp-section"><h3>📊 Résultats scolaires</h3><p class="small-note">'+
@@ -9365,7 +9371,7 @@ async function ppRenderStudent(tab="synthese"){
         (amenagements.filter(x=>x.actif!==false).map(ppAmenagementHtml).join("")||'<div class="pp-empty">Aucun aménagement actif.</div>')+'</section>';
       ppGradeFormSnapshot=ppCurrentGradeFormSnapshot();
       if(gradePeriod){
-        void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId,{grades,events:visibleEvents,student});
+        void ppCompRenderInto(target.querySelector("#ppStudentComp"),gradePeriod,studentId,{grades,events:visibleEvents,student,savedApp});
         void ppStudentMentionLoad(target.querySelector("#ppStudentMention"),student,gradePeriod,grades);
       }
     }else if(tab==="events"){
@@ -9546,6 +9552,31 @@ async function ppSaveGrades(advance=false){
     alert("Moyennes de "+period+" enregistrées ✓");
   }
 }
+async function ppStudentSaveAppreciation(button){
+  const student=ppStudentById(ppStudentId),period=ppPeriod.toUpperCase(),field=document.getElementById("ppGeneratedAppreciation");
+  if(!student||!field||!["T1","T2","T3"].includes(period))return;
+  const appreciation=ppCouncilText(field.value);
+  if(!appreciation){alert("Renseigne une appréciation avant de l’enregistrer.");return;}
+  if(appreciation.length>400){alert("L’appréciation dépasse 400 caractères.");return;}
+  button.disabled=true;
+  try{
+    const rows=(await ppLoadTable(PP_TABLES.conseils,student.id)).filter(x=>String(x.periode).toUpperCase()===period&&String(x.classe)===String(student.classe));
+    if(rows.length>1)throw Error("Plusieurs fiches existent pour cet élève.");
+    const old=rows[0];
+    if(old&&ppCouncilText(old.appreciation)&&ppCouncilText(old.appreciation)!==appreciation&&!confirm("Remplacer l’appréciation déjà enregistrée pour le conseil ?"))return;
+    if(old){
+      let q=sb.from(PP_TABLES.conseils).update({appreciation,updated_at:new Date().toISOString()}).eq("id",old.id).eq("eleve_id",String(student.id)).eq("classe",student.classe).eq("periode",period);
+      q=old.appreciation==null?q.is("appreciation",null):q.eq("appreciation",old.appreciation);
+      const {data,error}=await q.select("id");
+      if(error||!data?.length)throw Error(error?.message||"Modification non confirmée. Recharge la fiche.");
+    }else{
+      const inserted=await ppInsert(PP_TABLES.conseils,{classe:student.classe,periode:period,eleve_id:String(student.id),appreciation,decisions:""});
+      if(!inserted?.id)throw Error("Enregistrement non confirmé.");
+    }
+    alert("Appréciation enregistrée pour le conseil de "+period+" ✓");
+  }catch(e){alert("Enregistrement impossible : "+e.message);}
+  finally{if(button.isConnected)button.disabled=false;}
+}
 async function ppGenerateAndFillAppreciation(){
   const student=ppStudentById(ppStudentId);
   if(!student||ppPeriod==="year"){alert("Sélectionne un trimestre pour générer l’appréciation.");return;}
@@ -9626,7 +9657,16 @@ async function ppCouncilAcademicRead(period,classe){
       .range(page*size,(page+1)*size-1);
     if(error)throw new Error(error.message);
     rows.push(...(data||[]));
-    if((data||[]).length<size)return rows;
+    if((data||[]).length<size){
+      // Rattraper les élèves absents du résultat collectif via la même lecture que leur fiche individuelle.
+      const ids=new Set(rows.map(x=>String(x.eleve_id)));
+      const missing=ppClassStudents().filter(st=>String(st.classe)===String(classe)&&!ids.has(String(st.id)));
+      for(let i=0;i<missing.length;i+=6){
+        const recovered=await Promise.all(missing.slice(i,i+6).map(async st=>(await ppLoadGrades(st.id,period)).map(g=>({...g,eleve_id:String(st.id)}))));
+        rows.push(...recovered.flat());
+      }
+      return rows;
+    }
   }
   throw new Error("Trop de moyennes à parcourir : lecture interrompue.");
 }
@@ -9809,7 +9849,7 @@ function ppCouncilMentionEditor(id,decisions){
   const parts=ppCouncilDecisionParts(decisions);
   const option=v=>'<option value="'+esc(v)+'"'+(parts.mention===v?' selected':'')+'>'+esc(v)+'</option>';
   return '<label class="small-note" style="display:block">Mention du conseil'+
-    '<select class="pp-council-mention" data-id="'+esc(id)+'" style="width:100%;margin-top:4px" onchange="ppCouncilDrawStatus()">'+
+    '<select class="pp-council-mention" data-id="'+esc(id)+'" style="width:100%;margin-top:4px" onchange="this.dataset.edited=1;ppCouncilDrawStatus()">'+
     '<option value="">À décider / non renseignée</option>'+option("Aucune mention")+
     '<optgroup label="Récompenses">'+PP_COUNCIL_REWARDS.map(option).join("")+'</optgroup>'+
     '<optgroup label="Sanctions">'+PP_COUNCIL_SANCTIONS.map(option).join("")+'</optgroup></select></label>'+
@@ -9823,11 +9863,16 @@ function ppCouncilRefreshMentions(pupils){
   document.querySelectorAll("tr[data-pp-council-id]").forEach(tr=>{
     const p=by.get(String(tr.dataset.ppCouncilId)),hint=tr.querySelector(".pp-council-mention-hint"),btn=tr.querySelector(".pp-council-mention-apply");
     if(!hint||!btn)return;
-    const proposal=ppCouncilMentionProposal(p?.grades||[]);
-    hint.textContent=proposal.text;
-    hint.style.fontWeight=proposal.suggestion?"600":"";
-    btn.dataset.suggestion=proposal.suggestion;btn.hidden=!proposal.suggestion;
+    try{
+      const proposal=ppCouncilMentionProposal(p?.grades||[]);
+      hint.textContent=proposal.text;
+      hint.style.fontWeight=proposal.suggestion?"600":"";
+      btn.dataset.suggestion=proposal.suggestion;btn.hidden=!proposal.suggestion;
+      const select=tr.querySelector(".pp-council-mention");
+      if(select&&!select.value&&select.dataset.edited!=="1"&&proposal.suggestion)select.value=proposal.suggestion;
+    }catch(e){hint.textContent="Proposition indisponible : "+e.message;btn.hidden=true;}
   });
+  ppCouncilDrawStatus();
 }
 function ppCouncilApplyMention(id){
   if(ppCouncilSaving)return;
@@ -9835,7 +9880,7 @@ function ppCouncilApplyMention(id){
   const select=tr?.querySelector(".pp-council-mention"),proposal=tr?.querySelector(".pp-council-mention-apply")?.dataset.suggestion;
   if(!select||!PP_COUNCIL_REWARDS.includes(proposal))return;
   if(select.value&&select.value!==proposal&&!confirm("Remplacer la mention déjà choisie ?"))return;
-  select.value=proposal;ppCouncilDrawStatus();
+  select.value=proposal;select.dataset.edited="1";ppCouncilDrawStatus();
 }
 function ppCouncilCapture(){
   const mentions=new Map([...document.querySelectorAll(".pp-council-mention")].map(el=>[String(el.dataset.id||""),el.value]));
@@ -9954,7 +9999,7 @@ async function openPPCouncil(){
       '<div class="entry-head"><div><h3>Préparation du conseil — '+esc(period)+'</h3>'+
       '<p class="small-note">Seules les fiches modifiées sont enregistrées. Aucune appréciation existante n’est remplacée automatiquement.</p></div>'+
       '<button type="button" onclick="ppColCouncilGenerate()">✨ Générer les appréciations vides</button><button class="primary" type="button" id="ppCouncilSave" onclick="ppSaveCouncil()" disabled>💾 Enregistrer les modifications</button></div>'+
-      '<div id="ppCouncilSummary"></div>'+
+      '<p id="ppCouncilAutoStatus" class="small-note" role="status">Préparation automatique des appréciations vides…</p><div id="ppCouncilSummary"></div>'+
       '<div class="row" style="gap:10px;flex-wrap:wrap;margin:10px 0">'+
       '<label style="flex:1;min-width:190px">Rechercher un élève'+
       '<input id="ppCouncilSearch" type="search" placeholder="Nom ou prénom…" oninput="ppCouncilDrawStatus()"></label>'+
@@ -9977,7 +10022,7 @@ async function openPPCouncil(){
           '<td style="vertical-align:top;min-width:160px"><strong>'+esc(name)+'</strong>'+
           '<div class="small-note">'+esc(st.classe||"")+'</div>'+
           '<span class="small-note pp-council-status"></span></td>'+
-          '<td><textarea class="pp-council-app" data-id="'+esc(st.id)+'" rows="4" style="width:100%" oninput="ppCouncilDrawStatus()">'+esc(old.appreciation||"")+'</textarea>'+
+          '<td><textarea class="pp-council-app" data-id="'+esc(st.id)+'" rows="4" style="width:100%" oninput="this.dataset.edited=1;ppCouncilDrawStatus()">'+esc(old.appreciation||"")+'</textarea>'+
           '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:7px;align-items:end">'+
           '<label class="small-note" style="flex:1;min-width:175px">Maîtrise globale des compétences'+
           '<select class="pp-council-mastery" data-id="'+esc(st.id)+'" style="width:100%;margin-top:3px">'+
@@ -9991,6 +10036,7 @@ async function openPPCouncil(){
       }).join("")+'</tbody></table></div></section>';
     ppCouncilDrawStatus();
     void ppCouncilRefreshAcademic();
+    void ppColCouncilGenerate(null,true);
   }catch(e){
     if(token===ppCouncilLoadRequest&&host.isConnected)
       host.innerHTML='<section class="hero error"><p>'+esc(e.message)+'</p></section>';
