@@ -6161,7 +6161,7 @@ async function openCorrection(id,classOverride=""){
     if(request!==copiesBoardRequest||loadEvalNav().view!=='correction'||String(loadEvalNav().evaluationId)!==String(id)||String(loadEvalNav().classe)!==classe)return;
     studentsCache=[...studentsCache.filter(st=>String(st.classe||'').trim()!==classe),...roster];
     const nav=loadEvalNav();copiesBoardState={ev,members,classe,roster:sortStudents(roster),corrections,absences:absenceResult.data,absenceError:absenceResult.error,...assignmentState,filter:nav.copiesFilter||'todo',search:nav.copiesSearch||'',openBusy:false};
-    content.innerHTML=`<button type="button" onclick="evalReturnToList()">← Mes évaluations</button><section class="hero" style="margin-top:14px"><span class="eyebrow">${esc(classe)}</span><h2>📝 Copies · ${esc(ev.titre)}</h2><p class="muted">${assignmentState.assignmentFilterEnabled?'Élèves affectés à ce sujet, copies validées, situations clôturées et brouillons de cet appareil.':'Tous les élèves de la classe, les copies validées, les situations clôturées et les brouillons de cet appareil.'}</p><div class="row copies-toolbar"><button type="button" class="primary" onclick="pickStudentForCorrection(${jsArg(ev.id)},${jsArg(classe)})">＋ Correction de groupe / choisir les élèves</button><button type="button" class="primary" onclick="questionRunStart()">🎯 Corriger par question</button>${ev && members.length>1&&!assignmentState.databaseFilter?'<button type="button" onclick="questionRunStart(true)">Modifier les élèves du sujet</button>':''}<button type="button" onclick="copiesBoardRefresh()">↻ Actualiser</button><button type="button" onclick="openIndicatorReport(${jsArg(ev.id)},${jsArg(classe)})">🎯 Bilan des indicateurs</button><button type="button" onclick="openEvaluationAbsences(${jsArg(ev.id)},${jsArg(classe)})">Absences / non évalués</button><button type="button" onclick="printAllCorrectionGrids(${jsArg(ev.id)})">📥 Grilles validées de ce sujet en PDF</button></div><div id="copiesBoard"></div></section>`;
+    content.innerHTML=`<button type="button" onclick="evalReturnToList()">← Mes évaluations</button><section class="hero" style="margin-top:14px"><span class="eyebrow">${esc(classe)}</span><h2>📝 Copies · ${esc(ev.titre)}</h2><p class="muted">${assignmentState.assignmentFilterEnabled?'Élèves affectés à ce sujet, copies validées, situations clôturées et brouillons de cet appareil.':'Tous les élèves de la classe, les copies validées, les situations clôturées et les brouillons de cet appareil.'}</p><div class="row copies-toolbar"><button type="button" class="primary" onclick="pickStudentForCorrection(${jsArg(ev.id)},${jsArg(classe)})">＋ Correction de groupe / choisir les élèves</button><button type="button" class="primary" onclick="questionRunStart()">🎯 Corriger par question</button>${loterieNorm(ev.titre)==='la loterie genetique'?'<button type="button" class="primary" onclick="loterieCollectiveOpen()">⚡ Correction collective numérique</button>':''}${ev && members.length>1&&!assignmentState.databaseFilter?'<button type="button" onclick="questionRunStart(true)">Modifier les élèves du sujet</button>':''}<button type="button" onclick="copiesBoardRefresh()">↻ Actualiser</button><button type="button" onclick="openIndicatorReport(${jsArg(ev.id)},${jsArg(classe)})">🎯 Bilan des indicateurs</button><button type="button" onclick="openEvaluationAbsences(${jsArg(ev.id)},${jsArg(classe)})">Absences / non évalués</button><button type="button" onclick="printAllCorrectionGrids(${jsArg(ev.id)})">📥 Grilles validées de ce sujet en PDF</button></div><div id="copiesBoard"></div></section>`;
     copiesBoardRender();
   }catch(e){if(request===copiesBoardRequest&&(!navigationCommitted||(loadEvalNav().view==='correction'&&String(loadEvalNav().evaluationId)===String(id))))showError(e.message);}
 }
@@ -6897,6 +6897,133 @@ function loterieVisualPaint(d,f,a){const checks=loterieVisualAnalyse(a);
  const css=d.createElement('style');css.textContent='.corr-ok{background:#dcfce7!important;outline:2px solid #15803d!important}.corr-wrong{background:#fee2e2!important;outline:2px solid #b91c1c!important}.corr-missing{background:#ffedd5!important;outline:2px solid #c2410c!important}.corr-review{background:#e0e7ff!important;outline:2px solid #6366f1!important}.corr-note{display:block;font:11px system-ui;color:#555;max-width:160px;margin:3px auto;overflow-wrap:anywhere}';d.head.append(css);
  for(const c of checks){for(const k of c.keys){const e=f.elements.namedItem(k);if(!e)continue;e.classList.add('corr-'+c.state);e.title=c.state==='ok'?'Correct':c.state==='missing'?'Réponse manquante':c.state==='review'?'À vérifier : '+c.expected:'Attendu : '+c.expected}if(c.state==='wrong'||c.state==='review'){const e=f.elements.namedItem(c.keys[c.keys.length-1]);if(e){let note=d.createElement('small');note.className='corr-note';note.textContent=c.state==='review'?'À vérifier':('Attendu : '+c.expected);e.insertAdjacentElement('afterend',note)}}}
 }
+
+function loterieIndicatorMapping(ev,a){
+ const suggest=loterieSuggestions(a),crits=criteriaFromLegacy(ev),mapping=[];
+ const names=['respect des consignes','qualite du travail','choix adaptes','travail complet'];
+ for(const cr of crits){const ci=names.findIndex(n=>loterieNorm(cr.nom)===n||loterieNorm(cr.nom).startsWith(n+' '));if(ci<0)continue;(cr.indicateurs||[]).forEach((it,i)=>{const j=loterieLabels[ci].indexOf(loterieNorm(it.nom));if(j>=0)mapping.push({key:String(cr.id)+'_'+i,value:suggest[ci][j]});else if(ci===3&&loterieNorm(it.nom).includes('cellules souches')&&loterieNorm(it.nom).includes('gametes'))mapping.push({key:String(cr.id)+'_'+i,value:['m_source','p_source'].every(id=>['s0','s1','a0','a1'].every(k=>a[id+'_'+k]))&&['m_g','p_g'].every(p=>[0,1,2,3].every(i=>a[p+i+'_s0']&&a[p+i+'_a0']))})})}
+
+ return mapping;
+}
+function loterieCollectiveItems(ev,a){
+ const mapping=new Map(loterieIndicatorMapping(ev,a).map(x=>[x.key,x.value]));
+ return criteriaFromLegacy(ev).flatMap(cr=>(cr.indicateurs||[]).map((it,i)=>{
+ const key=String(cr.id)+'_'+i, v=mapping.get(key);
+ return {key,label:it.nom,criterion:cr.nom,proposal:typeof v==='boolean'?v:null,value:typeof v==='boolean'?v:null,recognized:mapping.has(key)};
+ }));
+}
+function loterieCollectiveEligible(ctx){
+ if(ctx.absenceError)throw Error('Statuts indisponibles : '+ctx.absenceError);
+ const report=copiesBoardRows(ctx);
+ if(report.warning)throw Error(report.warning+' — vérifie les brouillons avant de continuer.');
+ return report.rows.filter(row=>row.pending&&!row.status&&!row.draft&&!row.corr&&!row.conflict&&!ctx.corrections.some(c=>String(c.eleve_id||'')===String(row.student.id)||(!c.eleve_id&&[studentDisplayName(row.student),row.student.prenom+' '+row.student.nom].map(copiesBoardName).includes(copiesBoardName(c.eleve)))));
+}
+function loterieCollectiveResult(ev,items){
+ if(!items.length||items.some(x=>typeof x.value!=='boolean'))throw Error('Tous les indicateurs doivent être renseignés.');
+ const manualPoints=Object.fromEntries(items.filter(x=>x.value).map(x=>[x.key,true]));
+ const result=recalculateStoredCorrection(ev,{manualPoints});
+ result.points=Object.fromEntries(Object.entries(result.points).filter(([k,v])=>v));
+ return result;
+}
+function loterieCollectiveSchema(ev){
+ return JSON.stringify([ev.total,criteriaFromLegacy(ev),depRules(ev)]);
+}
+async function loterieCollectiveFresh(board){
+ const q=await sb.from('Evaluations').select('*').eq('id',board.ev.id).single();
+ if(q.error)throw Error(q.error.message);
+ const ev=evalNormalize(q.data);
+ if(loterieNorm(ev.titre)!=='la loterie genetique'||!evaluationAppliesToClass(ev,board.classe))throw Error('Évaluation ou classe modifiée.');
+ const evaluations=await dashboardReadAll('Evaluations','id,titre,classe,total,criteres,exercices,created_at');
+ const members=evaluationScopeMembers(ev,evaluations,board.classe);
+ if(!members.some(e=>String(e.id)===String(ev.id)))members.push(ev);
+ const [corrections,absences,roster,assignment,copies]=await Promise.all([
+ copiesBoardRead('EvaluationCorrections','id,evaluation_id,eleve,eleve_id,resultat,created_at',q=>q.in('evaluation_id',members.map(e=>e.id))),
+ copiesBoardRead(ABSENCE_TABLE,'*',q=>q.eq('classe',board.classe)),
+ copiesBoardRead('Eleves','id,classe,nom,prenom',q=>q.eq('classe',board.classe)),
+ copiesBoardAssignments(ev,evaluations,board.classe,members),
+ copiesBoardRead('loterie_genetique_copies','id,eleve_id,classe,submitted_at,reponses',q=>q.eq('classe',board.classe).not('submitted_at','is',null))
+ ]);
+ return {...board,ev,members,corrections,absences,absenceError:'',roster:sortStudents(roster),...assignment,copies};
+}
+function loterieCollectiveCopyMap(copies){
+ const map=new Map();
+ for(const c of copies){const id=String(c.eleve_id);map.set(id,map.has(id)?null:c)}
+ return map;
+}
+function loterieCollectiveEvidence(a){
+ const parts=[['Cellules souches et gamètes',['m_source','p_source',...Array.from({length:4},(_,i)=>'m_g'+i),...Array.from({length:4},(_,i)=>'p_g'+i),...Array.from({length:4},(_,i)=>'row'+i),...Array.from({length:4},(_,i)=>'col'+i)]],['Cellules-œufs',Array.from({length:16},(_,i)=>'z'+Math.floor(i/4)+(i%4))]];
+ return parts.map(([label,ids])=>'<p><strong>'+esc(label)+'</strong></p><div style="overflow:auto"><table class="mastery-table"><thead><tr><th>Case</th><th>Chromosomes sexuels</th><th>Allèles ABO</th><th>Sexe</th><th>Groupe</th></tr></thead><tbody>'+ids.map(id=>'<tr><td>'+esc(id.replace(/^z(\d)(\d)$/,(_,i,j)=>'L'+(Number(i)+1)+' C'+(Number(j)+1)))+'</td>'+[['s0','s1'],['a0','a1'],['sexe'],['groupe']].map(keys=>'<td>'+esc(keys.map(k=>a[id+'_'+k]||'—').join(' / '))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>').join('');
+}
+async function loterieCollectiveOpen(){
+ const board=copiesBoardState;if(!board||board.openBusy||loterieNorm(board.ev.titre)!=='la loterie genetique'||document.getElementById('loterieCollectiveModal'))return;
+ board.openBusy=true;
+ const modal=document.createElement('div');modal.id='loterieCollectiveModal';modal.className='pp-modal';
+ modal.innerHTML='<div class="pp-modal-card" style="max-width:1000px;width:95%;max-height:88vh;overflow:auto"><p role="status">Recherche des productions numériques rendues…</p></div>';document.body.append(modal);
+ try{
+ const ctx=await loterieCollectiveFresh(board);
+ if(copiesBoardState!==board||!document.getElementById('copiesBoard'))throw Error('Le tableau des copies a changé.');
+ const copies=loterieCollectiveCopyMap(ctx.copies),eligible=loterieCollectiveEligible(ctx);
+ const rows=eligible.flatMap(row=>{const copy=copies.get(String(row.student.id));return copy&&copy.reponses&&typeof copy.reponses==='object'?[{student:row.student,copy,items:loterieCollectiveItems(ctx.ev,copy.reponses),selected:true}]:[]});
+ if(!rows.length)throw Error('Aucune production rendue et non corrigée disponible (hors statuts, brouillons et copies ambiguës).');
+ if(rows.some(row=>!row.items.length||new Set(row.items.map(x=>x.key)).size!==row.items.length))throw Error('Grille vide ou indicateurs ambigus.');
+ const card=modal.firstElementChild;
+ card.innerHTML='<div style="position:sticky;top:0;background:var(--card,#fff);z-index:2;padding:8px 0"><div class="section-heading"><div><span class="eyebrow">'+esc(ctx.classe)+'</span><h3>Correction collective — La loterie génétique</h3></div><button type="button" id="loterieCollectiveClose">Fermer</button></div><p class="small-note">Les copies déjà corrigées, les brouillons, les statuts particuliers et les productions non rendues ne sont pas modifiés. Vérifie les propositions et tranche chaque indicateur restant avant de valider.</p><div class="row"><button type="button" id="loterieCollectiveAll">Tout sélectionner</button><button type="button" id="loterieCollectiveNone">Tout désélectionner</button><button type="button" class="primary" id="loterieCollectiveSave">Enregistrer la sélection</button></div><p id="loterieCollectiveStatus" role="status" aria-live="polite"></p></div><div id="loterieCollectiveRows"></div>';
+ const host=card.querySelector('#loterieCollectiveRows'),status=card.querySelector('#loterieCollectiveStatus'),save=card.querySelector('#loterieCollectiveSave');
+ let busy=false,dirty=false,finished=false;
+ function refresh(){
+ const selected=rows.filter(x=>x.selected),ready=selected.filter(x=>x.items.every(it=>typeof it.value==='boolean'));
+ status.textContent=rows.length+' productions disponibles · '+selected.length+' sélectionnée(s) · '+ready.length+' prête(s) · '+selected.reduce((n,r)=>n+r.items.filter(it=>it.value===null).length,0)+' décision(s) restante(s)';
+ save.disabled=busy||!selected.length||ready.length!==selected.length;
+ rows.forEach((row,i)=>{const el=host.querySelector('[data-loterie-row="'+i+'"]');if(!el)return;const remaining=row.items.filter(it=>it.value===null).length;el.querySelector('.loterie-row-status').textContent=remaining?remaining+' à vérifier':'Prête · '+loterieCollectiveResult(ctx.ev,row.items).note+' / '+ctx.ev.total;});
+ }
+ function makeSelect(it){
+ const label=document.createElement('label');label.style.cssText='display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;flex-wrap:wrap';
+ const span=document.createElement('span');span.textContent=it.label+' — '+it.criterion+(it.recognized?'':' (non reconnu)');label.append(span);
+ const sel=document.createElement('select');sel.style.cssText='width:auto;min-width:125px';[['','À vérifier'],['1','Validé'],['0','Non validé']].forEach(([v,t])=>{const opt=document.createElement('option');opt.value=v;opt.textContent=t;sel.append(opt)});sel.value=it.value===null?'':it.value?'1':'0';
+ sel.onchange=()=>{it.value=sel.value===''?null:sel.value==='1';dirty=true;refresh()};label.append(sel);return label;
+ }
+ rows.forEach((row,i)=>{
+ const el=document.createElement('section');el.className='eval-card';el.dataset.loterieRow=String(i);
+ const a=row.copy.reponses,manual=row.items.filter(it=>it.proposal===null),automatic=row.items.filter(it=>it.proposal!==null);
+ el.innerHTML='<div class="row" style="justify-content:space-between"><label><input type="checkbox" class="loterie-select" checked style="width:auto"> <strong>'+esc(studentDisplayName(row.student))+'</strong></label><span class="loterie-row-status"></span></div><p><strong>Calcul :</strong> '+esc(a.calcul||'Non renseigné')+'</p><p style="white-space:pre-wrap"><strong>Conclusion :</strong> '+esc(a.conclusion||'Non renseignée')+'</p><div class="loterie-manual"></div><details><summary>Indicateurs précorrigés ('+automatic.length+')</summary><div class="loterie-auto"></div></details><details><summary>Consulter les réponses de l’échiquier et de la méiose</summary><div class="loterie-evidence"></div></details>';
+ const selection=el.querySelector('.loterie-select');selection.onchange=()=>{row.selected=selection.checked;dirty=true;refresh()};
+ manual.forEach(it=>el.querySelector('.loterie-manual').append(makeSelect(it)));automatic.forEach(it=>el.querySelector('.loterie-auto').append(makeSelect(it)));
+ const evidence=el.querySelector('.loterie-evidence');evidence.parentElement.addEventListener('toggle',()=>{if(evidence.parentElement.open&&!evidence.hasChildNodes())evidence.innerHTML=loterieCollectiveEvidence(a)});
+ host.append(el);
+ });
+ function selectAll(v){rows.forEach((r,i)=>{r.selected=v;host.querySelector('[data-loterie-row="'+i+'"] .loterie-select').checked=v});dirty=true;refresh()}
+ card.querySelector('#loterieCollectiveAll').onclick=()=>selectAll(true);
+ card.querySelector('#loterieCollectiveNone').onclick=()=>selectAll(false);
+ card.querySelector('#loterieCollectiveClose').onclick=()=>{if(!busy&&(finished||!dirty||confirm('Quitter sans enregistrer les décisions de cette session ?')))modal.remove()};
+ save.onclick=async()=>{
+ if(busy||finished)return;
+ const selected=rows.filter(row=>row.selected);
+ if(!selected.length||selected.some(row=>row.items.some(it=>typeof it.value!=='boolean')))return;
+ if(!confirm('Enregistrer '+selected.length+' nouvelles corrections et leurs notes ? Les copies déjà corrigées ne seront pas modifiées.'))return;
+ busy=true;card.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);status.textContent='Vérification des copies et du barème avant enregistrement…';
+ try{
+ if(copiesBoardState!==board||!document.getElementById('copiesBoard'))throw Error('Le tableau des copies a changé.');
+ const fresh=await loterieCollectiveFresh(board);
+ if(loterieCollectiveSchema(fresh.ev)!==loterieCollectiveSchema(ctx.ev))throw Error('La grille a été modifiée : ouvre une nouvelle session.');
+ const eligible=new Set(loterieCollectiveEligible(fresh).map(row=>String(row.student.id))),copies=loterieCollectiveCopyMap(fresh.copies);
+ const payload=selected.map(row=>{
+ const id=String(row.student.id),copy=copies.get(id);
+ if(!eligible.has(id)||!copy||String(copy.id)!==String(row.copy.id)||copy.submitted_at!==row.copy.submitted_at||JSON.stringify(copy.reponses)!==JSON.stringify(row.copy.reponses))throw Error('Une copie ou un statut a changé pour '+studentDisplayName(row.student)+'. Aucune écriture lancée.');
+ return {evaluation_id:fresh.ev.id,eleve:studentDisplayName(row.student),eleve_id:row.student.id,resultat:loterieCollectiveResult(fresh.ev,row.items)};
+ });
+ const q=await sb.from('EvaluationCorrections').insert(payload).select('id,eleve_id');
+ if(q.error)throw Error(q.error.message);
+ if(q.data?.length!==payload.length)throw Error('La base n’a pas confirmé toutes les corrections. Actualise le tableau avant de réessayer.');
+ finished=true;dirty=false;studentTrackingCache=[];studentTrackingLoadedAt=0;modal.remove();
+ alert(payload.length+' corrections enregistrées.');await copiesBoardRefresh();
+ }catch(e){status.textContent='Enregistrement non confirmé : '+e.message;alert(status.textContent)}
+ finally{busy=false;if(!finished){card.querySelectorAll('button,input,select').forEach(e=>e.disabled=false);refresh()}}
+ };
+ refresh();
+ }catch(e){modal.remove();alert('Correction collective impossible : '+e.message)}
+ finally{board.openBusy=false}
+}
+
 async function loterieAttach(ev,corr,classe,groupIds){
  if(loterieNorm(ev.titre)!=='la loterie genetique'||!corr.eleve_id||groupIds.length||!evaluationAppliesToClass(ev,classe))return;
  const ctx=correctionSession, root=document.getElementById('correctionCriteria');if(!root)return;
@@ -6906,9 +7033,7 @@ async function loterieAttach(ev,corr,classe,groupIds){
  const q=await sb.from('loterie_genetique_copies').select('id,eleve_id,classe,submitted_at,reponses').eq('eleve_id',String(corr.eleve_id)).eq('classe',classe).not('submitted_at','is',null).maybeSingle();
  if(correctionSession!==ctx||!panel.isConnected)return;
  if(q.error)throw Error(q.error.message);if(!q.data){info.textContent='Aucune production numérique rendue pour cet élève.';return}
- const a=q.data.reponses||{},suggest=loterieSuggestions(a),crits=criteriaFromLegacy(ev),mapping=[];
- const names=['respect des consignes','qualite du travail','choix adaptes','travail complet'];
- for(const cr of crits){const ci=names.findIndex(n=>loterieNorm(cr.nom)===n||loterieNorm(cr.nom).startsWith(n+' '));if(ci<0)continue;(cr.indicateurs||[]).forEach((it,i)=>{const j=loterieLabels[ci].indexOf(loterieNorm(it.nom));if(j>=0)mapping.push({key:String(cr.id)+'_'+i,value:suggest[ci][j]});else if(ci===3&&loterieNorm(it.nom).includes('cellules souches')&&loterieNorm(it.nom).includes('gametes'))mapping.push({key:String(cr.id)+'_'+i,value:['m_source','p_source'].every(id=>['s0','s1','a0','a1'].every(k=>a[id+'_'+k]))&&['m_g','p_g'].every(p=>[0,1,2,3].every(i=>a[p+i+'_s0']&&a[p+i+'_a0']))})})}
+ const a=q.data.reponses||{},crits=criteriaFromLegacy(ev),mapping=loterieIndicatorMapping(ev,a);
  const btn=document.createElement('button');btn.type='button';btn.textContent='Préremplir les indicateurs vérifiables';panel.append(btn);
  const total=crits.reduce((n,c)=>n+(c.indicateurs||[]).length,0),auto=mapping.filter(x=>typeof x.value==='boolean').length;info.textContent=auto+' indicateurs préremplissables sur '+total+' · '+(total-auto)+' à vérifier manuellement. Aucun enregistrement automatique.';for(const ch of root.querySelectorAll('.correction-check')){const item=mapping.find(x=>x.key===ch.dataset.key);const note=document.createElement('span');note.className='small-note';note.style.marginLeft='8px';note.textContent=!item?'⚠ Indicateur non reconnu':item.value===null?'✎ À vérifier':item.value?'✓ Proposition : validé':'✗ Proposition : non validé';ch.closest('.check-row')?.append(note)}
  btn.onclick=()=>{if(correctionSession!==ctx||localDraftSession?.pending||window.__savingCorrection){alert('Termine ou reprends le brouillon avant de préremplir.');return}if(!confirm('Appliquer les propositions aux indicateurs reconnus ? Les indicateurs à vérifier manuellement restent inchangés.'))return;const byKey=new Map(mapping.map(x=>[x.key,x.value]));for(const card of root.children)card._quickUndo=null;for(const ch of root.querySelectorAll('.correction-check')){const val=byKey.get(ch.dataset.key);if(typeof val==='boolean'){ch.checked=val;ch.dataset.auto='0';ch.dataset.manual=val?'1':'0';}}refreshCorrectionScore(ev.id);correctionRefreshStatus();localDraftSchedule();info.textContent='Propositions appliquées. Vérifie puis enregistre la correction habituelle.'};
