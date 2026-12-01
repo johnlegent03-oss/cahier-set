@@ -65,9 +65,17 @@ function importCopy(r){
  if(file.size>500000)throw Error('Fichier JSON trop volumineux.');
  let data;try{data=JSON.parse(await file.text())}catch(e){throw Error('Fichier JSON illisible.')}
  const imported=validateImportedCopy(data,r);
+ const current=unwrap(await sb.from(table).select('id,submitted_at,reponses').eq('id',r.id).eq('professeur_id',uid).eq('eleve_id',String(r.eleve_id)).eq('classe',r.classe).maybeSingle());
+ if(!current)throw Error('La fiche n’est pas accessible à ce compte professeur. Actualise le tableau et vérifie la connexion.');
+ if(current.submitted_at){await load();throw Error('Une production a déjà été rendue. Elle est conservée ; ouvre la fiche existante pour la vérifier.')}
+ const previous=current.reponses;
+ const hasDraft=previous!==null&&(typeof previous!=='object'||Array.isArray(previous)||Object.values(previous).some(v=>typeof v!=='string'||v.trim()!==''));
+ if(hasDraft)throw Error('La fiche non rendue contient déjà des réponses. Aucun écrasement effectué. Conserve le JSON et vérifie cette fiche avant toute réinitialisation.');
  if(!confirm('Importer la production de '+r.prenom+' '+r.nom+' ('+r.classe+') ?\n'+imported.filled+' champs renseignés sur '+imported.total+'.\nLes réponses seront conservées telles quelles. Aucune note ne sera créée.'))return;
- const changed=unwrap(await sb.from(table).update({reponses:imported.reponses,submitted_at:new Date().toISOString()}).eq('id',r.id).eq('professeur_id',uid).eq('eleve_id',String(r.eleve_id)).eq('classe',r.classe).is('submitted_at',null).is('reponses',null).select('id').maybeSingle());
- if(!changed)throw Error('Import refusé : une production existe peut-être déjà. Actualise le tableau ; aucune copie existante ne sera remplacée.');
+ let query=sb.from(table).update({reponses:imported.reponses,submitted_at:new Date().toISOString()}).eq('id',r.id).eq('professeur_id',uid).eq('eleve_id',String(r.eleve_id)).eq('classe',r.classe).is('submitted_at',null);
+ query=previous===null?query.is('reponses',null):query.eq('reponses',JSON.stringify(previous));
+ const changed=unwrap(await query.select('id').maybeSingle());
+ if(!changed)throw Error('La mise à jour n’a pas été confirmée (fiche modifiée entre-temps ou droit d’écriture insuffisant). Actualise le tableau. Aucune copie rendue ne sera remplacée.');
  await load();msg('Production JSON importée pour '+r.prenom+' '+r.nom+'. Elle est disponible dans Mes évaluations.');
  })};input.click();
 }
