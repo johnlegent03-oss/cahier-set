@@ -1,33 +1,99 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Sciences — Seconde chance</title>
-<style>*{box-sizing:border-box}body{font:18px Arial,sans-serif;line-height:1.55;background:#eef3ed;color:#17231b;margin:0}main{max-width:780px;margin:20px auto;background:#fff;border-radius:12px;padding:24px}h1{font-size:27px;margin:0 0 8px}h2{font-size:22px}button,input{font:inherit}button{padding:10px 16px;border:1px solid #426849;background:white;color:#274c31;border-radius:7px;cursor:pointer}button.primary{background:#426849;color:white}button:disabled{opacity:.5;cursor:default}input[type=text]{width:100%;padding:12px;border:1px solid #89998a;border-radius:6px}label.choice{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #cbd6c9;border-radius:7px;margin:9px 0;cursor:pointer}input[type=radio],input[type=checkbox]{width:21px;height:21px;flex:none;margin-top:3px;accent-color:#426849}.nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:20px}.numbers{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.numbers button{padding:4px 9px;min-width:36px;font-size:15px}.numbers button.filled{background:#e2eee0}.numbers button.current{outline:2px solid #426849}progress{width:100%;height:12px;accent-color:#426849}.muted{color:#58685a;font-size:15px}.error{color:#a12727}#status{min-height:20px} @media(max-width:600px){main{margin:0;padding:16px;border-radius:0}}</style>
+<style>*{box-sizing:border-box}body{font:18px Arial,sans-serif;line-height:1.55;background:#eef3ed;color:#17231b;margin:0}main{max-width:780px;margin:20px auto;background:#fff;border-radius:12px;padding:24px}h1{font-size:27px;margin:0 0 8px}h2{font-size:22px}button,input{font:inherit}button{padding:10px 16px;border:1px solid #426849;background:white;color:#274c31;border-radius:7px;cursor:pointer}button.primary{background:#426849;color:white}button:disabled{opacity:.5;cursor:default}input[type=text]{width:100%;padding:12px;border:1px solid #89998a;border-radius:6px}label.choice{display:flex;align-items:flex-start;gap:12px;padding:12px;border:1px solid #cbd6c9;border-radius:7px;margin:9px 0;cursor:pointer}input[type=radio],input[type=checkbox]{width:21px;height:21px;flex:none;margin-top:3px;accent-color:#426849}.nav{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:20px}.numbers{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.numbers button{padding:4px 9px;min-width:36px;font-size:15px}.numbers button.filled{background:#e2eee0}.numbers button.current{outline:2px solid #426849}progress{width:100%;height:12px;accent-color:#426849}.muted{color:#58685a;font-size:15px}.error{color:#a12727}#status{min-height:20px} @media(max-width:600px){main{margin:0;padding:16px;border-radius:0}}
+main{max-width:970px}h2{font-size:25px;margin:6px 0 12px}.mission-context{background:#f0f5ef;border-left:4px solid #426849;padding:12px 15px;border-radius:4px;margin:0 0 18px}.task{padding:14px 0;border-top:1px solid #dce5da}.task h3{font-size:18px;margin:0 0 10px}.task p{margin:0 0 10px}.task input[type=text]{max-width:380px}.task label.choice{font-size:17px;padding:8px 12px}.worksheet{overflow-x:auto;border:1px solid #c5d3c4;border-radius:7px;margin:16px 0}.worksheet table{width:100%;border-collapse:collapse;min-width:380px;font-size:16px}.worksheet caption{text-align:left;font-weight:bold;background:#e8f0e6;padding:10px 12px}.worksheet td,.worksheet th{border:1px solid #d5ded3;padding:10px;text-align:center}.worksheet th{background:#f1f5ef}.worksheet td:first-child{text-align:left;font-weight:bold}.worksheet input[type=text]{min-width:60px;width:100%;max-width:130px;padding:7px;text-align:center}.worksheet select{min-width:140px;width:100%;font-size:16px;padding:8px}.worksheet .field{display:flex;align-items:center;justify-content:center;gap:4px}.task select{font:inherit;width:100%;padding:10px;border:1px solid #89998a;border-radius:5px;background:white;color:#17231b}.step{margin:10px 0}.step label{display:block;font-weight:600;margin-bottom:4px}.numbers button{flex:1;min-width:110px;text-align:left;font-size:14px;padding:9px}.numbers button small{display:block;font-size:12px;font-weight:normal}.document{margin:16px 0;padding:12px;border:1px solid #cbd6c9;border-radius:8px}.document figcaption{font-weight:bold;font-size:16px;margin-bottom:10px}.document svg{display:block;width:100%;max-width:620px;margin:0 auto}.preview{padding:12px;background:#fff2cf;border-radius:6px;margin-bottom:12px}.preview select{font:inherit;padding:5px}.nav{border-top:1px solid #ddd;padding-top:16px}.guide{font-size:15px;color:#58685a}@media(max-width:600px){.worksheet td,.worksheet th{padding:5px}.worksheet table{font-size:14px}.numbers button{min-width:90px}h2{font-size:21px}}</style>
 <script src="config.js"></script></head><body><main>
 <h1>Sciences – Seconde chance</h1><p class="muted">Chapitre 3 · Masse et volume</p><div id="status" role="status"></div>
-<section id="login"><p>Ouvre le lien individuel transmis par ton professeur, ou saisis le code de ta fiche.</p><label for="code">Code individuel</label><input id="code" type="text" autocomplete="off" spellcheck="false"><p><button id="start" class="primary">Commencer</button></p></section>
+<div id="preview" class="preview" hidden><strong>Aperçu enseignant — aucune note enregistrée.</strong> <label for="version">Version :</label> <select id="version"></select></div><section id="login"><p>Ouvre le lien individuel transmis par ton professeur, ou saisis le code de ta fiche.</p><label for="code">Code individuel</label><input id="code" type="text" autocomplete="off" spellcheck="false"><p><button id="start" class="primary">Commencer</button></p></section>
 <section id="exam" hidden><div id="progressLabel"></div><progress id="progress" value="0" max="1"></progress><p class="muted">Fais tes calculs au brouillon. Tu peux revenir sur tes réponses. Aucune correction ne sera donnée avant l’envoi définitif.</p><div id="numbers" class="numbers"></div><div id="question"></div><div class="nav"><button id="prev">← Précédent</button><button id="next">Suivant →</button><button id="submit" class="primary">Rendre ma copie</button></div></section>
 </main><script>
 (()=>{'use strict';const $=id=>document.getElementById(id);const el=(tag,t)=>{const x=document.createElement(tag);if(t!==undefined)x.textContent=t;return x;};
-let token='',tasks=[],answers={},pos=0,sending=false;
+let token='',tasks=[],answers={},pos=0,sending=false,previewMode=false,examples=[];
 const validToken=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 function status(t,error=false){$('status').textContent=t;$('status').className=error?'error':'muted';}
 function headers(){const h={'apikey':SUPABASE_PUBLISHABLE_KEY,'x-client-info':token,'Content-Type':'application/json'};if(SUPABASE_PUBLISHABLE_KEY.split('.').length===3)h.Authorization='Bearer '+SUPABASE_PUBLISHABLE_KEY;return h;}
 const base=()=>SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/';
 const storage=()=> 'svt-seconde-chance-v1:'+token;
-function save(){try{sessionStorage.setItem(storage(),JSON.stringify({answers,pos}));}catch(e){status('Le brouillon local ne peut pas être enregistré. Ne ferme pas cette page.',true);}}
-function filled(q){const a=answers[q.id];return Array.isArray(a)?a.length>0:typeof a==='string'&&a.trim()!=='';}
-function render(){
+function save(){if(previewMode)return;try{sessionStorage.setItem(storage(),JSON.stringify({answers,pos}));}catch(e){status('Le brouillon local ne peut pas être enregistré. Ne ferme pas cette page.',true);}}
+function filled(q){const a=answers[q.id];if(Array.isArray(a))return q.kind==='sequence'?a.length===q.steps.length&&a.every(x=>typeof x==='string'&&x.trim()!==''):a.length>0;return typeof a==='string'&&a.trim()!=='';}
+function sections(){const m=new Map();tasks.forEach((q,i)=>{const k=q.mission||q.id;if(!m.has(k))m.set(k,{title:q.title||'Question '+(i+1),context:q.context,document:q.document,tasks:[]});m.get(k).tasks.push(q);});return [...m.values()];}
+function progress(){
  const count=tasks.filter(filled).length;$('progressLabel').textContent=count+' / '+tasks.length+' réponses renseignées';$('progress').max=tasks.length;$('progress').value=count;
- $('numbers').replaceChildren();tasks.forEach((q,i)=>{const b=el('button',String(i+1));b.className=(filled(q)?'filled ':'')+(i===pos?'current':'');b.onclick=()=>{pos=i;save();render();};$('numbers').append(b);});
- const q=tasks[pos],root=$('question');root.replaceChildren(el('h2','Question '+(pos+1)),el('p',q.question));
+ [...$('numbers').children].forEach((b,i)=>{const group=sections()[i];b.classList.toggle('filled',group.tasks.every(filled));const small=b.querySelector('small');if(small)small.textContent=group.tasks.filter(filled).length+'/'+group.tasks.length+' réponses';});
+}
+function change(q,value){answers[q.id]=value;save();progress();}
+function textInput(q){
+ const input=el('input');input.type='text';input.autocomplete='off';input.spellcheck=false;input.maxLength=120;
+ input.placeholder=q.kind==='expression'?'Ex. 2 × 3':q.kind==='number'?'…':'Écrire la réponse';input.inputMode=q.kind==='number'?'decimal':'text';input.value=typeof answers[q.id]==='string'?answers[q.id]:'';
+ input.setAttribute('aria-label',q.question);input.oninput=()=>change(q,input.value);return input;
+}
+function makeSelect(options,value,onchange,label){
+ const select=el('select');select.setAttribute('aria-label',label);
+ const blank=el('option','— Choisir —');blank.value='';select.append(blank);
+ for(const o of options||[]){const opt=el('option',typeof o==='object'?o.label:o);opt.value=typeof o==='object'?o.value:o;select.append(opt);}
+ select.value=value||'';select.onchange=()=>onchange(select.value);return select;
+}
+function renderField(q){
+ if(q.kind==='choice')return makeSelect(q.options,answers[q.id],val=>change(q,val),q.question);
+ return textInput(q);
+}
+function makeTable(spec,group,used){
+ const wrap=el('div');wrap.className='worksheet';const table=el('table');const cap=el('caption',spec.title);table.append(cap);const body=el('tbody');
+ spec.rows.forEach((row,i)=>{
+  const tr=el('tr');row.forEach(c=>{
+   const cell=el(i===0&&typeof c!=='object'?'th':'td');
+   if(typeof c==='object'&&c.field){
+    const q=group.tasks.find(x=>x.id===c.field);if(q){used.add(q.id);const box=el('div');box.className='field';if(c.unit)box.append(el('span',c.unit));box.append(renderField(q));cell.append(box);}
+   }else cell.textContent=String(c);
+   tr.append(cell);
+  });body.append(tr);
+ });table.append(body);wrap.append(table);return wrap;
+}
+function beakers(doc){
+ const figure=el('figure');figure.className='document';figure.append(el('figcaption',doc.caption||'Observation'));
+ // Schéma volontairement simple, avec deux états d'un même mélange.
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 600 216');svg.setAttribute('role','img');svg.setAttribute('aria-label','Après agitation, gouttelettes de pétrole dans l’eau ; après repos, une couche de pétrole sur une couche d’eau de mer.');
+ const draw=(name,attrs,text)=>{const x=document.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>x.setAttribute(k,String(v)));if(text)x.textContent=text;svg.append(x);};
+ for(const x of [72,372]){
+  draw('rect',{x:x+2,y:55,width:124,height:104,rx:5,fill:'#b9dbe9'});
+  draw('path',{d:'M'+x+' 27 V159 Q'+x+' 166 '+(x+10)+' 166 H'+(x+118)+' Q'+(x+128)+' 166 '+(x+128)+' 159 V27',fill:'none',stroke:'#425866','stroke-width':3});
+  draw('path',{d:'M'+(x-5)+' 27 H'+(x+133),stroke:'#425866','stroke-width':3});
+  for(let i=0;i<4;i++)draw('line',{x1:x+103,y1:72+i*21,x2:x+119,y2:72+i*21,stroke:'#71838c','stroke-width':1});
+ }
+ [[90,71,5],[120,90,8],[160,64,5],[181,120,7],[106,137,6],[146,112,4],[174,149,5],[90,103,4],[152,146,5],[190,82,4]].forEach(([cx,cy,r])=>draw('circle',{cx,cy,r,fill:'#63442b'}));
+ draw('rect',{x:374,y:55,width:124,height:37,fill:'#63442b'});draw('path',{d:'M248 98 H340 M330 89 L342 98 L330 107',stroke:'#426849','stroke-width':3,fill:'none'});
+ draw('text',{x:136,y:194,'text-anchor':'middle','font-size':16,fill:'#17231b'},'Après agitation');draw('text',{x:436,y:194,'text-anchor':'middle','font-size':16,fill:'#17231b'},'Après repos');
+ draw('line',{x1:500,y1:68,x2:521,y2:68,stroke:'#425866'});draw('text',{x:525,y:73,'font-size':14,fill:'#17231b'},'Pétrole');
+ draw('line',{x1:500,y1:126,x2:521,y2:126,stroke:'#425866'});draw('text',{x:525,y:131,'font-size':14,fill:'#17231b'},'Eau de mer');
+ figure.append(svg);return figure;
+}
+function renderTask(q){
+ const root=el('div');root.className='task';root.append(el('h3',q.question));
  if(q.kind==='choice'||q.kind==='multiple'){
   if(q.kind==='multiple')root.append(el('p','Plusieurs réponses attendues.'));
   q.options.forEach(o=>{const label=el('label');label.className='choice';const input=el('input');input.type=q.kind==='choice'?'radio':'checkbox';input.name=q.id;input.value=o;
    input.checked=q.kind==='choice'?answers[q.id]===o:Array.isArray(answers[q.id])&&answers[q.id].includes(o);
-   input.onchange=()=>{if(q.kind==='choice')answers[q.id]=o;else{const s=new Set(answers[q.id]||[]);if(input.checked)s.add(o);else s.delete(o);answers[q.id]=[...s];}save();render();};
+   input.onchange=()=>{if(q.kind==='choice')change(q,o);else{const s=new Set(answers[q.id]||[]);if(input.checked)s.add(o);else s.delete(o);change(q,[...s]);}};
    label.append(input,el('span',o));root.append(label);});
- }else{const input=el('input');input.type='text';input.autocomplete='off';input.spellcheck=false;input.placeholder=q.kind==='number'?'Écrire le nombre uniquement':'Écrire la réponse';input.inputMode=q.kind==='number'?'decimal':'text';input.value=answers[q.id]||'';
-  input.oninput=()=>{answers[q.id]=input.value;save();const n=tasks.filter(filled).length;$('progressLabel').textContent=n+' / '+tasks.length+' réponses renseignées';$('progress').value=n;$('numbers').children[pos]?.classList.toggle('filled',filled(q));};root.append(input);}
- $('prev').disabled=pos===0;$('next').disabled=pos===tasks.length-1;
+ }else if(q.kind==='sequence'){
+  q.steps.forEach((step,i)=>{const div=el('div');div.className='step';const label=el('label',step.label);const select=makeSelect(step.options,answers[q.id]?.[i],value=>{const next=Array.from({length:q.steps.length},(_,j)=>answers[q.id]?.[j]||'');next[i]=value;change(q,next);},step.label);label.append(select);div.append(label);root.append(div);});
+ }else{root.append(textInput(q));if(q.kind==='expression')root.append(el('p','Écris la multiplication (avec × ou *), sans donner seulement le résultat.'));}
+ return root;
+}
+function render(){
+ const all=sections();pos=Math.max(0,Math.min(pos,all.length-1));const current=all[pos];
+ $('numbers').replaceChildren();all.forEach((g,i)=>{const b=el('button',g.title);b.className=i===pos?'current':'';b.append(el('small',''));b.onclick=()=>{pos=i;save();render();};$('numbers').append(b);});
+ const root=$('question');root.replaceChildren(el('h2',current.title));
+ if(current.context){const context=el('p',current.context);context.className='mission-context';root.append(context);}
+ if(current.document?.type==='beakers')root.append(beakers(current.document));
+ const used=new Set();
+ for(const q of current.tasks){
+  if(used.has(q.id))continue;
+  if(q.grid){root.append(makeTable(q.grid,current,used));continue;}
+  if(q.dataTable)root.append(makeTable(q.dataTable,current,used));
+  root.append(renderTask(q));used.add(q.id);
+ }
+ progress();$('prev').disabled=pos===0;$('next').disabled=pos===all.length-1;
 }
 async function start(){
  token=$('code').value.trim().toLowerCase();if(!validToken(token)){status('Vérifie ton code individuel.',true);return;}
@@ -37,16 +103,16 @@ async function start(){
   if(!res.ok)throw Error('Sujet indisponible. Demande à ton professeur.');
   const result=await res.json();if(result.length!==1||!Array.isArray(result[0].subject))throw Error('Code invalide ou expiré.');
   tasks=result[0].subject;if(!tasks.length||tasks.some(q=>!q.id||!q.question||'answer'in q))throw Error('Sujet invalide.');
-  try{const saved=JSON.parse(sessionStorage.getItem(storage())||'null');if(saved){answers=saved.answers||{};pos=Math.max(0,Math.min(tasks.length-1,Number(saved.pos)||0));}}catch{}
+  try{const saved=JSON.parse(sessionStorage.getItem(storage())||'null');if(saved){answers=saved.answers||{};pos=Math.max(0,Math.min(sections().length-1,Number(saved.pos)||0));}}catch{}
   $('login').hidden=true;$('exam').hidden=false;status('Sujet chargé.');render();
  }catch(e){status(e.message,true);}finally{$('start').disabled=false;}
 }
 $('start').onclick=start;$('prev').onclick=()=>{pos--;save();render();};$('next').onclick=()=>{pos++;save();render();};
 $('submit').onclick=async()=>{
- if(sending)return;const missing=tasks.filter(q=>!filled(q)).length;if(!confirm(missing?missing+' question(s) sans réponse. Rendre définitivement la copie ?':'Rendre définitivement la copie ?'))return;
+ if(previewMode){status('Aperçu : aucune copie transmise. Tu peux modifier tes réponses ou changer de version.');return;}if(sending)return;const missing=tasks.filter(q=>!filled(q)).length;if(!confirm(missing?missing+' question(s) sans réponse. Rendre définitivement la copie ?':'Rendre définitivement la copie ?'))return;
  sending=true;$('submit').disabled=true;status('Envoi de la copie…');
  try{
-  const payload={};for(const q of tasks){if(filled(q))payload[q.id]=answers[q.id];}
+  const payload={};for(const q of tasks){if(filled(q)||Array.isArray(answers[q.id])&&answers[q.id].some(Boolean))payload[q.id]=answers[q.id];}
   const res=await fetch(base()+'svt_sc_submissions',{method:'POST',headers:{...headers(),Prefer:'return=minimal'},body:JSON.stringify({token,answers:payload})});
   if(!res.ok){if(res.status===409)throw Error('Une copie a déjà été reçue pour ce code. Demande confirmation à ton professeur.');throw Error('Envoi non confirmé. Réessaie ou préviens ton professeur.');}
   try{sessionStorage.removeItem(storage());}catch{}
@@ -54,6 +120,15 @@ $('submit').onclick=async()=>{
   $('exam').hidden=true;status('Copie envoyée et enregistrée. Tu peux prévenir ton professeur.');
  }catch(e){status(e.message,true);$('submit').disabled=false;}finally{sending=false;}
 };
-const code=location.hash.slice(1);if(validToken(code)){$('code').value=code;start();}
+function initPreview(data){
+ if(!Array.isArray(data)||!data.length)return false;
+ previewMode=true;examples=data;$('login').hidden=true;$('preview').hidden=false;$('exam').hidden=false;$('submit').textContent='Terminer l’aperçu';
+ const select=$('version');examples.forEach((x,i)=>{const opt=el('option',x.label);opt.value=String(i);select.append(opt);});
+ const load=i=>{tasks=examples[i].tasks;answers={};pos=0;status('Exemple fictif, aucune réponse n’est transmise.');render();};
+ select.onchange=()=>load(Number(select.value));load(0);return true;
+}
+if(new URLSearchParams(location.search).has('preview')){
+ try{const data=JSON.parse(sessionStorage.getItem('svt-sc-preview-v2')||'null');if(!initPreview(data))status('Ouvre cet aperçu depuis le tableau de bord enseignant.',true);}catch(e){status('Aperçu indisponible.',true);}
+}else{const code=location.hash.slice(1);if(validToken(code)){$('code').value=code;start();}}
 })();
 </script></body></html>
