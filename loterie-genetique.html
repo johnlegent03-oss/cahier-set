@@ -19,9 +19,9 @@ function draftClear(){draftDirty=false;try{if(draftEnabled)sessionStorage.remove
 function draftSave(){
  if(!draftEnabled||submittedAnswers)return;
  const a=answers(),id=draftIdentity();draftDirty=Object.values(a).some(v=>typeof v==='string'&&v.trim());
- if(!draftDirty)return;
  try{
  const existing=JSON.parse(sessionStorage.getItem(draftKey)||'null');
+ if(!draftDirty&&!existing)return;
  if(existing&&existing.code&&existing.code!==id.code){draftStatus.textContent='Le code a changé : le brouillon précédent reste conservé. Réinitialise la fiche avant de changer d’élève.';return}
  if(!id.prenom||!/^[a-f0-9]{20,30}$/.test(id.code)){draftStatus.textContent='Renseigne ton prénom et ton code pour sauvegarder le brouillon de cet onglet.';return}
  const record={...id,reponses:a,at:Date.now()};
