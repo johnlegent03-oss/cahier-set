@@ -7,11 +7,23 @@ function btn(root,label,fn){const b=node('button',label);b.type='button';b.oncli
 function textCell(tr,t){const td=node('td',t);tr.append(td);return td;}
 const sourceHash=r=>JSON.stringify(Object.entries(r?.points||{}).sort(([a],[b])=>a.localeCompare(b)));
 const studentLink=token=>new URL('seconde-chance.html#'+token,location.href).href;
-function publicTasks(p){return p.tasks.map(({id,question,kind,options})=>({id,question,kind,...(options?{options}:{})}));}
+function publicTasks(p){return p.tasks.map(it=>{
+ const {id,question,kind,options,mission,title,context,document,grid,dataTable,steps}=it;
+ return {id,question,kind,...(options?{options}:{}),...(mission?{mission,title,context}:{}),...(document?{document}:{}),...(grid?{grid}:{}),...(dataTable?{dataTable}:{}),...(steps?{steps}:{} )};
+});}
 window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  panel.querySelector('#secondeChancePanel')?.remove();const host=node('section');host.id='secondeChancePanel';host.style.cssText='border:2px solid #426849;padding:16px;border-radius:10px;margin:12px 0;background:#fff';
  panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
  btn(host,'Fermer',()=>host.remove());
+ btn(host,'Tester les trois sujets (aperçu)',()=>{
+  const examples=['La marée noire','La marée noire — Sujet aménagé','La marée noire — Sujet ULIS'].map(subject=>{
+   const ulis=subject.includes('ULIS');
+   const p=window.secondeChanceBank.generate({subject,initial:11,questions:Array.from({length:ulis?10:6},(_,i)=>({number:i+1,rate:(ulis?[4,6]:[3,5]).includes(i+1)?0.25:0.9,loss:1}))});
+   return {label:ulis?'ULIS':subject.includes('aménagé')?'Aménagé':'Standard',tasks:publicTasks(p)};
+  });
+  const w=window.open('','_blank');if(!w)throw Error('Autorise les fenêtres surgissantes.');
+  try{w.sessionStorage.setItem('svt-sc-preview-v2',JSON.stringify(examples));w.location.href=new URL('seconde-chance.html?preview=1',location.href).href;}catch(e){w.close();throw e;}
+ });
  const toolbar=node('div');toolbar.className='row';host.append(toolbar);
  const time=node('select');for(const h of [1,2,4,8]){const o=node('option',h+' h');o.value=String(h);time.append(o);}time.value='2';const lab=node('label','Durée d’ouverture des liens : ');lab.append(time);toolbar.append(lab);
  let session=await load();let copies=new Map();const view=node('div');host.append(view);
@@ -37,7 +49,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    plans.push({...g,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID()});
   }
   if(!plans.length)throw Error('Aucun sujet compatible avec les grilles actuelles.');
-  const next={version:1,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
+  const next={version:2,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
   await store(next);session=next;render();await publish();
  });
  async function publish(){
@@ -99,7 +111,10 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    if(r){
     const details=node('details');details.append(node('summary','Détail automatique'));
     const response=copies.get(p.token)?.answers||{};
-    p.tasks.forEach((it,i)=>{const d=r.details[i];details.append(node('p',(d.ok?'✓ ':'✗ ')+it.question+' — réponse : '+(Array.isArray(response[it.id])?response[it.id].join(', '):response[it.id]??'non renseignée')+' — attendu : '+(Array.isArray(it.answer)?it.answer.join(', '):it.answer)+' · '+fmt(d.earned)+'/'+fmt(d.max)));});
+    p.tasks.forEach((it,i)=>{
+      const d=r.details[i],pretty=val=>Array.isArray(val)?val.map((x,j)=>{const opts=it.steps?.[j]?.options||[];return opts.find(o=>typeof o==='object'&&o.value===x)?.label||x;}).join(it.kind==='expression'?' × ':' ; '):val??'non renseignée';
+      details.append(node('p',(d.ok?'✓ ':d.earned>0?'◐ ':'✗ ')+it.question+' — réponse : '+pretty(response[it.id])+' — attendu : '+pretty(it.answer)+' · '+fmt(d.earned)+'/'+fmt(d.max)));
+    });
     cell.append(details);
     btn(cell,'Valider la meilleure note',async()=>{const n=await apply(p,r);alert('Note retenue : '+fmt(n)+'/20. La grille initiale est inchangée.');});
    }
