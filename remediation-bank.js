@@ -1,4 +1,4 @@
-/* Banque de remédiation V1 — exercices publics, aucune donnée élève. */
+/* Banque de remédiation V2 — niveau, chapitre, compétence et difficulté. Aucune donnée élève. */
 window.REMEDIATION_BANK = [
   {
     "id": "6-conversions",
@@ -62,7 +62,10 @@ window.REMEDIATION_BANK = [
         "answer": 1,
         "explanation": "1 cL = 10 mL, donc 250 ÷ 10 = 25 cL."
       }
-    ]
+    ],
+    "chapter": "Masse et volume",
+    "skill": "Convertir des unités",
+    "difficulty": "Consolider"
   },
   {
     "id": "6-proportion",
@@ -124,7 +127,10 @@ window.REMEDIATION_BANK = [
         "answer": 0,
         "explanation": "Le volume triple, la masse triple également."
       }
-    ]
+    ],
+    "chapter": "Masse et volume",
+    "skill": "Mettre en lien",
+    "difficulty": "Consolider"
   },
   {
     "id": "6-liquides",
@@ -189,7 +195,10 @@ window.REMEDIATION_BANK = [
         "answer": 1,
         "explanation": "Des liquides miscibles forment un mélange homogène."
       }
-    ]
+    ],
+    "chapter": "Masse et volume",
+    "skill": "Interpréter et conclure",
+    "difficulty": "Consolider"
   },
   {
     "id": "5-circulation",
@@ -256,7 +265,10 @@ window.REMEDIATION_BANK = [
         "answer": 2,
         "explanation": "Les valvules imposent un sens de circulation."
       }
-    ]
+    ],
+    "chapter": "Respiration, circulation et excrétion",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider"
   },
   {
     "id": "5-digestion",
@@ -319,7 +331,10 @@ window.REMEDIATION_BANK = [
         "answer": 2,
         "explanation": "Le sang transporte le glucose vers les cellules."
       }
-    ]
+    ],
+    "chapter": "Digestion et nutrition",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider"
   },
   {
     "id": "3-meiose",
@@ -384,7 +399,10 @@ window.REMEDIATION_BANK = [
         "answer": 1,
         "explanation": "23 + 23 = 46 chromosomes."
       }
-    ]
+    ],
+    "chapter": "Diversité génétique",
+    "skill": "Modéliser",
+    "difficulty": "Consolider"
   },
   {
     "id": "3-alleles",
@@ -450,7 +468,10 @@ window.REMEDIATION_BANK = [
         "answer": 2,
         "explanation": "Tous reçoivent A du premier parent et a du second."
       }
-    ]
+    ],
+    "chapter": "Diversité génétique",
+    "skill": "Raisonner",
+    "difficulty": "Consolider"
   },
   {
     "id": "skill-info",
@@ -511,7 +532,10 @@ window.REMEDIATION_BANK = [
         "answer": 1,
         "explanation": "La comparaison nécessite les masses et la vérification des volumes."
       }
-    ]
+    ],
+    "chapter": "Méthodes transversales",
+    "skill": "Rechercher des informations",
+    "difficulty": "Découvrir"
   },
   {
     "id": "skill-hyp",
@@ -569,7 +593,10 @@ window.REMEDIATION_BANK = [
         "answer": 0,
         "explanation": "Elle propose une réponse que des mesures permettent de tester."
       }
-    ]
+    ],
+    "chapter": "Méthodes transversales",
+    "skill": "Formuler une hypothèse",
+    "difficulty": "Découvrir"
   },
   {
     "id": "skill-reason",
@@ -633,7 +660,10 @@ window.REMEDIATION_BANK = [
         "answer": 1,
         "explanation": "L’eau est la variable qui change entre les deux situations."
       }
-    ]
+    ],
+    "chapter": "Méthodes transversales",
+    "skill": "Argumenter / interpréter et conclure",
+    "difficulty": "Consolider"
   },
   {
     "id": "skill-protocol",
@@ -693,6 +723,1510 @@ window.REMEDIATION_BANK = [
         ],
         "answer": 0,
         "explanation": "Une même durée de mesure permet une comparaison équitable."
+      }
+    ],
+    "chapter": "Méthodes transversales",
+    "skill": "Concevoir un protocole",
+    "difficulty": "Consolider"
+  },
+  {
+    "id": "6-materials",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Propriétés des matériaux",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Choisir un matériau selon ses propriétés",
+    "match": [
+      "materiau",
+      "conducteur",
+      "isolant",
+      "propriete"
+    ],
+    "context": [
+      "materiau",
+      "propriete"
+    ],
+    "memo": "Un matériau est choisi selon ses propriétés et la fonction de l'objet : résistance, transparence, conductivité, etc.",
+    "guided": {
+      "prompt": "Quel matériau est adapté à une vitre transparente ?",
+      "choices": [
+        "Verre transparent",
+        "Bois",
+        "Acier"
+      ],
+      "answer": 0,
+      "explanation": "Le verre transparent laisse passer la lumière."
+    },
+    "checks": [
+      {
+        "prompt": "Quel matériau convient pour isoler électriquement un fil de cuivre ?",
+        "choices": [
+          "Plastique isolant",
+          "Aluminium",
+          "Cuivre"
+        ],
+        "answer": 0,
+        "explanation": "Le plastique isolant limite le passage du courant."
+      },
+      {
+        "prompt": "Pour une casserole, quelle propriété du fond facilite la cuisson ?",
+        "choices": [
+          "Bonne conductivité thermique",
+          "Transparence",
+          "Souplesse"
+        ],
+        "answer": 0,
+        "explanation": "Un bon conducteur thermique transmet la chaleur."
+      },
+      {
+        "prompt": "Quel essai compare la résistance de deux matériaux à la flexion ?",
+        "choices": [
+          "Appliquer des forces comparables à des échantillons de mêmes dimensions",
+          "Comparer seulement leur couleur",
+          "Peser deux objets quelconques"
+        ],
+        "answer": 0,
+        "explanation": "Il faut comparer les matériaux dans des conditions identiques."
+      }
+    ]
+  },
+  {
+    "id": "6-energy",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Énergie et signal",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Identifier les formes et transferts d'énergie",
+    "match": [
+      "energie",
+      "conversion energetique",
+      "source"
+    ],
+    "context": [
+      "energie",
+      "signal"
+    ],
+    "memo": "Un dispositif reçoit de l'énergie et peut la transférer ou la convertir sous une autre forme.",
+    "guided": {
+      "prompt": "Une lampe électrique allumée reçoit principalement quelle forme d'énergie ?",
+      "choices": [
+        "Énergie électrique",
+        "Énergie sonore",
+        "Énergie chimique de l'air"
+      ],
+      "answer": 0,
+      "explanation": "La lampe reçoit de l'énergie électrique."
+    },
+    "checks": [
+      {
+        "prompt": "Un panneau photovoltaïque convertit principalement quelle énergie ?",
+        "choices": [
+          "Lumineuse en électrique",
+          "Sonore en lumineuse",
+          "Thermique en sonore"
+        ],
+        "answer": 0,
+        "explanation": "Le panneau produit de l'électricité à partir du rayonnement."
+      },
+      {
+        "prompt": "Un radiateur électrique chauffe une pièce. Quelle forme d'énergie est principalement transférée à la pièce ?",
+        "choices": [
+          "Thermique",
+          "Chimique",
+          "Nucléaire"
+        ],
+        "answer": 0,
+        "explanation": "Le radiateur transfère de l'énergie sous forme de chaleur."
+      },
+      {
+        "prompt": "Un vélo équipé d'une dynamo fournit de l'électricité en roulant. Quelle conversion réalise la dynamo ?",
+        "choices": [
+          "Mécanique en électrique",
+          "Électrique en lumineuse",
+          "Chimique en nucléaire"
+        ],
+        "answer": 0,
+        "explanation": "La dynamo convertit une partie de l'énergie du mouvement en énergie électrique."
+      }
+    ]
+  },
+  {
+    "id": "6-signals",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Énergie et signal",
+    "skill": "Mettre en lien",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Reconnaître un signal et l'information transmise",
+    "match": [
+      "signal",
+      "information",
+      "emetteur",
+      "recepteur"
+    ],
+    "context": [
+      "energie",
+      "signal"
+    ],
+    "memo": "Un signal transmet une information d'un émetteur vers un récepteur. Il peut être lumineux, sonore ou électrique.",
+    "guided": {
+      "prompt": "Une sonnerie de collège transmet quelle information ?",
+      "choices": [
+        "Le début ou la fin d'un cours",
+        "La masse de la cloche",
+        "La température extérieure"
+      ],
+      "answer": 0,
+      "explanation": "Le son est le signal, le changement de cours est l'information."
+    },
+    "checks": [
+      {
+        "prompt": "Un feu rouge de circulation est quel type de signal ?",
+        "choices": [
+          "Lumineux",
+          "Sonore",
+          "Mécanique"
+        ],
+        "answer": 0,
+        "explanation": "La lumière transmet l'information d'arrêt."
+      },
+      {
+        "prompt": "Lorsqu'une alarme sonore retentit, quel organe la reçoit chez un élève ?",
+        "choices": [
+          "L'oreille",
+          "Le nez",
+          "L'œil"
+        ],
+        "answer": 0,
+        "explanation": "L'oreille détecte le signal sonore."
+      },
+      {
+        "prompt": "Un capteur détecte une porte ouverte et allume un voyant. Quelle est l'information transmise par le voyant ?",
+        "choices": [
+          "La porte est ouverte",
+          "Le voyant est lourd",
+          "Le capteur est en plastique"
+        ],
+        "answer": 0,
+        "explanation": "Le voyant code l'état de la porte."
+      }
+    ]
+  },
+  {
+    "id": "6-measure",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Masse et volume",
+    "skill": "Utiliser les instruments de mesure",
+    "difficulty": "Découvrir",
+    "type": "Compétences",
+    "title": "Mesurer une masse et un volume",
+    "match": [
+      "balance",
+      "eprouvette",
+      "menisque",
+      "tare",
+      "mesur"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Une balance mesure la masse. Une éprouvette graduée permet de lire un volume ; place l'œil à hauteur du bas du ménisque pour l'eau.",
+    "guided": {
+      "prompt": "Une balance affiche 42 g avec un bécher vide, puis 112 g avec de l'eau. Quelle est la masse de l'eau ?",
+      "choices": [
+        "70 g",
+        "112 g",
+        "154 g"
+      ],
+      "answer": 0,
+      "explanation": "112 − 42 = 70 g."
+    },
+    "checks": [
+      {
+        "prompt": "Le niveau d'eau est à 60 mL avant immersion d'un caillou, puis à 85 mL. Quel est son volume ?",
+        "choices": [
+          "25 mL",
+          "85 mL",
+          "145 mL"
+        ],
+        "answer": 0,
+        "explanation": "Le volume déplacé est 85 − 60 = 25 mL."
+      },
+      {
+        "prompt": "Une éprouvette possède 5 intervalles entre 20 et 30 mL. Que vaut un intervalle ?",
+        "choices": [
+          "2 mL",
+          "5 mL",
+          "10 mL"
+        ],
+        "answer": 0,
+        "explanation": "10 ÷ 5 = 2 mL."
+      },
+      {
+        "prompt": "Pour mesurer directement la masse d'une poudre dans une coupelle, que faire ?",
+        "choices": [
+          "Tarer la balance avec la coupelle vide",
+          "Tarer avec la poudre déjà dedans",
+          "Lire la graduation d'une éprouvette"
+        ],
+        "answer": 0,
+        "explanation": "La tare soustrait la masse de la coupelle."
+      }
+    ]
+  },
+  {
+    "id": "6-states",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Mélanges et transformations",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Identifier les changements d'état",
+    "match": [
+      "fusion",
+      "solidification",
+      "vaporisation",
+      "liquefaction",
+      "etat"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "glace",
+      "eau"
+    ],
+    "memo": "Fusion : solide vers liquide ; solidification : liquide vers solide ; vaporisation : liquide vers gaz ; liquéfaction : gaz vers liquide.",
+    "guided": {
+      "prompt": "Un glaçon devient liquide. Quel est ce changement d'état ?",
+      "choices": [
+        "Fusion",
+        "Solidification",
+        "Vaporisation"
+      ],
+      "answer": 0,
+      "explanation": "La fusion est le passage du solide au liquide."
+    },
+    "checks": [
+      {
+        "prompt": "De la buée apparaît sur un verre froid à partir de vapeur d'eau. Quel changement d'état a lieu ?",
+        "choices": [
+          "Liquéfaction",
+          "Fusion",
+          "Solidification"
+        ],
+        "answer": 0,
+        "explanation": "La vapeur d'eau devient liquide."
+      },
+      {
+        "prompt": "De l'eau liquide devient de la glace au congélateur. Quel changement d'état ?",
+        "choices": [
+          "Solidification",
+          "Fusion",
+          "Vaporisation"
+        ],
+        "answer": 0,
+        "explanation": "Le liquide devient solide."
+      },
+      {
+        "prompt": "Une flaque sèche au soleil. Quel changement d'état explique la disparition de l'eau liquide ?",
+        "choices": [
+          "Vaporisation par évaporation",
+          "Solidification",
+          "Liquéfaction"
+        ],
+        "answer": 0,
+        "explanation": "L'eau liquide devient vapeur d'eau."
+      }
+    ]
+  },
+  {
+    "id": "6-mixture",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Mélanges et transformations",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Distinguer mélanges et transformations",
+    "match": [
+      "dissol",
+      "soluble",
+      "filtr",
+      "melange",
+      "transformation chimique"
+    ],
+    "context": [
+      "melange",
+      "transformation"
+    ],
+    "memo": "Lors d'une dissolution, le soluté se répartit dans le solvant. Une filtration sépare les particules solides non dissoutes d'un liquide.",
+    "guided": {
+      "prompt": "Du sel disparaît à l'œil nu après agitation dans l'eau. Que s'est-il passé ?",
+      "choices": [
+        "Le sel s'est dissous",
+        "Le sel a cessé d'exister",
+        "Le sel a fondu"
+      ],
+      "answer": 0,
+      "explanation": "Le sel reste présent sous forme dissoute."
+    },
+    "checks": [
+      {
+        "prompt": "Comment séparer du sable non dissous et de l'eau ?",
+        "choices": [
+          "Par filtration",
+          "Avec un aimant ordinaire",
+          "Par congélation du sable seul"
+        ],
+        "answer": 0,
+        "explanation": "Le filtre retient les grains de sable."
+      },
+      {
+        "prompt": "Comment récupérer le sel dissous dans de l'eau ?",
+        "choices": [
+          "Laisser l'eau s'évaporer",
+          "Filtrer avec du papier",
+          "Retirer le sel avec une pince"
+        ],
+        "answer": 0,
+        "explanation": "L'évaporation du solvant laisse le sel."
+      },
+      {
+        "prompt": "Dans un récipient fermé, on dissout 10 g de sucre dans 90 g d'eau. Quelle est la masse totale ?",
+        "choices": [
+          "100 g",
+          "90 g",
+          "10 g"
+        ],
+        "answer": 0,
+        "explanation": "La masse totale est conservée."
+      }
+    ]
+  },
+  {
+    "id": "6-graph",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Mélanges et transformations",
+    "skill": "Lire et interpréter un graphique",
+    "difficulty": "Consolider",
+    "type": "Compétences",
+    "title": "Exploiter des mesures de température",
+    "match": [
+      "graphique",
+      "temperature",
+      "axe",
+      "palier",
+      "courbe"
+    ],
+    "context": [
+      "fusion",
+      "transformation",
+      "glace",
+      "temperature"
+    ],
+    "memo": "Sur un graphique, repère les grandeurs et leurs unités. Compare les valeurs aux instants demandés avant de conclure.",
+    "guided": {
+      "prompt": "On mesure une température de −4 °C à 0 min, 0 °C à 4 min, 0 °C à 8 min. Entre 4 et 8 min, comment évolue-t-elle ?",
+      "choices": [
+        "Elle reste constante",
+        "Elle augmente de 4 °C",
+        "Elle diminue de 4 °C"
+      ],
+      "answer": 0,
+      "explanation": "Les deux températures sont égales : 0 °C."
+    },
+    "checks": [
+      {
+        "prompt": "À 0, 2 et 4 min, une eau est à 20, 25 et 30 °C. Quelle hausse entre 0 et 4 min ?",
+        "choices": [
+          "10 °C",
+          "30 °C",
+          "4 °C"
+        ],
+        "answer": 0,
+        "explanation": "30 − 20 = 10 °C."
+      },
+      {
+        "prompt": "Dans un graphique de température en fonction du temps, quelle grandeur placer en abscisse ?",
+        "choices": [
+          "Le temps",
+          "La température",
+          "La masse"
+        ],
+        "answer": 0,
+        "explanation": "Le temps est la variable portée sur l'axe horizontal."
+      },
+      {
+        "prompt": "Un mélange de glace et d'eau pure reste à 0 °C pendant la fusion à pression atmosphérique usuelle. Que montre ce palier ?",
+        "choices": [
+          "La température reste constante pendant le changement d'état",
+          "La glace ne fond pas",
+          "Le temps s'arrête"
+        ],
+        "answer": 0,
+        "explanation": "Le palier correspond à une température constante malgré la fusion."
+      }
+    ]
+  },
+  {
+    "id": "6-living",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Le vivant : décrire",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Reconnaître les caractéristiques du vivant",
+    "match": [
+      "vivant",
+      "cellule",
+      "organisme",
+      "croissance"
+    ],
+    "context": [
+      "vivant",
+      "cellule"
+    ],
+    "memo": "Les organismes vivants se développent et leurs populations se reproduisent. Tous les organismes sont constitués d'une ou plusieurs cellules.",
+    "guided": {
+      "prompt": "Quelle observation au microscope permet d'identifier une organisation cellulaire ?",
+      "choices": [
+        "Des unités délimitées répétées",
+        "Une couleur uniforme seule",
+        "Une grande taille"
+      ],
+      "answer": 0,
+      "explanation": "Les cellules sont des unités structurales du vivant."
+    },
+    "checks": [
+      {
+        "prompt": "Quel exemple est un organisme vivant ?",
+        "choices": [
+          "Une levure",
+          "Un grain de sel",
+          "Un morceau de verre"
+        ],
+        "answer": 0,
+        "explanation": "La levure est un organisme unicellulaire."
+      },
+      {
+        "prompt": "Une graine viable semble immobile. Est-elle nécessairement non vivante ?",
+        "choices": [
+          "Non, elle peut être en dormance",
+          "Oui, tout vivant se déplace",
+          "Oui, elle ne contient aucune cellule"
+        ],
+        "answer": 0,
+        "explanation": "Une graine viable peut reprendre son développement."
+      },
+      {
+        "prompt": "Quel outil permet d'observer les cellules d'une feuille fine ?",
+        "choices": [
+          "Un microscope optique",
+          "Une balance",
+          "Un chronomètre"
+        ],
+        "answer": 0,
+        "explanation": "Le microscope permet de grossir des structures trop petites pour l'œil."
+      }
+    ]
+  },
+  {
+    "id": "6-matter",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Cycle de la matière",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Comprendre le rôle des décomposeurs",
+    "match": [
+      "decompose",
+      "matiere organique",
+      "mineral",
+      "cycle"
+    ],
+    "context": [
+      "cycle",
+      "matiere",
+      "sol"
+    ],
+    "memo": "Les décomposeurs participent à la transformation de la matière organique morte. Des éléments minéraux deviennent à nouveau disponibles pour les végétaux.",
+    "guided": {
+      "prompt": "Que deviennent progressivement les feuilles mortes dans un sol actif ?",
+      "choices": [
+        "Elles sont transformées notamment par des décomposeurs",
+        "Elles se transforment toutes en plastique",
+        "Elles disparaissent sans transformation"
+      ],
+      "answer": 0,
+      "explanation": "Les organismes du sol transforment la matière organique."
+    },
+    "checks": [
+      {
+        "prompt": "Quel organisme participe à la décomposition du bois mort ?",
+        "choices": [
+          "Un champignon décomposeur",
+          "Un caillou",
+          "Une goutte d'eau seule"
+        ],
+        "answer": 0,
+        "explanation": "Certains champignons dégradent le bois."
+      },
+      {
+        "prompt": "Que peuvent absorber les racines d'une plante dans le sol ?",
+        "choices": [
+          "Eau et sels minéraux",
+          "Des morceaux entiers de feuilles mortes",
+          "La lumière"
+        ],
+        "answer": 0,
+        "explanation": "Les racines absorbent l'eau et des ions minéraux."
+      },
+      {
+        "prompt": "Quel ordre résume une partie du cycle de matière ?",
+        "choices": [
+          "Végétal → matière morte → décomposition → éléments minéraux",
+          "Éléments minéraux → plastique → végétal",
+          "Matière morte → disparition totale"
+        ],
+        "answer": 0,
+        "explanation": "La matière est transformée et peut être réutilisée."
+      }
+    ]
+  },
+  {
+    "id": "6-plants",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Reproduction des plantes",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Relier pollinisation, fécondation et graines",
+    "match": [
+      "pollin",
+      "pollen",
+      "graine",
+      "ovule",
+      "fruit"
+    ],
+    "context": [
+      "reproduction",
+      "plante",
+      "fleur"
+    ],
+    "memo": "Chez de nombreuses plantes à fleurs, le pollen atteint le stigmate. Après fécondation, des ovules deviennent des graines et l'ovaire peut devenir un fruit.",
+    "guided": {
+      "prompt": "Quel élément est transporté lors de la pollinisation ?",
+      "choices": [
+        "Le pollen",
+        "Les racines",
+        "Le fruit mûr"
+      ],
+      "answer": 0,
+      "explanation": "La pollinisation est le transfert du pollen vers le stigmate."
+    },
+    "checks": [
+      {
+        "prompt": "Après fécondation, que peut devenir un ovule ?",
+        "choices": [
+          "Une graine",
+          "Une étamine",
+          "Un pétale"
+        ],
+        "answer": 0,
+        "explanation": "L'ovule fécondé se développe en graine."
+      },
+      {
+        "prompt": "Quel animal peut transporter le pollen d'une fleur à l'autre ?",
+        "choices": [
+          "Une abeille",
+          "Un poisson sous l'eau",
+          "Un escargot de mer"
+        ],
+        "answer": 0,
+        "explanation": "Les abeilles peuvent transporter du pollen."
+      },
+      {
+        "prompt": "Quel ordre est correct ?",
+        "choices": [
+          "Pollinisation → fécondation → formation de graines",
+          "Formation de graines → pollinisation → fécondation",
+          "Fécondation → graines → pollinisation obligatoire"
+        ],
+        "answer": 0,
+        "explanation": "La pollinisation précède généralement la fécondation."
+      }
+    ]
+  },
+  {
+    "id": "6-human",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Reproduction humaine",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Comprendre la puberté et la reproduction",
+    "match": [
+      "puberte",
+      "spermatozoide",
+      "ovule",
+      "fecondation"
+    ],
+    "context": [
+      "reproduction",
+      "puberte"
+    ],
+    "memo": "La puberté correspond à des transformations du corps. La fécondation est la fusion d'un spermatozoïde et d'un ovule, formant une cellule-œuf.",
+    "guided": {
+      "prompt": "Comment appelle-t-on la période où le corps acquiert progressivement sa capacité à se reproduire ?",
+      "choices": [
+        "La puberté",
+        "La digestion",
+        "La germination"
+      ],
+      "answer": 0,
+      "explanation": "La puberté est une période de maturation."
+    },
+    "checks": [
+      {
+        "prompt": "Quelle cellule reproductrice est produite dans les testicules ?",
+        "choices": [
+          "Le spermatozoïde",
+          "L'ovule",
+          "Le neurone"
+        ],
+        "answer": 0,
+        "explanation": "Les testicules produisent les spermatozoïdes."
+      },
+      {
+        "prompt": "Que forme la fusion d'un ovule et d'un spermatozoïde ?",
+        "choices": [
+          "Une cellule-œuf",
+          "Un organe complet immédiatement",
+          "Deux ovules"
+        ],
+        "answer": 0,
+        "explanation": "La fécondation donne une cellule-œuf."
+      },
+      {
+        "prompt": "Où l'embryon se développe-t-il normalement après son implantation ?",
+        "choices": [
+          "Dans l'utérus",
+          "Dans l'estomac",
+          "Dans les poumons"
+        ],
+        "answer": 0,
+        "explanation": "L'utérus accueille le développement de l'embryon."
+      }
+    ]
+  },
+  {
+    "id": "6-food",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Alimentation humaine",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "type": "Connaissances",
+    "title": "Comprendre les besoins alimentaires",
+    "match": [
+      "aliment",
+      "besoin",
+      "energie",
+      "equilibre"
+    ],
+    "context": [
+      "alimentation",
+      "nutrition"
+    ],
+    "memo": "Les aliments apportent de la matière et de l'énergie. Une alimentation variée contribue à couvrir les différents besoins du corps.",
+    "guided": {
+      "prompt": "Quelle boisson permet de couvrir les besoins en eau sans apport de sucre ?",
+      "choices": [
+        "L'eau",
+        "Un soda sucré",
+        "Un sirop concentré"
+      ],
+      "answer": 0,
+      "explanation": "L'eau hydrate sans apport de sucre."
+    },
+    "checks": [
+      {
+        "prompt": "Pourquoi les besoins énergétiques peuvent-ils varier ?",
+        "choices": [
+          "Ils dépendent notamment de l'activité physique et de la croissance",
+          "Ils sont toujours identiques",
+          "Ils dépendent seulement de la couleur des aliments"
+        ],
+        "answer": 0,
+        "explanation": "Le corps adapte ses besoins à son activité et à son développement."
+      },
+      {
+        "prompt": "Quel choix favorise la diversité des apports alimentaires ?",
+        "choices": [
+          "Varier les aliments au cours des repas",
+          "Manger toujours un seul aliment",
+          "Supprimer systématiquement toute matière grasse"
+        ],
+        "answer": 0,
+        "explanation": "La variété aide à couvrir différents besoins."
+      },
+      {
+        "prompt": "Quel rôle les protéines alimentaires peuvent-elles avoir ?",
+        "choices": [
+          "Fournir des constituants nécessaires à la croissance et au renouvellement",
+          "Remplacer toute l'eau du corps",
+          "Supprimer le besoin de respirer"
+        ],
+        "answer": 0,
+        "explanation": "Les protéines fournissent notamment des acides aminés."
+      }
+    ]
+  },
+  {
+    "id": "6-motion",
+    "levels": [
+      "6"
+    ],
+    "chapter": "Mouvement",
+    "skill": "Mettre en lien",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Décrire un mouvement et comparer des vitesses",
+    "match": [
+      "mouvement",
+      "trajectoire",
+      "vitesse",
+      "referentiel"
+    ],
+    "context": [
+      "mouvement",
+      "vitesse"
+    ],
+    "memo": "Pour décrire un mouvement, précise par rapport à quoi il est observé. À durée égale, la plus grande distance correspond à la plus grande vitesse moyenne.",
+    "guided": {
+      "prompt": "Un élève assis dans un bus roulant est immobile par rapport à quoi ?",
+      "choices": [
+        "Son siège",
+        "Un arbre au bord de la route",
+        "La route"
+      ],
+      "answer": 0,
+      "explanation": "Le mouvement dépend du référentiel."
+    },
+    "checks": [
+      {
+        "prompt": "Un objet suit une ligne droite. Comment qualifier sa trajectoire ?",
+        "choices": [
+          "Rectiligne",
+          "Circulaire",
+          "Aléatoire obligatoirement"
+        ],
+        "answer": 0,
+        "explanation": "Une trajectoire rectiligne est une droite."
+      },
+      {
+        "prompt": "Deux élèves courent 10 s. A parcourt 30 m, B 40 m. Qui a la vitesse moyenne la plus grande ?",
+        "choices": [
+          "B",
+          "A",
+          "Ils ont la même vitesse"
+        ],
+        "answer": 0,
+        "explanation": "B parcourt plus de distance pendant la même durée."
+      },
+      {
+        "prompt": "Une roue tourne autour de son axe fixe. Quelle trajectoire suit un point de sa jante par rapport à l'axe ?",
+        "choices": [
+          "Circulaire",
+          "Rectiligne",
+          "Immobile"
+        ],
+        "answer": 0,
+        "explanation": "Le point de la jante décrit un cercle."
+      }
+    ]
+  },
+  {
+    "id": "6-planet",
+    "levels": [
+      "6"
+    ],
+    "chapter": "La vie sur une planète",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Identifier des conditions favorables à la vie",
+    "match": [
+      "planete",
+      "eau liquide",
+      "atmosphere",
+      "habitabilite"
+    ],
+    "context": [
+      "planete",
+      "terre",
+      "vie"
+    ],
+    "memo": "L'eau liquide, une source d'énergie et des conditions compatibles avec le vivant sont importantes pour la vie connue. Leur présence ne prouve pas l'existence de vie.",
+    "guided": {
+      "prompt": "Quelle condition est indispensable à toute vie connue sur Terre ?",
+      "choices": [
+        "La présence d'eau liquide accessible",
+        "La présence d'arbres",
+        "La présence d'oxygène pour toutes les espèces"
+      ],
+      "answer": 0,
+      "explanation": "Toute vie terrestre connue dépend de l'eau liquide ; certains organismes vivent sans dioxygène."
+    },
+    "checks": [
+      {
+        "prompt": "La présence d'eau liquide sur une planète prouve-t-elle qu'elle est habitée ?",
+        "choices": [
+          "Non, c'est seulement un indice de conditions potentiellement favorables",
+          "Oui, obligatoirement",
+          "Non, car l'eau exclut la vie"
+        ],
+        "answer": 0,
+        "explanation": "Une condition favorable ne constitue pas une preuve de vie."
+      },
+      {
+        "prompt": "Quelle étoile fournit l'essentiel de l'énergie lumineuse reçue par la Terre ?",
+        "choices": [
+          "Le Soleil",
+          "La Lune",
+          "Mars"
+        ],
+        "answer": 0,
+        "explanation": "Le Soleil émet le rayonnement reçu par la Terre."
+      },
+      {
+        "prompt": "Pour étudier la possibilité d'eau liquide en surface, quelles données sont utiles ?",
+        "choices": [
+          "Température et pression",
+          "Couleur seule",
+          "Nombre de lettres du nom de la planète"
+        ],
+        "answer": 0,
+        "explanation": "Les états de l'eau dépendent de la température et de la pression."
+      }
+    ]
+  },
+  {
+    "id": "5-gas",
+    "levels": [
+      "5"
+    ],
+    "chapter": "Respiration, circulation et excrétion",
+    "skill": "Interpréter et conclure",
+    "difficulty": "Approfondir",
+    "type": "Compétences",
+    "title": "Interpréter les échanges respiratoires",
+    "match": [
+      "dioxygene",
+      "dioxyde",
+      "echange",
+      "respiration",
+      "conclu"
+    ],
+    "context": [
+      "respiration",
+      "circulation",
+      "effort"
+    ],
+    "memo": "Compare les concentrations avant et après le passage au niveau de l'organe ; précise ce qui est prélevé ou rejeté.",
+    "guided": {
+      "prompt": "Sang entrant dans un muscle : 20 mL d'O₂ pour 100 mL de sang. Sang sortant : 15 mL. Que déduire ?",
+      "choices": [
+        "Le muscle prélève du dioxygène au sang",
+        "Le muscle libère 5 mL de dioxygène dans le sang",
+        "Le sang ne change pas"
+      ],
+      "answer": 0,
+      "explanation": "La quantité de dioxygène diminue au passage dans le muscle."
+    },
+    "checks": [
+      {
+        "prompt": "Le sang contient davantage de CO₂ en sortant d'un muscle qu'en entrant. Quelle interprétation ?",
+        "choices": [
+          "Le muscle rejette du CO₂ dans le sang",
+          "Le muscle consomme tout le CO₂",
+          "Le muscle n'effectue aucun échange"
+        ],
+        "answer": 0,
+        "explanation": "L'augmentation indique un rejet vers le sang."
+      },
+      {
+        "prompt": "L'air expiré contient moins d'O₂ que l'air inspiré. Quelle déduction ?",
+        "choices": [
+          "Une partie de l'O₂ est prélevée lors de la respiration",
+          "Tout l'O₂ a disparu",
+          "L'O₂ est entièrement produit par les poumons"
+        ],
+        "answer": 0,
+        "explanation": "Les données indiquent un prélèvement partiel."
+      },
+      {
+        "prompt": "À l'effort, le prélèvement d'O₂ par minute d'un muscle augmente. Quel lien avec son activité ?",
+        "choices": [
+          "Son activité accrue est associée à un besoin plus important en O₂",
+          "Il cesse de fonctionner",
+          "Il fabrique nécessairement du dioxygène"
+        ],
+        "answer": 0,
+        "explanation": "Les muscles actifs utilisent davantage de dioxygène."
+      }
+    ]
+  },
+  {
+    "id": "5-kidney",
+    "levels": [
+      "5"
+    ],
+    "chapter": "Respiration, circulation et excrétion",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Comprendre le rôle des reins",
+    "match": [
+      "rein",
+      "uree",
+      "urine",
+      "excretion"
+    ],
+    "context": [
+      "excretion",
+      "circulation",
+      "rein"
+    ],
+    "memo": "Les reins participent à l'élimination de déchets du sang, notamment l'urée, et à la régulation de l'eau et des sels minéraux.",
+    "guided": {
+      "prompt": "Quel organe produit l'urine ?",
+      "choices": [
+        "Les reins",
+        "La vessie",
+        "L'estomac"
+      ],
+      "answer": 0,
+      "explanation": "Les reins produisent l'urine, la vessie la stocke."
+    },
+    "checks": [
+      {
+        "prompt": "Quel déchet azoté est notamment éliminé dans l'urine ?",
+        "choices": [
+          "L'urée",
+          "Le dioxygène",
+          "L'amidon intact"
+        ],
+        "answer": 0,
+        "explanation": "L'urée est un déchet éliminé par les reins."
+      },
+      {
+        "prompt": "Où l'urine est-elle stockée avant d'être évacuée ?",
+        "choices": [
+          "La vessie",
+          "Les poumons",
+          "Le cœur"
+        ],
+        "answer": 0,
+        "explanation": "La vessie stocke l'urine."
+      },
+      {
+        "prompt": "Quel trajet de l'urine est correct ?",
+        "choices": [
+          "Reins → uretères → vessie → urètre",
+          "Vessie → reins → aorte",
+          "Reins → estomac → intestin"
+        ],
+        "answer": 0,
+        "explanation": "L'urine rejoint la vessie par les uretères."
+      }
+    ]
+  },
+  {
+    "id": "5-microbes",
+    "levels": [
+      "5"
+    ],
+    "chapter": "Micro-organismes et conservation",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Comprendre les micro-organismes et la conservation",
+    "match": [
+      "microorgan",
+      "bacter",
+      "yaourt",
+      "ferment",
+      "conserv"
+    ],
+    "context": [
+      "micro",
+      "conservation",
+      "yaourt"
+    ],
+    "memo": "Certains micro-organismes sont utiles, d'autres altèrent les aliments ou causent des maladies. Le froid ralentit généralement leur multiplication sans tous les tuer.",
+    "guided": {
+      "prompt": "Quels micro-organismes permettent la fabrication du yaourt ?",
+      "choices": [
+        "Des bactéries lactiques",
+        "Des virus grippaux",
+        "Des vers de terre"
+      ],
+      "answer": 0,
+      "explanation": "Les bactéries lactiques fermentent notamment le lactose."
+    },
+    "checks": [
+      {
+        "prompt": "Quel effet le réfrigérateur a-t-il généralement sur la multiplication microbienne ?",
+        "choices": [
+          "Il la ralentit",
+          "Il stérilise tous les aliments",
+          "Il l'accélère toujours"
+        ],
+        "answer": 0,
+        "explanation": "Le froid ralentit la croissance de nombreux microbes."
+      },
+      {
+        "prompt": "Pourquoi chauffer du lait lors d'une pasteurisation ?",
+        "choices": [
+          "Réduire le nombre de micro-organismes susceptibles de poser problème",
+          "Transformer le lait en eau",
+          "Créer des bactéries à partir de rien"
+        ],
+        "answer": 0,
+        "explanation": "Le traitement thermique réduit la charge microbienne."
+      },
+      {
+        "prompt": "Deux pots identiques sont conservés à 4 °C et à 25 °C. Quelle hypothèse est testable ?",
+        "choices": [
+          "À 25 °C, certains microbes se multiplient plus rapidement",
+          "Les pots ont forcément une masse nulle",
+          "La température est identique"
+        ],
+        "answer": 0,
+        "explanation": "Le protocole permet de comparer l'effet de la température."
+      }
+    ]
+  },
+  {
+    "id": "3-dna",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Information génétique conservée",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Relier ADN, chromosome et gène",
+    "match": [
+      "adn",
+      "gene",
+      "chromosome",
+      "noyau",
+      "caryotype"
+    ],
+    "context": [
+      "information genetique",
+      "genetique",
+      "adn"
+    ],
+    "memo": "Un chromosome est constitué d'ADN associé à des protéines. Un gène est une portion d'ADN portant une information biologique.",
+    "guided": {
+      "prompt": "Dans une cellule humaine nucléée, où se situe l'essentiel de l'ADN ?",
+      "choices": [
+        "Dans le noyau",
+        "Dans la membrane plasmique",
+        "À l'extérieur de la cellule"
+      ],
+      "answer": 0,
+      "explanation": "L'essentiel de l'ADN est nucléaire."
+    },
+    "checks": [
+      {
+        "prompt": "Comment définir un gène ?",
+        "choices": [
+          "Une portion d'ADN portant une information",
+          "Une cellule complète",
+          "Une paire de noyaux"
+        ],
+        "answer": 0,
+        "explanation": "Un gène correspond à une séquence d'ADN."
+      },
+      {
+        "prompt": "Un caryotype permet notamment d'observer quoi ?",
+        "choices": [
+          "Le nombre et l'organisation des chromosomes",
+          "La séquence complète de tous les gènes",
+          "Le débit sanguin"
+        ],
+        "answer": 0,
+        "explanation": "Un caryotype classe les chromosomes observés."
+      },
+      {
+        "prompt": "Une cellule humaine somatique typique possède 46 chromosomes. Combien de paires cela représente-t-il ?",
+        "choices": [
+          "23",
+          "46",
+          "92"
+        ],
+        "answer": 0,
+        "explanation": "46 chromosomes forment 23 paires."
+      }
+    ]
+  },
+  {
+    "id": "3-mitosis",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Information génétique conservée",
+    "skill": "Modéliser",
+    "difficulty": "Approfondir",
+    "type": "Compétences",
+    "title": "Raisonner sur la conservation des chromosomes",
+    "match": [
+      "mitose",
+      "division",
+      "chromatide",
+      "duplication",
+      "conservation"
+    ],
+    "context": [
+      "division",
+      "information genetique",
+      "mitose"
+    ],
+    "memo": "Avant une mitose, l'ADN est dupliqué. Les chromatides sœurs se séparent, ce qui conserve normalement le nombre de chromosomes dans les cellules filles.",
+    "guided": {
+      "prompt": "Une cellule à 4 chromosomes réalise une mitose normale. Combien de chromosomes dans chaque cellule fille ?",
+      "choices": [
+        "4",
+        "2",
+        "8"
+      ],
+      "answer": 0,
+      "explanation": "La mitose conserve le nombre de chromosomes."
+    },
+    "checks": [
+      {
+        "prompt": "Quand les molécules d'ADN sont-elles dupliquées par rapport à la mitose ?",
+        "choices": [
+          "Avant la mitose, pendant la phase S",
+          "Après la séparation des cellules uniquement",
+          "Elles ne sont jamais dupliquées"
+        ],
+        "answer": 0,
+        "explanation": "La réplication précède la mitose."
+      },
+      {
+        "prompt": "Après duplication, une cellule à 4 chromosomes possède combien de chromatides ?",
+        "choices": [
+          "8",
+          "4",
+          "2"
+        ],
+        "answer": 0,
+        "explanation": "Chaque chromosome dupliqué comporte deux chromatides."
+      },
+      {
+        "prompt": "Quel résultat est attendu après une mitose normale d'une cellule diploïde ?",
+        "choices": [
+          "Deux cellules filles conservant normalement le même nombre de chromosomes",
+          "Quatre gamètes haploïdes",
+          "Une cellule sans ADN"
+        ],
+        "answer": 0,
+        "explanation": "La mitose produit deux cellules filles en conservant la ploïdie."
+      }
+    ]
+  },
+  {
+    "id": "3-abo",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Diversité génétique",
+    "skill": "Raisonner à partir d'un croisement",
+    "difficulty": "Approfondir",
+    "type": "Compétences",
+    "title": "Résoudre un croisement pour le système ABO",
+    "match": [
+      "abo",
+      "groupe sanguin",
+      "codomin",
+      "echiquier",
+      "croisement"
+    ],
+    "context": [
+      "genetique",
+      "diversite",
+      "abo",
+      "groupe sanguin"
+    ],
+    "memo": "A et B sont codominants entre eux et dominants sur O. Un parent transmet un seul de ses deux allèles à son enfant.",
+    "guided": {
+      "prompt": "Un parent AO et un parent BO ont un enfant. Quels groupes sont possibles ?",
+      "choices": [
+        "A, B, AB et O",
+        "AB seulement",
+        "A et B seulement"
+      ],
+      "answer": 0,
+      "explanation": "Les combinaisons sont AB, AO, BO et OO."
+    },
+    "checks": [
+      {
+        "prompt": "Un parent OO et un parent AB ont un enfant. Quels groupes sont possibles ?",
+        "choices": [
+          "A ou B",
+          "O ou AB",
+          "O uniquement"
+        ],
+        "answer": 0,
+        "explanation": "Le parent OO transmet O, l'autre A ou B."
+      },
+      {
+        "prompt": "Deux parents de génotype AO ont un enfant. Quelle probabilité théorique d'un groupe O ?",
+        "choices": [
+          "25 %",
+          "50 %",
+          "0 %"
+        ],
+        "answer": 0,
+        "explanation": "AA, AO, OA, OO : une combinaison sur quatre donne OO."
+      },
+      {
+        "prompt": "Un individu de groupe AB possède quel génotype ABO dans le modèle usuel ?",
+        "choices": [
+          "AB",
+          "AO",
+          "BO"
+        ],
+        "answer": 0,
+        "explanation": "A et B s'expriment tous les deux."
+      }
+    ]
+  },
+  {
+    "id": "3-evolution",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Évolution et biodiversité",
+    "skill": "Argumenter",
+    "difficulty": "Consolider",
+    "type": "Compétences",
+    "title": "Expliquer une sélection naturelle",
+    "match": [
+      "selection naturelle",
+      "evolution",
+      "population",
+      "avantage",
+      "biodiversite"
+    ],
+    "context": [
+      "evolution",
+      "biodiversite",
+      "selection"
+    ],
+    "memo": "La sélection naturelle peut modifier la fréquence de caractères héréditaires dans une population sur plusieurs générations, selon leur effet sur la survie et la reproduction.",
+    "guided": {
+      "prompt": "Dans un milieu sombre, des insectes foncés héréditairement sont moins prédatés et se reproduisent davantage. Quelle évolution est possible ?",
+      "choices": [
+        "La fréquence des insectes foncés augmente au fil des générations",
+        "Tous les insectes deviennent foncés instantanément",
+        "Les prédateurs fabriquent des allèles à volonté"
+      ],
+      "answer": 0,
+      "explanation": "Les différences de reproduction peuvent modifier les fréquences."
+    },
+    "checks": [
+      {
+        "prompt": "Un caractère acquis par l'entraînement d'un individu est-il nécessairement transmis génétiquement ?",
+        "choices": [
+          "Non",
+          "Oui, toujours",
+          "Oui, seulement chez les adultes"
+        ],
+        "answer": 0,
+        "explanation": "Un caractère acquis n'est pas nécessairement héréditaire."
+      },
+      {
+        "prompt": "Une population bactérienne contient quelques bactéries résistantes avant traitement. Que peut favoriser l'antibiotique ?",
+        "choices": [
+          "La multiplication relative des résistantes survivantes",
+          "L'apparition volontaire de résistance chez toutes",
+          "La transformation des bactéries en virus"
+        ],
+        "answer": 0,
+        "explanation": "Le traitement exerce une pression de sélection."
+      },
+      {
+        "prompt": "À quelle échelle observe-t-on une modification de fréquence d'allèles ?",
+        "choices": [
+          "Dans une population au fil des générations",
+          "Dans une cellule seule en quelques secondes",
+          "Dans un objet inerte"
+        ],
+        "answer": 0,
+        "explanation": "L'évolution génétique concerne les populations."
+      }
+    ]
+  },
+  {
+    "id": "3-immunity",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Immunité",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "type": "Connaissances",
+    "title": "Distinguer défenses immunitaires et vaccination",
+    "match": [
+      "immun",
+      "anticorps",
+      "vaccin",
+      "lymphocyte",
+      "phagocyt"
+    ],
+    "context": [
+      "immunite",
+      "micro",
+      "vaccin"
+    ],
+    "memo": "La réponse immunitaire protège contre des agents infectieux. La vaccination prépare une mémoire immunitaire spécifique sans nécessiter de subir la maladie ciblée.",
+    "guided": {
+      "prompt": "Quel mécanisme permet à certaines cellules d'englober des microbes ?",
+      "choices": [
+        "La phagocytose",
+        "La méiose",
+        "La digestion dans l'estomac uniquement"
+      ],
+      "answer": 0,
+      "explanation": "Les phagocytes peuvent englober des éléments étrangers."
+    },
+    "checks": [
+      {
+        "prompt": "Quel type de cellules peut se différencier en cellules sécrétant des anticorps ?",
+        "choices": [
+          "Les lymphocytes B",
+          "Les globules rouges",
+          "Les neurones"
+        ],
+        "answer": 0,
+        "explanation": "Les lymphocytes B peuvent former des plasmocytes."
+      },
+      {
+        "prompt": "Quel est l'objectif principal d'une vaccination ?",
+        "choices": [
+          "Préparer une réponse immunitaire spécifique",
+          "Tuer tous les microbes du corps",
+          "Remplacer le sang"
+        ],
+        "answer": 0,
+        "explanation": "La vaccination induit une mémoire immunitaire."
+      },
+      {
+        "prompt": "Pourquoi un antibiotique n'agit-il pas directement sur un virus ?",
+        "choices": [
+          "Il cible des structures ou fonctions bactériennes absentes des virus",
+          "Les virus sont toujours plus gros",
+          "Il est un vaccin"
+        ],
+        "answer": 0,
+        "explanation": "Les antibiotiques antibactériens ne traitent pas directement les virus."
+      }
+    ]
+  },
+  {
+    "id": "3-effort",
+    "levels": [
+      "3"
+    ],
+    "chapter": "Effort physique",
+    "skill": "Interpréter et conclure",
+    "difficulty": "Approfondir",
+    "type": "Compétences",
+    "title": "Analyser la réponse de l'organisme à l'effort",
+    "match": [
+      "frequence cardiaque",
+      "debit",
+      "effort",
+      "frequence respiratoire"
+    ],
+    "context": [
+      "effort",
+      "muscle",
+      "cardiaque"
+    ],
+    "memo": "Compare les mesures au repos et à l'effort. Relie les variations aux besoins des muscles ; une corrélation seule ne prouve pas tous les mécanismes.",
+    "guided": {
+      "prompt": "Fréquence cardiaque au repos : 70/min ; à l'effort : 140/min. Quel changement ?",
+      "choices": [
+        "Elle double",
+        "Elle diminue de moitié",
+        "Elle augmente de 7/min"
+      ],
+      "answer": 0,
+      "explanation": "140 ÷ 70 = 2."
+    },
+    "checks": [
+      {
+        "prompt": "La fréquence respiratoire passe de 12/min à 24/min. Quelle conclusion ?",
+        "choices": [
+          "Elle double dans cette situation",
+          "Le volume de chaque inspiration double forcément",
+          "Elle reste identique"
+        ],
+        "answer": 0,
+        "explanation": "Seule la fréquence est mesurée."
+      },
+      {
+        "prompt": "Le débit cardiaque est de 5 L/min au repos et 15 L/min à l'effort. Quelle augmentation ?",
+        "choices": [
+          "10 L/min",
+          "3 L/min",
+          "20 L/min"
+        ],
+        "answer": 0,
+        "explanation": "15 − 5 = 10 L/min."
+      },
+      {
+        "prompt": "Quelle réponse relie les changements circulatoires aux besoins musculaires ?",
+        "choices": [
+          "Le débit sanguin accru contribue à apporter davantage de dioxygène et de nutriments aux muscles",
+          "Les muscles n'ont plus besoin de dioxygène",
+          "Le sang ne circule qu'au repos"
+        ],
+        "answer": 0,
+        "explanation": "Le sang transporte des substances nécessaires au fonctionnement musculaire."
       }
     ]
   }
