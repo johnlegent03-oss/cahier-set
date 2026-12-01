@@ -37,7 +37,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    plans.push({...g,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID()});
   }
   if(!plans.length)throw Error('Aucun sujet compatible avec les grilles actuelles.');
-  const next={version:1,plans,excluded,expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
+  const next={version:1,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
   await store(next);session=next;render();await publish();
  });
  async function publish(){
@@ -70,7 +70,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const c=read.data,r=c.resultat||{};
   if(String(c.evaluation_id)!==p.evId||String(c.eleve_id)!==p.sid||Number(r.note)!==p.initial)throw Error('La correction initiale a changé ou n’est pas identifiée. Vérifie avant validation.');
   const previous=r.secondeChance;
-  const retained=Math.max(p.initial,result.note,previous?.approved&&Number(previous.sourceNote)===Number(r.note)?Number(previous.retained20)||0:0);
+  const retained=Math.max(p.initial,result.note,previous?.approved&&previous.sourcePoints===sourceHash(r)&&Number(previous.sourceNote)===Number(r.note)?Number(previous.retained20)||0:0);
   const meta={approved:true,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(previous?.token&&previous.token!==p.token?[{token:previous.token,second20:previous.second20,retained20:previous.retained20,validatedAt:previous.validatedAt}]:[])]};
   const update=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
   if(update.error||!update.data)throw Error(update.error?.message||'La correction a changé pendant la validation. Réessaie.');
