@@ -669,6 +669,14 @@ function trackingUniqueGroupedRows(rows){
   });
   return [...selected.values()];
 }
+function trackingSecondChance20(r){
+  const m=r?.secondeChance;
+  if(!m?.approved||r.note===null||r.note===undefined||r.note===""||Number(m.sourceNote)!==Number(r.note))return null;
+  const signature=JSON.stringify(Object.entries(r.points||{}).sort(([a],[b])=>a.localeCompare(b)));
+  if(signature!==m.sourcePoints)return null;
+  const n=Number(m.retained20);
+  return Number.isFinite(n)&&n>=0&&n<=20?n:null;
+}
 function trackingScore20(c){
   const r=c?.resultat||{}, ev=c?.evaluation||{};
   // Une valeur absente, null ou vide n'est jamais une note de zéro.
@@ -678,7 +686,7 @@ function trackingScore20(c){
   const note=Number(rawNote);
   if(!Number.isFinite(note))return null;
   const total=Number(ev.total||0);
-  if(total>0)return note/total*20;
+  if(total>0)return Math.max(note/total*20,trackingSecondChance20(r)??0);
   return null;
 }
 function trackingNoteLabel(c){
@@ -686,6 +694,8 @@ function trackingNoteLabel(c){
   const note=Number(r.note);
   if(!Number.isFinite(note))return "—";
   const total=Number(ev.total||0);
+  const retained=trackingSecondChance20(r);
+  if(total>0&&retained!==null)return `${Number((Math.max(retained,note/total*20)*total/20).toFixed(2))} / ${total} · seconde chance (initial : ${note})`;
   return total>0 ? `${note} / ${total}` : `${note}`;
 }
 function formatAverage20(values){
@@ -7447,7 +7457,10 @@ async function generateEvaluationSummaryPDF(evalId,includeAllChapterTypes=false)
         const correction=findCorrection(evaluation,student);
         if(!correction)return;
         const resultat=correction.resultat||{};
-        const noteValue=resultat.note!==undefined
+        const retained=trackingSecondChance20(resultat);
+        const noteValue=retained!==null&&Number(evaluation.total||0)>0
+          ?Math.max(Number(resultat.note),retained*Number(evaluation.total)/20)
+          :resultat.note!==undefined
           ?Number(resultat.note)
           :resultat.score!==undefined
             ?Number(resultat.score)
