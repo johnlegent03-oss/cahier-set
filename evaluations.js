@@ -9547,7 +9547,9 @@ async function ppCouncilRefreshAcademic(){
   try{
     const marks=await ppCouncilAcademicRead(period,ppClass);
     if(token!==ppCouncilLoadRequest||!host.isConnected||document.getElementById("ppCouncilPeriod")?.value!==period)return;
-    host.innerHTML=ppCouncilAcademicHtml(ppCouncilAcademicData(ppClassStudents(),marks),period)+'<div id="ppCouncilCompetences"><p class="small-note">Chargement des compétences…</p></div>';
+    const academic=ppCouncilAcademicData(ppClassStudents(),marks);
+    ppCouncilRefreshMentions(academic.pupils);
+    host.innerHTML=ppCouncilAcademicHtml(academic,period)+'<div id="ppCouncilCompetences"><p class="small-note">Chargement des compétences…</p></div>';
     void ppCompRenderInto(host.querySelector("#ppCouncilCompetences"),period);
     host.insertAdjacentHTML("beforeend",'<div id="ppCouncilVie"><p class="small-note">Chargement de la vie scolaire…</p></div>');
     void ppVieCouncilRender(host.querySelector("#ppCouncilVie"),period);
@@ -9592,9 +9594,58 @@ function ppCouncilInsertMastery(studentId){
 /* Conseil de classe PP : repères de complétude, modifications protégées et sauvegarde ciblée. */
 let ppCouncilBaseline=new Map(),ppCouncilSaving=false,ppCouncilLoadRequest=0;
 function ppCouncilText(value){return String(value??"").trim();}
+const PP_COUNCIL_REWARDS=["Encouragements","Compliments","Félicitations","Prix d’excellence"];
+const PP_COUNCIL_SANCTIONS=["Mise en garde","Avertissement","Blâme"].flatMap(x=>[x,x+" — travail",x+" — comportement",x+" — travail et comportement"]);
+const PP_COUNCIL_MENTIONS=["Aucune mention",...PP_COUNCIL_REWARDS,...PP_COUNCIL_SANCTIONS];
+const PP_COUNCIL_MENTION_PREFIX="Mention du conseil : ";
+function ppCouncilDecisionParts(value){
+  const raw=ppCouncilText(value),lines=raw.split("\n");
+  const candidate=lines[0].startsWith(PP_COUNCIL_MENTION_PREFIX)?lines[0].slice(PP_COUNCIL_MENTION_PREFIX.length).trim():"";
+  return PP_COUNCIL_MENTIONS.includes(candidate)?{mention:candidate,notes:lines.slice(1).join("\n").trim()}:{mention:"",notes:raw};
+}
+function ppCouncilDecisionText(mention,notes){
+  return [PP_COUNCIL_MENTIONS.includes(mention)?PP_COUNCIL_MENTION_PREFIX+mention:"",ppCouncilText(notes)].filter(Boolean).join("\n");
+}
+function ppCouncilSuggestedMention(avg){
+  if(avg===null||avg===undefined||!Number.isFinite(avg))return "";
+  return avg>17?"Prix d’excellence":avg>=15?"Félicitations":avg>=13?"Compliments":"";
+}
+function ppCouncilMentionEditor(id,decisions){
+  const parts=ppCouncilDecisionParts(decisions);
+  const option=v=>'<option value="'+esc(v)+'"'+(parts.mention===v?' selected':'')+'>'+esc(v)+'</option>';
+  return '<label class="small-note" style="display:block">Mention du conseil'+
+    '<select class="pp-council-mention" data-id="'+esc(id)+'" style="width:100%;margin-top:4px" onchange="ppCouncilDrawStatus()">'+
+    '<option value="">À décider / non renseignée</option>'+option("Aucune mention")+
+    '<optgroup label="Récompenses">'+PP_COUNCIL_REWARDS.map(option).join("")+'</optgroup>'+
+    '<optgroup label="Sanctions">'+PP_COUNCIL_SANCTIONS.map(option).join("")+'</optgroup></select></label>'+
+    '<div class="small-note pp-council-mention-hint" style="margin-top:5px">Calcul de la proposition…</div>'+
+    '<button type="button" class="pp-council-mention-apply" hidden onclick="ppCouncilApplyMention('+jsArg(id)+')">Retenir la proposition</button>'+
+    '<label class="small-note" style="display:block;margin-top:8px">Décisions / suites libres'+
+    '<textarea class="pp-council-dec" data-id="'+esc(id)+'" rows="3" style="width:100%" oninput="ppCouncilDrawStatus()">'+esc(parts.notes)+'</textarea></label>';
+}
+function ppCouncilRefreshMentions(pupils){
+  const by=new Map(pupils.map(p=>[p.id,p]));
+  document.querySelectorAll("tr[data-pp-council-id]").forEach(tr=>{
+    const p=by.get(String(tr.dataset.ppCouncilId)),hint=tr.querySelector(".pp-council-mention-hint"),btn=tr.querySelector(".pp-council-mention-apply");
+    if(!hint||!btn)return;
+    const complete=!!p&&ppColSubjects().every(d=>p.grades.some(g=>g.discipline===d));
+    const suggestion=complete?ppCouncilSuggestedMention(p.average):"";
+    hint.textContent=!p||p.average===null?"Moyenne non renseignée.":!complete?"Moyennes incomplètes : aucune proposition automatique.":suggestion?"Proposition selon la moyenne : "+suggestion+" ("+ppFormatGrade(p.average)+"/20). À valider selon le travail et le comportement.":"Pas de récompense liée à la moyenne ; encouragements possibles sur décision du conseil.";
+    btn.dataset.suggestion=suggestion;btn.hidden=!suggestion;
+  });
+}
+function ppCouncilApplyMention(id){
+  if(ppCouncilSaving)return;
+  const tr=[...document.querySelectorAll("tr[data-pp-council-id]")].find(x=>String(x.dataset.ppCouncilId)===String(id));
+  const select=tr?.querySelector(".pp-council-mention"),proposal=tr?.querySelector(".pp-council-mention-apply")?.dataset.suggestion;
+  if(!select||!PP_COUNCIL_REWARDS.includes(proposal))return;
+  if(select.value&&select.value!==proposal&&!confirm("Remplacer la mention déjà choisie ?"))return;
+  select.value=proposal;ppCouncilDrawStatus();
+}
 function ppCouncilCapture(){
+  const mentions=new Map([...document.querySelectorAll(".pp-council-mention")].map(el=>[String(el.dataset.id||""),el.value]));
   const decisions=new Map([...document.querySelectorAll(".pp-council-dec")]
-    .map(el=>[String(el.dataset.id||""),ppCouncilText(el.value)]));
+    .map(el=>[String(el.dataset.id||""),ppCouncilDecisionText(mentions.get(String(el.dataset.id||"")),el.value)]));
   return [...document.querySelectorAll(".pp-council-app")].map(el=>({
     id:String(el.dataset.id||""),appreciation:ppCouncilText(el.value),
     decisions:decisions.get(String(el.dataset.id||""))||""
@@ -9611,7 +9662,8 @@ function ppCouncilIsDirty(){
 function ppCouncilDrawStatus(){
   const rows=ppCouncilCapture();
   const done=rows.filter(x=>x.appreciation).length;
-  const decisions=rows.filter(x=>x.decisions).length;
+  const decisions=rows.filter(x=>ppCouncilDecisionParts(x.decisions).notes).length;
+  const mentions=rows.filter(x=>ppCouncilDecisionParts(x.decisions).mention).length;
   const masteryCount=rows.filter(x=>ppCouncilHasMastery(x.appreciation)).length;
   const dirty=rows.filter(ppCouncilChanged).length;
   const summary=document.getElementById("ppCouncilSummary");
@@ -9620,6 +9672,7 @@ function ppCouncilDrawStatus(){
     '<div class="pp-stat"><div class="n">'+rows.length+'</div><div class="l">Élèves de la classe</div></div>'+
     '<div class="pp-stat"><div class="n">'+done+'</div><div class="l">Appréciations renseignées</div></div>'+
     '<div class="pp-stat"><div class="n">'+decisions+'</div><div class="l">Décisions / suites renseignées</div></div>'+
+    '<div class="pp-stat"><div class="n">'+mentions+'</div><div class="l">Mentions décidées</div></div>'+
     '<div class="pp-stat"><div class="n">'+(rows.length-done)+'</div><div class="l">Appréciations à compléter</div></div>'+ 
     '<div class="pp-stat"><div class="n">'+masteryCount+'</div><div class="l">Appréciations évoquant la maîtrise des compétences</div></div>'+
     '</div><p class="small-note" role="status">'+
@@ -9639,13 +9692,15 @@ function ppCouncilDrawStatus(){
       (filter==="missing"?!row.appreciation:
        filter==="written"?!!row.appreciation:
        filter==="mastery_missing"?!ppCouncilHasMastery(row.appreciation):
+       filter==="mention_missing"?!ppCouncilDecisionParts(row.decisions).mention:
        filter==="unsaved"?changed:true);
     tr.hidden=!matching;
     if(matching)visible++;
     const status=tr.querySelector(".pp-council-status");
     if(status)status.textContent=(row.appreciation?"✓ Appréciation saisie":"À compléter")+
       (row.appreciation?(ppCouncilHasMastery(row.appreciation)?" · Compétences évoquées":" · Maîtrise à préciser"):"")+
-      (row.decisions?" · Décision saisie":"")+
+      (ppCouncilDecisionParts(row.decisions).mention?" · "+ppCouncilDecisionParts(row.decisions).mention:"")+
+      (ppCouncilDecisionParts(row.decisions).notes?" · Décision saisie":"")+
       (changed?" · ● Non enregistré":"");
   });
   const shown=document.getElementById("ppCouncilShown");
@@ -9714,11 +9769,12 @@ async function openPPCouncil(){
       '<option value="missing">Appréciations à compléter</option>'+
       '<option value="written">Appréciations renseignées</option>'+ 
       '<option value="mastery_missing">Maîtrise des compétences à préciser</option>'+
+      '<option value="mention_missing">Mentions à décider</option>'+
       '<option value="unsaved">Modifications non enregistrées</option>'+
       '</select></label></div>'+
       '<p id="ppCouncilShown" class="small-note"></p>'+
       '<div style="overflow:auto"><table class="data-table" style="width:100%">'+
-      '<thead><tr><th>Élève et état</th><th>Appréciation / synthèse</th><th>Décisions / suites (facultatif)</th></tr></thead><tbody>'+
+      '<thead><tr><th>Élève et état</th><th>Appréciation / synthèse</th><th>Mention du conseil / suites</th></tr></thead><tbody>'+
       students.map(st=>{
         const old=originals.get(String(st.id))||{};
         const name=ppName(st);
@@ -9736,7 +9792,7 @@ async function openPPCouncil(){
           '</select></label>'+
           '<button type="button" onclick="ppCouncilInsertMastery('+jsArg(st.id)+')">Insérer la phrase</button><button type="button" onclick="ppColCouncilGenerate('+jsArg(st.id)+')">✨ Générer</button></div>'+
           '<div class="small-note">Formulation choisie par le PP, sans déduction automatique de la moyenne.</div></td>'+
-          '<td><textarea class="pp-council-dec" data-id="'+esc(st.id)+'" rows="4" style="width:100%" oninput="ppCouncilDrawStatus()">'+esc(old.decisions||"")+'</textarea></td></tr>';
+          '<td style="vertical-align:top;min-width:215px">'+ppCouncilMentionEditor(st.id,old.decisions||"")+'</td></tr>';
       }).join("")+'</tbody></table></div></section>';
     ppCouncilDrawStatus();
     void ppCouncilRefreshAcademic();
