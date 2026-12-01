@@ -6831,7 +6831,7 @@ const savedValidated=result.criteriaStats||{};
   if(questionRun)questionRunAttach(questionRun,ev);else void loterieAttach(ev,corr,correctionClass,groupIds);
 }
 
-function loterieNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function loterieNorm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/[^a-z0-9]+/g,' ').trim()}
 function loterieSuggestions(a){
  const ids=p=>Array.from({length:4},(_,i)=>p+i), z=ids('').flatMap(i=>ids('').map(j=>'z'+i+j)), sources=['m_source','p_source'], mg=ids('m_g'),pg=ids('p_g'),row=ids('row'),col=ids('col'),gametes=[...mg,...pg,...row,...col], sort=x=>[...x].sort().join('|'), pair=(id,k,n)=>Array.from({length:n},(_,i)=>a[id+'_'+k+i]||''), sex=id=>pair(id,'s',2),abo=id=>pair(id,'a',2),gam=id=>[a[id+'_s0']||'',a[id+'_a0']||''],gset=ls=>sort(ls.map(id=>gam(id).join(''))), all=(ls,fn)=>ls.every(fn), complete=(id,n)=>[...pair(id,'s',n),...pair(id,'a',n)].every(Boolean), present=k=>!!String(a[k]||'').trim(), valid=id=>/^[XY][ABO]$/.test(gam(id).join('')), equal=(a,b)=>sort(a)===sort(b), expM=['XA','XA','XB','XB'],expP=['XA','XO','YA','YO'];
  const gCorrect=(ls,exp)=>gset(ls)===sort(exp), sourceOK=equal(sex('m_source'),['X','X'])&&equal(abo('m_source'),['A','B'])&&equal(sex('p_source'),['X','Y'])&&equal(abo('p_source'),['A','O']);
