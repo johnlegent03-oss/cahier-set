@@ -21,6 +21,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 .progress-row{padding:12px 0;border-top:1px solid var(--line)}.progress-row:first-child{border-top:0}.progress-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:4px 9px;white-space:nowrap}.TBM{background:#dceee0;color:#285d36}.MS{background:#dcebf8;color:#255988}.MF{background:#fff0cd;color:#855600}.MI{background:#fbe2df;color:#963c35}.action{display:block;width:100%;margin:12px 0 0;background:var(--green);border:0;border-radius:12px;color:#fff;padding:12px;font:inherit;font-weight:700;cursor:pointer}.detail-list{padding-left:20px;margin:6px 0}.detail-list li{margin:5px 0}.progress-row details{margin-top:7px}.progress-row summary{cursor:pointer;color:var(--green);font-weight:600}.tabs button{font-size:11px}.tabs span{font-size:19px}.review-check{display:block;padding:8px 0}.review-check input{width:18px;height:18px;vertical-align:middle}.training-note{background:#f1f5eb;border-radius:10px;padding:12px}.trend{font-size:13px;font-weight:600}.history{font-size:13px}.progress-row p{margin:5px 0}
 .rem-steps{display:flex;gap:5px;margin:12px 0 20px}.rem-steps span{flex:1;background:#edf0e9;border-radius:8px;padding:8px 4px;font-size:12px;text-align:center}.rem-steps .current{background:var(--green);color:white;font-weight:700}.rem-choice{display:block;width:100%;margin:8px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.rem-choice.selected{border:2px solid var(--green);background:var(--pale);font-weight:600}.rem-choice:disabled{cursor:default}.rem-score{font-size:36px;font-weight:800;color:var(--green)}details summary{cursor:pointer;color:var(--green)}
 .rem-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rem-filter{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px;min-width:0}.rem-filter select{width:100%;min-width:0;padding:10px 6px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-weight:400}.rem-chapter{border-top:1px solid var(--line);padding:12px 0}.rem-chapter summary{font-weight:700;color:var(--green)}.rem-chapter .progress-row{margin-top:8px}
+.rem-number-label{display:flex;flex-direction:column;gap:8px;font-weight:600;margin:12px 0}.rem-number-label input{width:min(180px,75%);padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)}.rem-visual{display:block;width:min(100%,240px);margin:12px auto;background:#fff;border-radius:12px}.rem-table-wrap{overflow:auto}.rem-table{border-collapse:collapse;width:100%;margin:12px 0}.rem-table th,.rem-table td{border:1px solid var(--line);padding:8px;text-align:center}.rem-table th{background:var(--pale)}.rem-table caption{font-weight:600;padding:6px}.action:disabled{opacity:.55;cursor:default}
 </style></head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mon cahier · mes progrès · mes entraînements</p></div></div></header>
 <main id="app"><section class="panel"><p class="muted">Vérification de ton accès…</p></section></main>
@@ -171,20 +172,69 @@ function recommendedPacks(bank,classe,diagnostic){
  }).sort((a,b)=>b.reasons.length-a.reasons.length);
 }
 function shuffleRem(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
-function makeRemQuestion(q){return {...q,order:shuffleRem(q.choices.map((_,i)=>i))};}
+function makeRemQuestion(q){
+ return {...q,order:Array.isArray(q.choices)?shuffleRem(q.choices.map((_,i)=>i)):[]};
+}
+function remCorrect(q,a){
+ if(q.format==='number'){const raw=String(a).trim().replace(',','.');return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)&&Math.abs(Number(raw)-q.answer)<1e-8;}
+ if(q.format==='sequence')return Array.isArray(a)&&a.length===q.answer.length&&a.every((v,i)=>v===q.answer[i]);
+ if(q.format==='multi')return Array.isArray(a)&&a.length===q.answer.length&&q.answer.every(v=>a.includes(v));
+ return a===q.answer;
+}
+function remAnswerText(q,a){
+ if(q.format==='number')return String(a)+(q.unit?' '+q.unit:'');
+ if(Array.isArray(a))return a.map(i=>q.choices[i]).join(q.format==='sequence'?' → ':' ; ');
+ return q.choices?.[a]??'';
+}
+function remVisual(q){
+ const v=q.visual;if(!v)return '';
+ if(v.kind==='cylinder'){
+  const max=Number(v.max),step=Number(v.step),value=Number(v.value);
+  if(![max,step,value].every(Number.isFinite)||step<=0||max<=0||max/step>100||value<0||value>max)return '';
+  const y=n=>190-150*n/max,fy=y(value);
+  let ticks='';for(let n=0;n<=max;n+=step){const major=Math.round(n/step)%5===0;ticks+='<line x1="'+(major?55:65)+'" x2="85" y1="'+y(n)+'" y2="'+y(n)+'" stroke="#304b37" stroke-width="1.5"/>'+(major?'<text x="49" y="'+(y(n)+4)+'" text-anchor="end" font-size="12" fill="#304b37">'+n+'</text>':'');}
+  return '<svg class="rem-visual" viewBox="0 0 170 220" role="img" aria-label="Éprouvette graduée en millilitres, avec liquide bleu"><path d="M85 28 V190 Q85 195 91 195 H121 Q127 195 127 190 V28" fill="#fff" stroke="#304b37" stroke-width="2"/><path d="M86 '+(fy-5)+' Q106 '+(fy+5)+' 126 '+(fy-5)+' V189 H86 Z" fill="#8ecae6"/><path d="M86 '+(fy-5)+' Q106 '+(fy+5)+' 126 '+(fy-5)+'" fill="none" stroke="#226b9b" stroke-width="2"/>'+ticks+'<text x="40" y="24" font-size="12" fill="#304b37">mL</text><path d="M72 201 H140" stroke="#304b37" stroke-width="4"/></svg>';
+ }
+ if(v.kind==='table'&&Array.isArray(v.rows))return '<div class="rem-table-wrap"><table class="rem-table"><caption>'+esc(v.caption||'Mesures')+'</caption><tbody>'+v.rows.map((row,i)=>'<tr>'+row.map((cell,j)=>{const t=i===0||j===0?'th':'td';return '<'+t+'>'+esc(cell)+'</'+t+'>';}).join('')+'</tr>').join('')+'</tbody></table></div>';
+ return '';
+}
+let remDraft=[];
+function remToggle(i){
+ const r=remediationRun;if(!r||r.choice!==null||!['guided','check'].includes(r.stage))return;
+ const q=r.stage==='guided'?r.guided:r.checks[r.index];if(!['multi','sequence'].includes(q.format)||!Number.isInteger(i)||i<0||i>=q.choices.length)return;
+ if(remDraft.includes(i))remDraft=remDraft.filter(v=>v!==i);else remDraft.push(i);
+ render();
+}
+function remClear(){remDraft=[];render();}
+function remSubmit(){
+ const r=remediationRun;if(!r||r.choice!==null||!['guided','check'].includes(r.stage))return;
+ const q=r.stage==='guided'?r.guided:r.checks[r.index];
+ if(q.format==='number'){const el=document.getElementById('rem-number'),v=el?.value.trim().replace(',','.');if(!v||! /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)){if(el){el.setCustomValidity('Saisis un nombre, sans unité.');el.reportValidity();}return;}r.choice=v;}
+ else if(['multi','sequence'].includes(q.format)){if(!remDraft.length)return;r.choice=[...remDraft];}
+ else return;
+ remDraft=[];render();
+}
+function remInputHtml(q,r){
+ if(q.format==='number')return '<label class="rem-number-label">Ma réponse <span><input id="rem-number" inputmode="decimal" autocomplete="off" type="text" value="'+esc(r.choice??'')+'" '+(r.choice!==null?'disabled':'')+' oninput="this.setCustomValidity(\'\')"> '+esc(q.unit||'')+'</span></label>'+(r.choice===null?'<button class="action" onclick="remSubmit()">Valider ma réponse</button>':'');
+ if(['multi','sequence'].includes(q.format)){
+  const selected=r.choice===null?remDraft:r.choice;
+  return '<p class="muted">'+(q.format==='sequence'?'Sélectionne les étapes dans le bon ordre.':'Sélectionne toutes les réponses utiles.')+'</p>'+q.order.map(i=>'<button class="rem-choice '+(selected.includes(i)?'selected':'')+'" '+(r.choice!==null?'disabled':'')+' onclick="remToggle('+i+')">'+(selected.includes(i)?(q.format==='sequence'?(selected.indexOf(i)+1)+'. ':'✓ '):'')+esc(q.choices[i])+'</button>').join('')+(r.choice===null?'<button class="link" onclick="remClear()">Recommencer ma sélection</button><button class="action" onclick="remSubmit()" '+(!selected.length?'disabled':'')+'>Valider ma réponse</button>':'');
+ }
+ return q.order.map(i=>'<button class="rem-choice '+(r.choice===i?'selected':'')+'" '+(r.choice!==null?'disabled':'')+' onclick="remChoose('+i+')">'+esc(q.choices[i])+'</button>').join('');
+}
 function startRem(id){
  const p=availablePacks(window.REMEDIATION_BANK||[],portal.student.classe).find(x=>x.id===id);if(!p)return;
- remediationRun={p,stage:'memo',guided:makeRemQuestion(p.guided),checks:shuffleRem(p.checks).map(makeRemQuestion),index:0,answers:[],choice:null};goTab('entrainement');
+ remDraft=[];remediationRun={p,stage:'memo',guided:makeRemQuestion(p.guided),checks:shuffleRem(p.checks).map(makeRemQuestion),index:0,answers:[],choice:null};goTab('entrainement');
 }
 function remAdvance(){
  const r=remediationRun;if(!r)return;
  if(r.stage==='memo'){r.stage='guided';}
  else if(r.stage==='guided'&&r.choice!==null){r.stage='check';r.choice=null;}
- else if(r.stage==='check'&&r.choice!==null){r.answers.push(r.choice);r.index++;r.choice=null;if(r.index===r.checks.length){r.stage='done';const score=r.answers.filter((a,i)=>a===r.checks[i].answer).length;const prev=practiceResults.get(r.p.id);practiceResults.set(r.p.id,{score,total:r.checks.length,count:(prev?.count||0)+1,first:prev?.first??score});}}
+ else if(r.stage==='check'&&r.choice!==null){r.answers.push(r.choice);r.index++;r.choice=null;if(r.index===r.checks.length){r.stage='done';const score=r.answers.filter((a,i)=>remCorrect(r.checks[i],a)).length;const prev=practiceResults.get(r.p.id);practiceResults.set(r.p.id,{score,total:r.checks.length,count:(prev?.count||0)+1,first:prev?.first??score});}}
  render();window.scrollTo({top:0,behavior:'smooth'});
 }
-function remChoose(i){const r=remediationRun;if(!r||!['guided','check'].includes(r.stage)||r.choice!==null)return;const q=r.stage==='guided'?r.guided:r.checks[r.index];if(!Number.isInteger(i)||i<0||i>=q.choices.length)return;r.choice=i;render();}
-function remExit(){remediationRun=null;goTab('entrainement');}
+function remChoose(i){const r=remediationRun;if(!r||!['guided','check'].includes(r.stage)||r.choice!==null)return;const q=r.stage==='guided'?r.guided:r.checks[r.index];if(q.format&&q.format!=='choice'||!Number.isInteger(i)||i<0||i>=q.choices.length)return;r.choice=i;render();}
+function remExit(){remDraft=[];remediationRun=null;goTab('entrainement');}
 function remRunHtml(){
  const r=remediationRun,p=r.p;
  let out='<section class="panel"><button class="link" onclick="remExit()">← Retour aux entraînements</button><h2>'+esc(p.title)+'</h2><p class="muted">'+esc(p.type)+'</p><div class="rem-steps">'+['memo','guided','check'].map((s,i)=>'<span class="'+(r.stage===s||r.stage==='done'&&i===2?'current':'')+'">'+['1. Comprendre','2. S’entraîner','3. Vérifier'][i]+'</span>').join('')+'</div>';
@@ -193,15 +243,16 @@ function remRunHtml(){
   const result=practiceResults.get(p.id);
   out+='<h3>Mon bilan d’entraînement</h3><div class="rem-score">'+result.score+' / '+result.total+'</div><p>'+(result.score===result.total?'Bravo ! Tu as réussi cette vérification sans aide. Confirme ce résultat plus tard sur un nouvel exercice.':'Reprends les corrections ci-dessous, puis réessaie.')+'</p>';
   if(result.count>1)out+='<p>Première tentative : '+result.first+' / '+result.total+' · Dernière : '+result.score+' / '+result.total+'</p>';
-  out+=r.checks.map((q,i)=>'<div class="progress-row"><strong>'+esc(q.prompt)+'</strong><p>Ta réponse : '+esc(q.choices[r.answers[i]])+'</p><p><strong>'+(r.answers[i]===q.answer?'✓ Réussi':'À retravailler')+'</strong> · '+esc(q.explanation)+'</p></div>').join('');
+  out+=r.checks.map((q,i)=>'<div class="progress-row"><strong>'+esc(q.prompt)+'</strong><p>Ta réponse : '+esc(remAnswerText(q,r.answers[i]))+'</p><p><strong>'+(remCorrect(q,r.answers[i])?'✓ Réussi':'À retravailler')+'</strong> · '+esc(q.explanation)+'</p></div>').join('');
   return out+'<p class="muted">Résultat de cette session uniquement, sans effet sur tes notes.</p><button class="action" onclick="remExit()">Retour à mes missions</button></section>';
  }
  const guided=r.stage==='guided',q=guided?r.guided:r.checks[r.index];
  out+='<h3>'+(guided?'Je m’entraîne avec une correction':'Je vérifie sans aide · '+(r.index+1)+'/'+r.checks.length)+'</h3><p>'+esc(q.prompt)+'</p>';
+ out+=remVisual(q);
  if(guided)out+='<details><summary>Besoin d’aide ?</summary><p>'+esc(p.memo)+'</p></details>';
- out+=q.order.map(i=>'<button class="rem-choice '+(r.choice===i?'selected':'')+'" '+(r.choice!==null?'disabled':'')+' onclick="remChoose('+i+')">'+esc(q.choices[i])+'</button>').join('');
+ out+=remInputHtml(q,r);
  if(r.choice!==null){
-  if(guided)out+='<p class="training-note"><strong>'+(r.choice===q.answer?'✓ Bonne réponse.':'À retenir.')+'</strong> '+esc(q.explanation)+'</p>';
+  if(guided)out+='<p class="training-note"><strong>'+(remCorrect(q,r.choice)?'✓ Bonne réponse.':'À retenir.')+'</strong> '+esc(q.explanation)+'</p>';
   else out+='<p class="muted" role="status">Réponse prise en compte. La correction sera donnée à la fin.</p>';
   out+='<button class="action" onclick="remAdvance()">'+(guided?'Passer à la vérification':r.index+1===r.checks.length?'Voir mon bilan':'Question suivante')+'</button>';
  }
