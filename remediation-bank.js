@@ -1,4 +1,4 @@
-/* Banque de remédiation V2 — niveau, chapitre, compétence et difficulté. Aucune donnée élève. */
+/* Banque de remédiation V3 — exercices publics, aucune donnée élève. */
 window.REMEDIATION_BANK = [
   {
     "id": "6-conversions",
@@ -2227,6 +2227,925 @@ window.REMEDIATION_BANK = [
         ],
         "answer": 0,
         "explanation": "Le sang transporte des substances nécessaires au fonctionnement musculaire."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-definitions",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances",
+    "chapter": "Masse et volume",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "title": "Distinguer masse et volume",
+    "match": [
+      "definition",
+      "masse",
+      "volume",
+      "grandeur"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "La masse indique la quantité de matière d'un objet, mesurée en g ou kg. Le volume est l'espace qu'il occupe, mesuré par exemple en L ou mL.",
+    "guided": {
+      "prompt": "Deux bouteilles occupent la même place mais l'une contient du sable et l'autre est vide. Quelle grandeur peut être différente ?",
+      "choices": [
+        "La masse",
+        "Le volume extérieur des bouteilles identiques",
+        "La longueur des bouteilles identiques"
+      ],
+      "answer": 0,
+      "explanation": "La bouteille contenant du sable contient davantage de matière."
+    },
+    "checks": [
+      {
+        "format": "multi",
+        "prompt": "Sélectionne les unités de masse.",
+        "choices": [
+          "g",
+          "mL",
+          "kg",
+          "L"
+        ],
+        "answer": [
+          0,
+          2
+        ],
+        "explanation": "Le gramme et le kilogramme sont des unités de masse."
+      },
+      {
+        "format": "multi",
+        "prompt": "Sélectionne les unités de volume.",
+        "choices": [
+          "cL",
+          "kg",
+          "L",
+          "g"
+        ],
+        "answer": [
+          0,
+          2
+        ],
+        "explanation": "Le centilitre et le litre sont des unités de volume."
+      },
+      {
+        "prompt": "Une boule de pâte est aplatie sans perte de matière. Quelle affirmation est correcte ?",
+        "choices": [
+          "Sa masse reste identique",
+          "Sa masse diminue forcément",
+          "Sa masse double forcément"
+        ],
+        "answer": 0,
+        "explanation": "La forme change, pas la quantité de matière."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-units",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances",
+    "chapter": "Masse et volume",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "title": "Associer grandeurs, unités et instruments",
+    "match": [
+      "instrument",
+      "balance",
+      "eprouvette",
+      "unite",
+      "grandeur"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "La balance mesure une masse ; l'éprouvette graduée mesure un volume de liquide. On choisit une unité adaptée à la grandeur et à son ordre de grandeur.",
+    "guided": {
+      "prompt": "Quel instrument utiliser pour mesurer 45 mL d'eau ?",
+      "choices": [
+        "Une éprouvette graduée adaptée",
+        "Une balance seule",
+        "Un thermomètre"
+      ],
+      "answer": 0,
+      "explanation": "L'éprouvette permet de lire directement le volume."
+    },
+    "checks": [
+      {
+        "prompt": "Quel ensemble associe une grandeur à une unité correcte ?",
+        "choices": [
+          "Masse — g",
+          "Volume — kg",
+          "Masse — mL"
+        ],
+        "answer": 0,
+        "explanation": "Le gramme mesure la masse."
+      },
+      {
+        "prompt": "Quel instrument mesure directement la masse d'une bille ?",
+        "choices": [
+          "Une balance",
+          "Une éprouvette graduée",
+          "Un chronomètre"
+        ],
+        "answer": 0,
+        "explanation": "La balance mesure une masse."
+      },
+      {
+        "prompt": "Quel ordre de grandeur est plausible pour une bouteille d'eau de table ?",
+        "choices": [
+          "1 L",
+          "1 mL",
+          "1 000 L"
+        ],
+        "answer": 0,
+        "explanation": "Une bouteille de table a souvent un volume voisin d'un litre."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-cylinder",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Masse et volume",
+    "skill": "Utiliser les instruments de mesure",
+    "difficulty": "Consolider",
+    "title": "Lire le volume sur une éprouvette",
+    "match": [
+      "eprouvette",
+      "graduation",
+      "menisque",
+      "lecture",
+      "volume"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Repère deux graduations numérotées puis compte les intervalles. Pour l'eau, lis la graduation au bas du ménisque, à hauteur des yeux.",
+    "guided": {
+      "format": "number",
+      "prompt": "Lis le volume du liquide bleu au bas du ménisque.",
+      "answer": 30,
+      "unit": "mL",
+      "explanation": "Le bas du ménisque correspond à 30 mL.",
+      "visual": {
+        "kind": "cylinder",
+        "max": 50,
+        "step": 2,
+        "value": 30
+      }
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Lis le volume du liquide bleu. Attention à la valeur de chaque intervalle.",
+        "answer": 36,
+        "unit": "mL",
+        "explanation": "Entre 30 et 40 mL, il y a cinq intervalles de 2 mL. Le niveau est à 36 mL.",
+        "visual": {
+          "kind": "cylinder",
+          "max": 50,
+          "step": 2,
+          "value": 36
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Lis le volume du liquide bleu.",
+        "answer": 65,
+        "unit": "mL",
+        "explanation": "Entre deux graduations numérotées espacées de 25 mL, chaque intervalle vaut 5 mL. Le niveau est à 65 mL.",
+        "visual": {
+          "kind": "cylinder",
+          "max": 100,
+          "step": 5,
+          "value": 65
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Lis le volume du liquide bleu.",
+        "answer": 18,
+        "unit": "mL",
+        "explanation": "Chaque intervalle vaut 1 mL et le bas du ménisque est à 18 mL.",
+        "visual": {
+          "kind": "cylinder",
+          "max": 25,
+          "step": 1,
+          "value": 18
+        }
+      }
+    ]
+  },
+  {
+    "id": "6-mv-protocol",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Masse et volume",
+    "skill": "Concevoir un protocole",
+    "difficulty": "Consolider",
+    "title": "Construire un protocole de mesure",
+    "match": [
+      "protocole",
+      "concevoir",
+      "tare",
+      "etape",
+      "mesur"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Un protocole indique le matériel, les actions dans l'ordre et la grandeur à relever. La tare permet de mesurer directement la masse du contenu.",
+    "guided": {
+      "format": "sequence",
+      "prompt": "Range les étapes pour mesurer la masse d'un liquide avec la tare.",
+      "choices": [
+        "Verser le liquide",
+        "Poser le récipient vide sur la balance",
+        "Lire la masse du liquide",
+        "Tarer la balance"
+      ],
+      "answer": [
+        1,
+        3,
+        0,
+        2
+      ],
+      "explanation": "On pose le récipient vide, on tare, on verse puis on lit."
+    },
+    "checks": [
+      {
+        "format": "sequence",
+        "prompt": "Range les étapes pour mesurer le volume d'une pierre par déplacement d'eau.",
+        "choices": [
+          "Immerger complètement la pierre",
+          "Lire le volume final",
+          "Verser de l'eau dans une éprouvette",
+          "Calculer V final − V initial",
+          "Lire le volume initial"
+        ],
+        "answer": [
+          2,
+          4,
+          0,
+          1,
+          3
+        ],
+        "explanation": "Les volumes initial et final permettent de calculer le déplacement."
+      },
+      {
+        "format": "multi",
+        "prompt": "Quel matériel est utile pour mesurer directement la masse de 50 mL d'huile ?",
+        "choices": [
+          "Balance",
+          "Éprouvette graduée",
+          "Thermomètre",
+          "Récipient pour peser l'huile"
+        ],
+        "answer": [
+          0,
+          1,
+          3
+        ],
+        "explanation": "L'éprouvette mesure le volume, la balance et le récipient servent à mesurer la masse."
+      },
+      {
+        "format": "sequence",
+        "prompt": "Range les étapes pour comparer les masses de deux liquides à volumes identiques.",
+        "choices": [
+          "Comparer les masses relevées",
+          "Prélever le même volume de chaque liquide",
+          "Mesurer séparément la masse de chaque liquide sans celle des récipients"
+        ],
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "explanation": "Il faut contrôler le volume avant de comparer les masses."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-table",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Masse et volume",
+    "skill": "Rechercher des informations",
+    "difficulty": "Consolider",
+    "title": "Prélever les données utiles dans un tableau",
+    "match": [
+      "tableau",
+      "relev",
+      "information",
+      "selection",
+      "lire"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Identifie d'abord la question. Dans le tableau, repère la bonne ligne et la bonne colonne et conserve les unités.",
+    "guided": {
+      "format": "number",
+      "prompt": "Quelle masse possède 100 mL du liquide B ?",
+      "answer": 110,
+      "unit": "g",
+      "explanation": "On lit à l'intersection de la ligne B et de la colonne Masse.",
+      "visual": {
+        "kind": "table",
+        "caption": "Mesures",
+        "rows": [
+          [
+            "Liquide",
+            "Volume (mL)",
+            "Masse (g)"
+          ],
+          [
+            "A",
+            100,
+            80
+          ],
+          [
+            "B",
+            100,
+            110
+          ]
+        ]
+      }
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Quel est le volume du liquide C ?",
+        "answer": 75,
+        "unit": "mL",
+        "explanation": "La ligne C indique 75 mL.",
+        "visual": {
+          "kind": "table",
+          "caption": "Échantillons",
+          "rows": [
+            [
+              "Liquide",
+              "Masse (g)",
+              "Volume (mL)"
+            ],
+            [
+              "A",
+              40,
+              50
+            ],
+            [
+              "B",
+              90,
+              100
+            ],
+            [
+              "C",
+              60,
+              75
+            ]
+          ]
+        }
+      },
+      {
+        "format": "multi",
+        "prompt": "Quelles deux mesures permettent de comparer directement A et B pour un même volume ?",
+        "choices": [
+          "Masse de A : 40 g",
+          "Masse de B : 55 g",
+          "Masse de C : 30 g",
+          "Couleur de A"
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "explanation": "A et B ont le même volume : on compare leurs masses.",
+        "visual": {
+          "kind": "table",
+          "caption": "Mesures",
+          "rows": [
+            [
+              "Liquide",
+              "Volume (mL)",
+              "Masse (g)"
+            ],
+            [
+              "A",
+              50,
+              40
+            ],
+            [
+              "B",
+              50,
+              55
+            ],
+            [
+              "C",
+              30,
+              30
+            ]
+          ]
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Quelle masse correspond à 200 mL du liquide X ?",
+        "answer": 180,
+        "unit": "g",
+        "explanation": "La colonne 200 mL donne 180 g.",
+        "visual": {
+          "kind": "table",
+          "caption": "Liquide X",
+          "rows": [
+            [
+              "Volume (mL)",
+              50,
+              100,
+              200
+            ],
+            [
+              "Masse (g)",
+              45,
+              90,
+              180
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "6-mv-hypothesis",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Masse et volume",
+    "skill": "Formuler une hypothèse",
+    "difficulty": "Consolider",
+    "title": "Formuler une hypothèse sur les liquides",
+    "match": [
+      "hypothese",
+      "suppos",
+      "testable"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Une hypothèse propose une réponse possible à un problème et doit pouvoir être vérifiée par une mesure ou une observation.",
+    "guided": {
+      "prompt": "On se demande si l'huile est moins dense que l'eau. Quelle hypothèse est testable ?",
+      "choices": [
+        "À volume égal, l'huile a une masse inférieure à celle de l'eau.",
+        "Je prends une balance.",
+        "L'huile est jaune."
+      ],
+      "answer": 0,
+      "explanation": "On peut mesurer les masses de volumes identiques."
+    },
+    "checks": [
+      {
+        "prompt": "On cherche l'effet de la quantité d'eau sur sa masse. Quelle hypothèse convient ?",
+        "choices": [
+          "Si le volume d'eau double, sa masse double.",
+          "Je verse de l'eau.",
+          "L'eau est transparente."
+        ],
+        "answer": 0,
+        "explanation": "L'hypothèse propose une relation vérifiable."
+      },
+      {
+        "prompt": "On se demande si deux liquides forment des couches. Quelle hypothèse est adaptée ?",
+        "choices": [
+          "Les deux liquides ne se mélangent pas et forment deux couches.",
+          "La balance affiche 50 g.",
+          "Je nettoie le bécher."
+        ],
+        "answer": 0,
+        "explanation": "On peut mélanger les liquides et observer."
+      },
+      {
+        "prompt": "On veut vérifier si la forme du récipient change la masse d'une même quantité d'eau. Quelle hypothèse est testable ?",
+        "choices": [
+          "La masse de l'eau reste la même lorsqu'on la transvase sans perte.",
+          "Je choisis un verre bleu.",
+          "L'eau est un liquide."
+        ],
+        "answer": 0,
+        "explanation": "On peut peser l'eau avant et après le transfert."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-convert-calc",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Masse et volume",
+    "skill": "Mettre en lien",
+    "difficulty": "Consolider",
+    "title": "Calculer et convertir sans choix de réponse",
+    "match": [
+      "convert",
+      "conversion",
+      "unite",
+      "calcul"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Pour convertir, utilise les relations 1 kg = 1 000 g, 1 L = 100 cL = 1 000 mL. Écris ton calcul avant de saisir le résultat.",
+    "guided": {
+      "format": "number",
+      "prompt": "Convertis 0,65 kg en grammes.",
+      "answer": 650,
+      "unit": "g",
+      "explanation": "0,65 × 1 000 = 650 g."
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Convertis 1,25 L en millilitres.",
+        "answer": 1250,
+        "unit": "mL",
+        "explanation": "1,25 × 1 000 = 1 250 mL."
+      },
+      {
+        "format": "number",
+        "prompt": "Convertis 360 g en kilogrammes.",
+        "answer": 0.36,
+        "unit": "kg",
+        "explanation": "360 ÷ 1 000 = 0,36 kg."
+      },
+      {
+        "format": "number",
+        "prompt": "Convertis 48 cL en millilitres.",
+        "answer": 480,
+        "unit": "mL",
+        "explanation": "48 × 10 = 480 mL."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-proportion-table",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Masse et volume",
+    "skill": "Mettre en lien",
+    "difficulty": "Approfondir",
+    "title": "Compléter un tableau de proportionnalité",
+    "match": [
+      "proportion",
+      "tableau",
+      "calcul",
+      "multipl"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Pour le même liquide, les masses et les volumes sont proportionnels. Identifie un facteur 2, 3 ou 4 entre les volumes ou les masses.",
+    "guided": {
+      "format": "number",
+      "prompt": "Calcule la masse manquante.",
+      "answer": 160,
+      "unit": "g",
+      "explanation": "200 mL = 4 × 50 mL ; 40 × 4 = 160 g.",
+      "visual": {
+        "kind": "table",
+        "caption": "Même liquide",
+        "rows": [
+          [
+            "Volume (mL)",
+            50,
+            200
+          ],
+          [
+            "Masse (g)",
+            40,
+            "?"
+          ]
+        ]
+      }
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Calcule la masse manquante.",
+        "answer": 270,
+        "unit": "g",
+        "explanation": "300 = 3 × 100 ; 90 × 3 = 270 g.",
+        "visual": {
+          "kind": "table",
+          "caption": "Même huile",
+          "rows": [
+            [
+              "Volume (mL)",
+              100,
+              300
+            ],
+            [
+              "Masse (g)",
+              90,
+              "?"
+            ]
+          ]
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Calcule le volume manquant.",
+        "answer": 75,
+        "unit": "mL",
+        "explanation": "La masse triple : 25 × 3 = 75 mL.",
+        "visual": {
+          "kind": "table",
+          "caption": "Même liquide",
+          "rows": [
+            [
+              "Volume (mL)",
+              25,
+              "?"
+            ],
+            [
+              "Masse (g)",
+              30,
+              90
+            ]
+          ]
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Calcule la masse du liquide pour 100 mL.",
+        "answer": 80,
+        "unit": "g",
+        "explanation": "Le volume est divisé par 2, donc 160 ÷ 2 = 80 g.",
+        "visual": {
+          "kind": "table",
+          "caption": "Même liquide",
+          "rows": [
+            [
+              "Volume (mL)",
+              200,
+              100
+            ],
+            [
+              "Masse (g)",
+              160,
+              "?"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "6-mv-net-mass",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Masse et volume",
+    "skill": "Interpréter et conclure",
+    "difficulty": "Consolider",
+    "title": "Calculer la masse du contenu d'un récipient",
+    "match": [
+      "tare",
+      "masse du liquide",
+      "difference",
+      "soustra",
+      "masse du contenu"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "La balance peut afficher la masse du récipient et de son contenu. Sans tare, soustrais la masse du récipient vide à la masse totale.",
+    "guided": {
+      "format": "number",
+      "prompt": "Un bécher vide a une masse de 35 g ; avec le liquide, il a une masse de 115 g. Quelle est la masse du liquide ?",
+      "answer": 80,
+      "unit": "g",
+      "explanation": "115 − 35 = 80 g."
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Un flacon vide a une masse de 60 g ; rempli, il a une masse de 205 g. Calcule la masse du liquide.",
+        "answer": 145,
+        "unit": "g",
+        "explanation": "205 − 60 = 145 g."
+      },
+      {
+        "format": "number",
+        "prompt": "La coupelle vide a une masse de 12 g ; avec du sable, la balance affiche 49 g. Calcule la masse du sable.",
+        "answer": 37,
+        "unit": "g",
+        "explanation": "49 − 12 = 37 g."
+      },
+      {
+        "format": "number",
+        "prompt": "Une balance a été tarée avec le bécher vide. Elle affiche ensuite 82 g avec le liquide. Quelle est la masse du liquide ?",
+        "answer": 82,
+        "unit": "g",
+        "explanation": "La tare a déjà soustrait la masse du bécher."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-displacement",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Masse et volume",
+    "skill": "Utiliser les instruments de mesure",
+    "difficulty": "Approfondir",
+    "title": "Calculer le volume d'un solide immergé",
+    "match": [
+      "deplacement",
+      "immersion",
+      "volume du solide",
+      "volume initial",
+      "volume final"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Si un solide est complètement immergé sans absorber d'eau et sans débordement, son volume correspond à la différence entre le volume final et le volume initial.",
+    "guided": {
+      "format": "number",
+      "prompt": "L'eau est à 40 mL avant immersion et à 55 mL après immersion. Quel est le volume du solide ?",
+      "answer": 15,
+      "unit": "mL",
+      "explanation": "55 − 40 = 15 mL."
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Avant : 32 mL ; après : 48 mL. Calcule le volume du solide.",
+        "answer": 16,
+        "unit": "mL",
+        "explanation": "48 − 32 = 16 mL.",
+        "visual": {
+          "kind": "cylinder",
+          "max": 50,
+          "step": 2,
+          "value": 48
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Une éprouvette contient initialement 50 mL d'eau. On immerge une pierre de 25 mL. Quel volume total lira-t-on ?",
+        "answer": 75,
+        "unit": "mL",
+        "explanation": "50 + 25 = 75 mL."
+      },
+      {
+        "format": "number",
+        "prompt": "Le volume final est de 90 mL et le solide occupe 30 mL. Quel était le volume initial ?",
+        "answer": 60,
+        "unit": "mL",
+        "explanation": "90 − 30 = 60 mL."
+      }
+    ]
+  },
+  {
+    "id": "6-mv-oil-reason",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Masse et volume",
+    "skill": "Rédiger un texte explicatif",
+    "difficulty": "Approfondir",
+    "title": "Construire un raisonnement sur une marée noire",
+    "match": [
+      "maree noire",
+      "petrole",
+      "flott",
+      "superpos",
+      "raisonn",
+      "texte explicatif",
+      "justif",
+      "conclu",
+      "argument"
+    ],
+    "context": [
+      "masse",
+      "volume",
+      "maree noire"
+    ],
+    "memo": "Pour expliquer la superposition de deux liquides non miscibles, compare leurs masses pour un même volume, puis relie cette comparaison à la position des couches.",
+    "guided": {
+      "format": "sequence",
+      "prompt": "Organise ce raisonnement du constat à la conclusion.",
+      "choices": [
+        "Donc le pétrole se place au-dessus de l'eau.",
+        "Pour 100 mL, le pétrole a une masse de 85 g et l'eau de 100 g.",
+        "Les liquides ne sont pas miscibles et le pétrole a la plus faible masse à volume égal."
+      ],
+      "answer": [
+        1,
+        2,
+        0
+      ],
+      "explanation": "D'abord les données, puis leur interprétation, enfin la conclusion."
+    },
+    "checks": [
+      {
+        "format": "multi",
+        "prompt": "Deux liquides non miscibles forment des couches. Sélectionne les deux affirmations qui justifient que A est au-dessus de B.",
+        "choices": [
+          "À volume égal, A a une masse de 40 g et B de 55 g.",
+          "A a une masse plus faible que B à volume égal.",
+          "A est plus dense que B.",
+          "La couleur de B explique la superposition."
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "explanation": "À volume égal, la plus faible masse indique le liquide le moins dense.",
+        "visual": {
+          "kind": "table",
+          "caption": "Mesures",
+          "rows": [
+            [
+              "Liquide",
+              "Volume (mL)",
+              "Masse (g)"
+            ],
+            [
+              "A",
+              50,
+              40
+            ],
+            [
+              "B",
+              50,
+              55
+            ]
+          ]
+        }
+      },
+      {
+        "format": "sequence",
+        "prompt": "Construis une justification : 100 mL d'huile pèsent 90 g ; 100 mL d'eau pèsent 100 g ; elles sont non miscibles.",
+        "choices": [
+          "Donc l'huile forme la couche supérieure.",
+          "L'huile a une masse plus faible à volume égal.",
+          "Je compare 90 g et 100 g pour des volumes de 100 mL."
+        ],
+        "answer": [
+          2,
+          1,
+          0
+        ],
+        "explanation": "Le raisonnement part des données, établit la comparaison puis conclut."
+      },
+      {
+        "prompt": "Un élève affirme : « A flotte car sa masse est plus faible. » A : 20 mL et 30 g ; B : 100 mL et 90 g. Quelle correction faut-il apporter ?",
+        "choices": [
+          "Il faut comparer les masses pour des volumes égaux avant de conclure.",
+          "La masse totale suffit toujours.",
+          "A flotte nécessairement car 30 est inférieur à 90."
+        ],
+        "answer": 0,
+        "explanation": "Les volumes diffèrent : la comparaison directe des masses ne permet pas de déduire la superposition."
       }
     ]
   }
