@@ -25,7 +25,7 @@ using (owner_id=(select auth.uid()) and (select auth.jwt()->>'aal')='aal2')
 with check (owner_id=(select auth.uid()) and (select auth.jwt()->>'aal')='aal2');
 drop policy if exists sc_student_task on public.svt_sc_tasks;
 create policy sc_student_task on public.svt_sc_tasks for select to anon
-using (expires_at>now() and token::text=(coalesce(nullif(current_setting('request.headers',true),''),'{}')::jsonb->>'x-svt-attempt'));
+using (expires_at>now() and token::text=(coalesce(nullif(current_setting('request.headers',true),''),'{}')::jsonb->>'x-client-info'));
 drop policy if exists sc_teacher_submissions on public.svt_sc_submissions;
 create policy sc_teacher_submissions on public.svt_sc_submissions for select to authenticated
 using (exists(select 1 from public.svt_sc_tasks t where t.token=svt_sc_submissions.token and t.owner_id=(select auth.uid()) and (select auth.jwt()->>'aal')='aal2'));
@@ -34,5 +34,5 @@ create policy sc_teacher_delete_submissions on public.svt_sc_submissions for del
 using (exists(select 1 from public.svt_sc_tasks t where t.token=svt_sc_submissions.token and t.owner_id=(select auth.uid()) and (select auth.jwt()->>'aal')='aal2'));
 drop policy if exists sc_student_submit on public.svt_sc_submissions;
 create policy sc_student_submit on public.svt_sc_submissions for insert to anon
-with check (token::text=(coalesce(nullif(current_setting('request.headers',true),''),'{}')::jsonb->>'x-svt-attempt') and exists(select 1 from public.svt_sc_tasks t where t.token=svt_sc_submissions.token));
+with check (token::text=(coalesce(nullif(current_setting('request.headers',true),''),'{}')::jsonb->>'x-client-info') and exists(select 1 from public.svt_sc_tasks t where t.token=svt_sc_submissions.token));
 commit;
