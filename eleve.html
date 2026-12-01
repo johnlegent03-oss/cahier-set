@@ -19,6 +19,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 .hidden{display:none!important}
 @media(min-width:650px){.tabs{position:static;max-width:760px;margin:18px auto 0;border:1px solid var(--line);border-radius:16px}.tabs button{font-size:14px}body{padding-bottom:20px}}
 .progress-row{padding:12px 0;border-top:1px solid var(--line)}.progress-row:first-child{border-top:0}.progress-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:4px 9px;white-space:nowrap}.TBM{background:#dceee0;color:#285d36}.MS{background:#dcebf8;color:#255988}.MF{background:#fff0cd;color:#855600}.MI{background:#fbe2df;color:#963c35}.action{display:block;width:100%;margin:12px 0 0;background:var(--green);border:0;border-radius:12px;color:#fff;padding:12px;font:inherit;font-weight:700;cursor:pointer}.detail-list{padding-left:20px;margin:6px 0}.detail-list li{margin:5px 0}.progress-row details{margin-top:7px}.progress-row summary{cursor:pointer;color:var(--green);font-weight:600}.tabs button{font-size:11px}.tabs span{font-size:19px}.review-check{display:block;padding:8px 0}.review-check input{width:18px;height:18px;vertical-align:middle}.training-note{background:#f1f5eb;border-radius:10px;padding:12px}.trend{font-size:13px;font-weight:600}.history{font-size:13px}.progress-row p{margin:5px 0}
+.rem-steps{display:flex;gap:5px;margin:12px 0 20px}.rem-steps span{flex:1;background:#edf0e9;border-radius:8px;padding:8px 4px;font-size:12px;text-align:center}.rem-steps .current{background:var(--green);color:white;font-weight:700}.rem-choice{display:block;width:100%;margin:8px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.rem-choice.selected{border:2px solid var(--green);background:var(--pale);font-weight:600}.rem-choice:disabled{cursor:default}.rem-score{font-size:36px;font-weight:800;color:var(--green)}details summary{cursor:pointer;color:var(--green)}
 </style></head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mon cahier · mes progrès · mes entraînements</p></div></div></header>
 <main id="app"><section class="panel"><p class="muted">Vérification de ton accès…</p></section></main>
@@ -26,6 +27,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 <button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Réviser</button>
 </nav>
 <script src="config.js"></script>
+<script src="remediation-bank.js"></script>
 <script>
 const $=id=>document.getElementById(id), app=$('app');
 let portal=null, activeTab='accueil';
@@ -100,7 +102,7 @@ function evalHtml(){
  return '<section class="panel"><h2>Mes évaluations</h2><p class="muted">Tes corrections personnelles, classées de la plus récente à la plus ancienne.</p></section>'+rows.map(c=>{
   const ev=c.evaluation||{},r=c.resultat||{},d=c.created_at?new Date(c.created_at).toLocaleDateString('fr-FR'):'';
   let html='<article class="eval"><h3>'+esc(ev.titre||'Évaluation')+'</h3><p class="muted">'+esc(d)+'</p>';
-  if(Number.isFinite(Number(r.note)))html+='<p><strong>Résultat : '+esc(r.note)+(ev.total?' / '+esc(ev.total):'')+'</strong></p>';
+  if(r.note!==null&&r.note!==undefined&&r.note!==''&&Number.isFinite(Number(r.note)))html+='<p><strong>Résultat : '+esc(r.note)+(ev.total?' / '+esc(ev.total):'')+'</strong></p>';
   const groups=criteriaFromCorrection(c);
   if(groups.length)html+=groups.map(g=>'<div class="criterion"><span>'+esc(g.name)+'</span><span class="level">'+esc(g.directLevel)+'</span></div>').join('');
   else html+='<p class="muted">Les détails de cette grille ne sont pas disponibles dans son ancien format.</p>';
@@ -138,10 +140,83 @@ function advice(criterion){
  if(k.includes('complet'))return 'Repère les éléments manquants et complète ta réponse sans oublier les unités ou les justifications demandées.';
  return 'Reprends la correction et le bilan du chapitre. Identifie ton erreur scientifique, puis explique la réponse avec tes propres mots.';
 }
-function trainingHtml(){
+function reviewAdviceHtml(){
  const all=progressionData(portal.corrections),weak=all.filter(x=>x.latest.value<2.5||x.missed.length).sort((a,b)=>a.mean-b.mean);
- return '<section class="panel"><h2>Je retravaille mes erreurs</h2><p>Voici une fiche de révision personnalisée à partir de tes dernières grilles. Refais les questions sur ton cahier avant de consulter la correction.</p><p class="muted">Cette première version propose des conseils ciblés. Les exercices interactifs et le suivi des entraînements ne sont pas encore disponibles.</p><button class="link" onclick="goTab(\'cahier\')">Ouvrir mon cahier et mes corrections →</button></section>'+
+ return '<section class="panel"><h2>Je retravaille mes erreurs</h2><p>Voici une fiche de révision personnalisée à partir de tes dernières grilles. Refais les questions sur ton cahier avant de consulter la correction.</p><p class="muted">Ces conseils complètent les exercices interactifs proposés au-dessus.</p><button class="link" onclick="goTab(\'cahier\')">Ouvrir mon cahier et mes corrections →</button></section>'+
  (weak.length?weak.map(x=>'<section class="panel"><h3>'+esc(x.name)+'</h3><p class="muted">'+esc(x.latest.title)+'</p>'+(x.missed.length?x.missed.map(d=>'<div class="progress-row"><strong>'+esc(d.label)+'</strong>'+(d.question?'<p class="muted">Reprendre la question '+esc(d.question)+'</p>':'')+'<p class="training-note">'+esc(advice(d.criterion))+'</p></div>').join(''):'<p>Reprends les questions évaluant cette compétence et compare tes réponses à la correction.</p>')+'</section>').join(''):'<section class="panel"><p>Aucune priorité précise n’est disponible pour l’instant. Tu peux reprendre les activités du chapitre en autonomie.</p></section>');
+}
+
+
+let remediationRun=null;
+const practiceResults=new Map();
+const normRem=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function availablePacks(bank,classe){
+ const level=String(classe||'').match(/^\s*([653])/);return level?bank.filter(p=>p.levels.includes(level[1])):[];
+}
+function recommendedPacks(bank,classe,diagnostic){
+ return availablePacks(bank,classe).map(p=>{
+  const reasons=[];
+  for(const x of diagnostic){
+   const weak=x.latest.value<2.5;
+   if(p.type==='Compétences'&&weak&&p.match.some(m=>normRem(x.name).includes(m)))reasons.push(x.name);
+   for(const d of x.missed||[]){
+    const indicator=normRem(d.label);
+    if(p.match.some(m=>indicator.includes(m))&&(p.type==='Compétences'||p.context.some(m=>normRem(x.latest.title).includes(m))))reasons.push(d.label);
+   }
+  }
+  return {...p,reasons:[...new Set(reasons)]};
+ }).sort((a,b)=>b.reasons.length-a.reasons.length);
+}
+function shuffleRem(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function makeRemQuestion(q){return {...q,order:shuffleRem(q.choices.map((_,i)=>i))};}
+function startRem(id){
+ const p=availablePacks(window.REMEDIATION_BANK||[],portal.student.classe).find(x=>x.id===id);if(!p)return;
+ remediationRun={p,stage:'memo',guided:makeRemQuestion(p.guided),checks:shuffleRem(p.checks).map(makeRemQuestion),index:0,answers:[],choice:null};goTab('entrainement');
+}
+function remAdvance(){
+ const r=remediationRun;if(!r)return;
+ if(r.stage==='memo'){r.stage='guided';}
+ else if(r.stage==='guided'&&r.choice!==null){r.stage='check';r.choice=null;}
+ else if(r.stage==='check'&&r.choice!==null){r.answers.push(r.choice);r.index++;r.choice=null;if(r.index===r.checks.length){r.stage='done';const score=r.answers.filter((a,i)=>a===r.checks[i].answer).length;const prev=practiceResults.get(r.p.id);practiceResults.set(r.p.id,{score,total:r.checks.length,count:(prev?.count||0)+1,first:prev?.first??score});}}
+ render();window.scrollTo({top:0,behavior:'smooth'});
+}
+function remChoose(i){const r=remediationRun;if(!r||!['guided','check'].includes(r.stage)||r.choice!==null)return;const q=r.stage==='guided'?r.guided:r.checks[r.index];if(!Number.isInteger(i)||i<0||i>=q.choices.length)return;r.choice=i;render();}
+function remExit(){remediationRun=null;goTab('entrainement');}
+function remRunHtml(){
+ const r=remediationRun,p=r.p;
+ let out='<section class="panel"><button class="link" onclick="remExit()">← Retour aux entraînements</button><h2>'+esc(p.title)+'</h2><p class="muted">'+esc(p.type)+'</p><div class="rem-steps">'+['memo','guided','check'].map((s,i)=>'<span class="'+(r.stage===s||r.stage==='done'&&i===2?'current':'')+'">'+['1. Comprendre','2. S’entraîner','3. Vérifier'][i]+'</span>').join('')+'</div>';
+ if(r.stage==='memo')return out+'<h3>Je comprends</h3><p class="training-note">'+esc(p.memo)+'</p><button class="action" onclick="remAdvance()">Commencer l’exercice guidé</button></section>';
+ if(r.stage==='done'){
+  const result=practiceResults.get(p.id);
+  out+='<h3>Mon bilan d’entraînement</h3><div class="rem-score">'+result.score+' / '+result.total+'</div><p>'+(result.score===result.total?'Bravo ! Tu as réussi cette vérification sans aide. Confirme ce résultat plus tard sur un nouvel exercice.':'Reprends les corrections ci-dessous, puis réessaie.')+'</p>';
+  if(result.count>1)out+='<p>Première tentative : '+result.first+' / '+result.total+' · Dernière : '+result.score+' / '+result.total+'</p>';
+  out+=r.checks.map((q,i)=>'<div class="progress-row"><strong>'+esc(q.prompt)+'</strong><p>Ta réponse : '+esc(q.choices[r.answers[i]])+'</p><p><strong>'+(r.answers[i]===q.answer?'✓ Réussi':'À retravailler')+'</strong> · '+esc(q.explanation)+'</p></div>').join('');
+  return out+'<p class="muted">Résultat de cette session uniquement, sans effet sur tes notes.</p><button class="action" onclick="remExit()">Retour à mes missions</button></section>';
+ }
+ const guided=r.stage==='guided',q=guided?r.guided:r.checks[r.index];
+ out+='<h3>'+(guided?'Je m’entraîne avec une correction':'Je vérifie sans aide · '+(r.index+1)+'/'+r.checks.length)+'</h3><p>'+esc(q.prompt)+'</p>';
+ if(guided)out+='<details><summary>Besoin d’aide ?</summary><p>'+esc(p.memo)+'</p></details>';
+ out+=q.order.map(i=>'<button class="rem-choice '+(r.choice===i?'selected':'')+'" '+(r.choice!==null?'disabled':'')+' onclick="remChoose('+i+')">'+esc(q.choices[i])+'</button>').join('');
+ if(r.choice!==null){
+  if(guided)out+='<p class="training-note"><strong>'+(r.choice===q.answer?'✓ Bonne réponse.':'À retenir.')+'</strong> '+esc(q.explanation)+'</p>';
+  else out+='<p class="muted" role="status">Réponse prise en compte. La correction sera donnée à la fin.</p>';
+  out+='<button class="action" onclick="remAdvance()">'+(guided?'Passer à la vérification':r.index+1===r.checks.length?'Voir mon bilan':'Question suivante')+'</button>';
+ }
+ return out+'</section>';
+}
+function remCard(p){
+ const result=practiceResults.get(p.id);
+ return '<article class="progress-row"><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.type)+' · 1 rappel, 4 questions</p>'+(p.reasons.length?'<p>À travailler : '+esc(p.reasons[0])+'</p>':'')+(result?'<p><strong>Dernière tentative : '+result.score+'/'+result.total+'</strong> · '+result.count+' essai(s)</p>':'')+'<button class="action" data-rem-start="'+esc(p.id)+'">'+(result?'Refaire la mission':'Commencer')+'</button></article>';
+}
+function trainingHtml(){
+ if(remediationRun)return remRunHtml();
+ const bank=recommendedPacks(window.REMEDIATION_BANK||[],portal.student.classe,progressionData(portal.corrections));
+ const recommended=bank.filter(p=>p.reasons.length),others=bank.filter(p=>!p.reasons.length);
+ let out='<section class="panel"><h2>Mes missions de remédiation</h2><p>Comprends, entraîne-toi, puis vérifie tes acquis dans une autre situation.</p><p class="muted">Tes tentatives restent visibles pendant cette session. Elles ne sont pas enregistrées après fermeture et ne modifient pas tes notes.</p></section>';
+ if(recommended.length)out+='<section class="panel"><h2>🎯 Missions conseillées</h2><p class="muted">Suggestions à partir des mots-clés de tes dernières grilles.</p>'+recommended.map(remCard).join('')+'</section>';
+ else out+='<section class="panel"><p>Aucune mission de la banque ne correspond précisément à tes difficultés pour le moment. Choisis un entraînement déjà étudié ou utilise tes conseils personnalisés.</p></section>';
+ for(const kind of ['Connaissances','Compétences']){const group=others.filter(p=>p.type===kind);if(group.length)out+='<section class="panel"><h2>'+esc(kind)+' · Entraînement libre</h2><p class="muted">Choisis un sujet déjà abordé en classe.</p>'+group.map(remCard).join('')+'</section>';}
+ return out+reviewAdviceHtml();
 }
 
 function render(){
@@ -153,7 +228,7 @@ function render(){
   const active=chapters.filter(c=>c.archive!==true);
   html+=active.length?active.map(chapterHtml).join(''):'<section class="panel"><h2>Mon cahier de classe</h2><p class="muted">Aucun chapitre n’est publié pour le moment.</p></section>';
  }else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
- app.innerHTML=html;$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+ app.innerHTML=html;app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{
