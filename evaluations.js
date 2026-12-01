@@ -9612,7 +9612,7 @@ function ppCouncilDecisionText(mention,notes){
 }
 function ppCouncilSuggestedMention(avg){
   if(avg===null||avg===undefined||!Number.isFinite(avg))return "";
-  return avg>17?"Prix d’excellence":avg>=15?"Félicitations":avg>=13?"Compliments":"";
+  return avg>=17?"Prix d’excellence":avg>=15?"Félicitations":avg>=13?"Compliments":"";
 }
 function ppCouncilMentionProposal(grades){
   const valid=new Set((grades||[]).filter(g=>ppColSubjects().includes(g.discipline)&&ppNumericGrade(g.moyenne)!==null).map(g=>g.discipline));
