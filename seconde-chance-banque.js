@@ -26,10 +26,10 @@ function generate(row){
    choose(1,'Choisir la définition de la masse.',masse,[volume,...defWrong],2);
    choose(2,'Choisir la définition du volume.',volume,[masse,...defWrong],2);
   }else{
-   word(1,'Compléter la définition : la masse représente la quantité de … d’un objet.',['matière'],2);
-   word(2,'Compléter la définition : le volume est l’… occupé par la matière.',['espace','place'],2);
+   choose(1,'Choisir la définition scientifique de la masse.',masse,[volume,...defWrong],2);
+   choose(2,'Choisir la définition scientifique du volume.',volume,[masse,...defWrong],2);
   }
-  choose(1,'Quelle mesure correspond à une masse ?', '0,75 kg',['0,75 L','750 mL','0,75 m³']);
+  choose(1,'Quelle mesure correspond à une masse ?', '750 g',['0,75 L','750 mL','0,75 m³']);
   multiple(2,'Sélectionner les deux unités de volume étudiées en classe.',['L','m³'],['g','kg']);
  }else{
   choose(1,'La masse correspond à…',masse,[volume,'La température']);
@@ -43,7 +43,7 @@ function generate(row){
  if(!u){const delta=pick([0,0.1,0.2,0.3]);for(let i=0;i<3;i++){masses[i]+=delta;vols[i]+=delta;}}
  masses.forEach(x=>num(cgroup,'Convertir '+fr(x)+' kg en g.'+(u?' Aide : 1 kg = 1 000 g.':''),Math.round(x*1000)));
  vols.forEach(x=>num(cgroup,'Convertir '+fr(x)+' L en mL.'+(u?' Aide : 1 L = 1 000 mL.':''),Math.round(x*1000)));
- const pgroup=u?5:4,m=pick([2,3,4]),base=pick([2,3,5]),pbase=base*.8;
+ const pgroup=u?5:4,m=u?2:pick([2,3,4]),base=pick([2,3,5]),pbase=base*.8;
  num(pgroup,'Volume : '+base+' L → '+base*m+' L. Masse : '+fr(pbase)+' kg → '+fr(pbase*m)+' kg. Indiquer le multiplicateur appliqué au volume.',m);
  num(pgroup,'Indiquer le multiplicateur appliqué à la masse : '+fr(pbase)+' kg → '+fr(pbase*m)+' kg.',m);
  if(!u)choose(pgroup,'Quelle conclusion est justifiée par ces deux mesures ?', 'La masse et le volume sont multipliés par le même nombre.',['La masse et le volume augmentent de la même valeur.','Le volume est égal à la masse.','Les deux grandeurs sont indépendantes.']);
@@ -76,7 +76,7 @@ function generate(row){
  const weak=[...row.questions].sort((a,b)=>a.rate-b.rate||b.loss-a.loss).filter(q=>q.rate<.67).slice(0,2).map(q=>q.number);
  for(const q of weak){
   if(q===cgroup){const x=u?pick([8,9]):pick([0.38,1.75,3.06]);num(q,'Nouvelle mesure : convertir '+fr(x)+' kg en g.'+(u?' Aide : 1 kg = 1 000 g.':''),Math.round(x*1000));}
-  else if(q===g){const x=pick([6,8,10]);num(q,'4 L de pétrole ont une masse de 3,2 kg. Calculer la masse de '+4*x+' L en kg.',3.2*x);}
+  else if(q===g){const x=u?2:pick([6,8,10]);num(q,'4 L de pétrole ont une masse de 3,2 kg. Calculer la masse de '+4*x+' L en kg.',3.2*x);}
   else if(q===pgroup){const x=pick([3,4,5]);num(q,'Pour '+x+' L on mesure '+fr(.8*x)+' kg. Quel multiplicateur permet de passer à '+x*2+' L ?',2);}
   else if(q===hg||q===mg||q===9&&u||q===10&&u){
    if(q===hg)choose(q,'On distingue encore deux liquides après repos. Le mélange est…','hétérogène',['homogène']);
