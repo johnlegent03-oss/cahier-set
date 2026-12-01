@@ -9614,6 +9614,15 @@ function ppCouncilSuggestedMention(avg){
   if(avg===null||avg===undefined||!Number.isFinite(avg))return "";
   return avg>17?"Prix d’excellence":avg>=15?"Félicitations":avg>=13?"Compliments":"";
 }
+function ppCouncilMentionProposal(grades){
+  const valid=new Set((grades||[]).filter(g=>ppColSubjects().includes(g.discipline)&&ppNumericGrade(g.moyenne)!==null).map(g=>g.discipline));
+  const average=ppWeightedAverage(grades||[]);
+  const suggestion=ppCouncilSuggestedMention(average);
+  const partial=valid.size<ppColSubjects().length;
+  const detail=average===null?"Aucune moyenne disponible : mention à décider manuellement.":(partial?"Moyenne provisoire : ":"Moyenne générale : ")+ppFormatGrade(average)+"/20"+(partial?" ("+valid.size+"/"+ppColSubjects().length+" disciplines renseignées)":"")+".";
+  const message=suggestion?"Proposition automatique : "+suggestion+".":average===null?"":"Pas de récompense liée au seuil de moyenne. Encouragements possibles selon les efforts.";
+  return {average,suggestion,partial,text:[message,detail,suggestion?"À valider selon le travail et le comportement.":""].filter(Boolean).join(" ")};
+}
 async function ppStudentMentionLoad(host,student,period,grades){
   if(!host)return;
   const id=String(student.id);
@@ -9629,19 +9638,19 @@ async function ppStudentMentionLoad(host,student,period,grades){
     if(!host.isConnected)return;
     const originalMention=ppCouncilDecisionParts(original?.decisions).mention;
     const option=v=>'<option value="'+esc(v)+'"'+(originalMention===v?' selected':'')+'>'+esc(v)+'</option>';
-    const average=ppWeightedAverage(grades),complete=ppColSubjects().every(d=>grades.some(g=>g.discipline===d&&ppNumericGrade(g.moyenne)!==null));
-    const suggestion=complete?ppCouncilSuggestedMention(average):"";
+    const proposal=ppCouncilMentionProposal(grades),suggestion=proposal.suggestion;
     host.innerHTML=title+'<label style="display:block;margin-top:8px">Mention retenue<select id="ppStudentMentionSelect" style="width:100%;margin-top:4px">'+
       '<option value="">À décider / non renseignée</option>'+option("Aucune mention")+
       '<optgroup label="Récompenses">'+PP_COUNCIL_REWARDS.map(option).join("")+'</optgroup>'+
       '<optgroup label="Sanctions">'+PP_COUNCIL_SANCTIONS.map(option).join("")+'</optgroup></select></label>'+
-      '<p class="small-note">'+esc(suggestion?"Proposition selon la moyenne : "+suggestion+" — à valider selon le travail et le comportement.":!complete?"Moyennes incomplètes : aucune proposition automatique.":"Encouragements possibles sur décision du conseil.")+'</p>'+
+      '<div style="margin-top:8px;padding:8px;border:1px solid currentColor;border-radius:5px"><strong>'+esc(suggestion?"🏅 Proposition : "+suggestion:"Mention à décider")+'</strong><p class="small-note" style="margin:5px 0 0">'+esc(proposal.text)+'</p></div>'+
       '<div class="row">'+(suggestion?'<button type="button" id="ppStudentMentionApply">Retenir la proposition</button>':'')+
       '<button type="button" class="primary" id="ppStudentMentionSave" disabled>Enregistrer la mention</button></div><p id="ppStudentMentionStatus" class="small-note" role="status"></p>';
     const sel=host.querySelector("#ppStudentMentionSelect"),save=host.querySelector("#ppStudentMentionSave"),apply=host.querySelector("#ppStudentMentionApply"),msg=host.querySelector("#ppStudentMentionStatus");
     let baseline=originalMention;
     const sync=()=>{save.disabled=sel.value===baseline;msg.textContent=save.disabled?"":"Mention modifiée, non enregistrée.";};
     sel.onchange=sync;
+    if(!originalMention&&suggestion){sel.value=suggestion;sync();msg.textContent="Proposition présélectionnée, à confirmer en enregistrant la mention.";}
     if(apply)apply.onclick=()=>{if(sel.value&&sel.value!==suggestion&&!confirm("Remplacer la mention choisie ?"))return;sel.value=suggestion;sync();};
     save.onclick=async()=>{
       const choice=sel.value;if(choice===baseline)return;
@@ -9685,10 +9694,10 @@ function ppCouncilRefreshMentions(pupils){
   document.querySelectorAll("tr[data-pp-council-id]").forEach(tr=>{
     const p=by.get(String(tr.dataset.ppCouncilId)),hint=tr.querySelector(".pp-council-mention-hint"),btn=tr.querySelector(".pp-council-mention-apply");
     if(!hint||!btn)return;
-    const complete=!!p&&ppColSubjects().every(d=>p.grades.some(g=>g.discipline===d));
-    const suggestion=complete?ppCouncilSuggestedMention(p.average):"";
-    hint.textContent=!p||p.average===null?"Moyenne non renseignée.":!complete?"Moyennes incomplètes : aucune proposition automatique.":suggestion?"Proposition selon la moyenne : "+suggestion+" ("+ppFormatGrade(p.average)+"/20). À valider selon le travail et le comportement.":"Pas de récompense liée à la moyenne ; encouragements possibles sur décision du conseil.";
-    btn.dataset.suggestion=suggestion;btn.hidden=!suggestion;
+    const proposal=ppCouncilMentionProposal(p?.grades||[]);
+    hint.textContent=proposal.text;
+    hint.style.fontWeight=proposal.suggestion?"600":"";
+    btn.dataset.suggestion=proposal.suggestion;btn.hidden=!proposal.suggestion;
   });
 }
 function ppCouncilApplyMention(id){
