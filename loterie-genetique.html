@@ -9,6 +9,35 @@ function select(name,values,cls,label){return `<select name="${name}" class="${c
 function cell(id,n){return `<div class="cell ${n===2?'big':''}"><div class="chroms">${Array.from({length:n},(_,i)=>select(id+'_s'+i,choices.sex,'chrom','Chromosome sexuel '+(i+1))).join('')}</div><div class="chroms">${Array.from({length:n},(_,i)=>select(id+'_a'+i,choices.abo,'chrom abo','Allèle ABO '+(i+1))).join('')}</div></div>`}
 document.querySelector('#parents').innerHTML=[['m','Madame X',4],['p','Monsieur X',4]].map(([id,title,n])=>`<div class="parent"><h3>${title}</h3><p>Cellule souche</p>${cell(id+'_source',2)}<div class="arrow">↓</div><p>Méiose</p><div class="gametes">${Array.from({length:n},(_,i)=>`<div>${cell(id+'_g'+i,1)}<br><small>Gamète ${i+1}</small></div>`).join('')}</div></div>`).join('');
 document.querySelector('#cross').innerHTML='<tr><th>Spermatozoïdes →<br>Ovules ↓</th>'+Array.from({length:4},(_,j)=>`<th>${cell('col'+j,1)}</th>`).join('')+'</tr>'+Array.from({length:4},(_,i)=>`<tr><th>${cell('row'+i,1)}</th>${Array.from({length:4},(_,j)=>{let id='z'+i+j;return `<td>${cell(id,2)}<label>Sexe<br>${select(id+'_sexe',['Fille','Garçon'],'','Sexe chromosomique')}</label><label>Groupe<br>${select(id+'_groupe',['A','B','AB','O'],'','Groupe sanguin')}</label></td>`}).join('')}</tr>`).join('');
-let submittedAnswers=null;function answers(){if(submittedAnswers)return submittedAnswers;let a=Object.fromEntries(new FormData(form));delete a.code;delete a.prenom;return a}function download(){const blob=new Blob([JSON.stringify({activite:'loterie-genetique',prenom:form.elements.prenom.value,reponses:answers()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='loterie-genetique-reponses-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}document.querySelector('#download').onclick=download;document.querySelector('#reset').onclick=()=>{if(confirm('Effacer toutes les réponses ?')){form.reset();status.textContent=''}};
-form.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Rendre définitivement ta fiche ?'))return;const btn=form.querySelector('[type=submit]');btn.disabled=true;status.textContent='Envoi en cours…';try{if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_PUBLISHABLE_KEY==='undefined'||!window.supabase)throw Error('Connexion au site non configurée. Télécharge ta fiche pour la conserver.');const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data,error}=await sb.rpc('loterie_genetique_submit',{p_code:form.elements.code.value.replace(/\s/g,'').toLowerCase(),p_prenom:form.elements.prenom.value.trim(),p_reponses:answers()});if(error)throw Error('Envoi impossible. Télécharge ta fiche et préviens ton professeur.');if(data!==true)throw Error('Code ou prénom incorrect, ou fiche déjà rendue.');submittedAnswers=answers();status.textContent='Ta fiche a bien été enregistrée.';form.querySelectorAll('input,select,textarea,button[type=submit],#reset').forEach(x=>x.disabled=true)}catch(err){status.textContent=err.message;btn.disabled=false}});
+let submittedAnswers=null;function answers(){if(submittedAnswers)return submittedAnswers;let a=Object.fromEntries(new FormData(form));delete a.code;delete a.prenom;return a}function download(){const blob=new Blob([JSON.stringify({activite:'loterie-genetique',prenom:form.elements.prenom.value,reponses:answers()},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='loterie-genetique-reponses-v2.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}document.querySelector('#download').onclick=download;document.querySelector('#reset').onclick=()=>{if(confirm('Effacer toutes les réponses ?')){form.reset();draftClear();status.textContent=''}};
+
+const draftKey='svt.loterie.tabDraft.v1',draftEnabled=window.self===window.top;
+let draftDirty=false;
+const draftStatus=document.createElement('p');draftStatus.setAttribute('role','status');draftStatus.style.fontSize='0.9em';if(draftEnabled)status.before(draftStatus);
+function draftIdentity(){return {code:form.elements.code.value.replace(/\s/g,'').toLowerCase(),prenom:form.elements.prenom.value.trim()}}
+function draftClear(){draftDirty=false;try{if(draftEnabled)sessionStorage.removeItem(draftKey)}catch(e){}if(draftEnabled)draftStatus.textContent=''}
+function draftSave(){
+ if(!draftEnabled||submittedAnswers)return;
+ const a=answers(),id=draftIdentity();draftDirty=Object.values(a).some(v=>typeof v==='string'&&v.trim());
+ if(!draftDirty)return;
+ try{
+ const existing=JSON.parse(sessionStorage.getItem(draftKey)||'null');
+ if(existing&&existing.code&&existing.code!==id.code){draftStatus.textContent='Le code a changé : le brouillon précédent reste conservé. Réinitialise la fiche avant de changer d’élève.';return}
+ if(!id.prenom||!/^[a-f0-9]{20,30}$/.test(id.code)){draftStatus.textContent='Renseigne ton prénom et ton code pour sauvegarder le brouillon de cet onglet.';return}
+ const record={...id,reponses:a,at:Date.now()};
+ sessionStorage.setItem(draftKey,JSON.stringify(record));draftStatus.textContent='Brouillon de cet onglet sauvegardé à '+new Date(record.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' — pas encore rendu.';
+ }catch(e){draftStatus.textContent='Brouillon non sauvegardé. Télécharge ta fiche JSON.'}
+}
+function draftRestore(){
+ if(!draftEnabled)return;
+ try{const d=JSON.parse(sessionStorage.getItem(draftKey)||'null');if(!d||!d.reponses||!d.code||!d.prenom)return;
+ form.elements.code.value=d.code;form.elements.prenom.value=d.prenom;
+ for(const [k,v] of Object.entries(d.reponses)){const e=form.elements.namedItem(k);if(e&&typeof v==='string'&&k!=='code'&&k!=='prenom')e.value=v}
+ draftDirty=Object.values(d.reponses).some(v=>typeof v==='string'&&v.trim());
+ draftStatus.textContent='Brouillon de cet onglet récupéré — pense à rendre ta fiche.';
+ }catch(e){draftStatus.textContent='Brouillon non récupérable.'}
+}
+if(draftEnabled){draftRestore();form.addEventListener('input',draftSave);form.addEventListener('change',draftSave);window.addEventListener('beforeunload',e=>{if(draftDirty&&!submittedAnswers){e.preventDefault();e.returnValue=''}});}
+
+form.addEventListener('submit',async e=>{e.preventDefault();if(!confirm('Rendre définitivement ta fiche ?'))return;const btn=form.querySelector('[type=submit]');btn.disabled=true;status.textContent='Envoi en cours…';try{if(typeof SUPABASE_URL==='undefined'||typeof SUPABASE_PUBLISHABLE_KEY==='undefined'||!window.supabase)throw Error('Connexion au site non configurée. Télécharge ta fiche pour la conserver.');const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data,error}=await sb.rpc('loterie_genetique_submit',{p_code:form.elements.code.value.replace(/\s/g,'').toLowerCase(),p_prenom:form.elements.prenom.value.trim(),p_reponses:answers()});if(error)throw Error('Envoi impossible. Télécharge ta fiche et préviens ton professeur.');if(data!==true)throw Error('Code ou prénom incorrect, ou fiche déjà rendue.');submittedAnswers=answers();draftClear();status.textContent='Ta fiche a bien été enregistrée.';form.querySelectorAll('input,select,textarea,button[type=submit],#reset').forEach(x=>x.disabled=true)}catch(err){status.textContent=err.message;btn.disabled=false}});
 </script></body></html>
