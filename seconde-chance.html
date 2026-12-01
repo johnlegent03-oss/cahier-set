@@ -50,9 +50,10 @@ $('submit').onclick=async()=>{
   const res=await fetch(base()+'svt_sc_submissions',{method:'POST',headers:{...headers(),Prefer:'return=minimal'},body:JSON.stringify({token,answers:payload})});
   if(!res.ok){if(res.status===409)throw Error('Une copie a déjà été reçue pour ce code. Demande confirmation à ton professeur.');throw Error('Envoi non confirmé. Réessaie ou préviens ton professeur.');}
   try{sessionStorage.removeItem(storage());}catch{}
+  history.replaceState(null,'',location.pathname+location.search);
   $('exam').hidden=true;status('Copie envoyée et enregistrée. Tu peux prévenir ton professeur.');
  }catch(e){status(e.message,true);$('submit').disabled=false;}finally{sending=false;}
 };
-const code=location.hash.slice(1);if(validToken(code)){$('code').value=code;history.replaceState(null,'',location.pathname+location.search);start();}
+const code=location.hash.slice(1);if(validToken(code)){$('code').value=code;start();}
 })();
 </script></body></html>
