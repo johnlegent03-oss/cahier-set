@@ -148,6 +148,13 @@ async function openPanel(ctx){
  async function saveBank(){const b={...bank,...Object.fromEntries(editors.map(([k,t])=>[k,t.value.trim()])),...importedCorrections};b.enrichment=enrich.value.trim();await store('bank',b);bank=b;importedCorrections={};}
  btn(bankBox,'Enregistrer la banque',async()=>{await saveBank();alert('Banque enregistrée.');});
  const controls=node('div');controls.className='row';panel.append(controls);
+ if(/^6/.test(cl)&&evals.some(e=>Number(e.chapitre)===3&&norm(e.titre).includes('maree noire'))&&window.openSecondeChance){
+  const relevant=rows.filter(r=>r.excluded||evals.some(e=>String(e.id)===r.evId&&Number(e.chapitre)===3&&norm(e.titre).includes('maree noire')));
+  btn(controls,'Seconde chance — évaluation numérique /20',()=>window.openSecondeChance({panel,rows:relevant,names,cl,evals,
+   store:payload=>store('seconde:'+cl,payload),
+   load:async()=>{const r=await db().select('payload').eq('group_key',group).eq('scope','seconde:'+cl).maybeSingle();if(r.error)throw Error(r.error.message);return r.data?.payload||null;}
+  }));
+ }
  const view=node('div');panel.append(view);
  if(/^6/.test(cl)&&evals.some(e=>Number(e.chapitre)===3&&norm(e.titre).includes('maree noire'))&&window.openRemediationScan){
   const scanRows=rows.filter(r=>r.excluded||evals.some(e=>String(e.id)===r.evId&&Number(e.chapitre)===3&&norm(e.titre).includes('maree noire')));
