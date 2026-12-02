@@ -1423,9 +1423,24 @@ function observeRichImage(img){
 
 document.addEventListener("click",e=>{
   const img=e.target.closest?.(".rich-editor img");
-  if(img){selectedRichImage=img;observeRichImage(img);showRichImageHandle();}
+  if(img){selectedRichImage=img;observeRichImage(img);img.focus({preventScroll:true});showRichImageHandle();}
   else if(!e.target.closest?.(".rich-image-handle")){selectedRichImage=null;hideRichImageHandle();}
 });
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Delete"&&e.key!=="Backspace")return;
+  const img=selectedRichImage;
+  if(!img||!img.isConnected||document.activeElement!==img||movingRichImage||resizingRichImage)return;
+  const editor=img.closest(".rich-editor");
+  if(!editor)return;
+  e.preventDefault();
+  e.stopPropagation();
+  selectedRichImage=null;
+  hideRichImageHandle();
+  img.remove();
+  updateRichEditorFloatingHeight(editor);
+  editor.focus({preventScroll:true});
+  scheduleAutosave();
+},true);
 let richImageHandle=null,resizingRichImage=null,richResizeStart=null;
 function showRichImageHandle(){
   if(!selectedRichImage||!selectedRichImage.isConnected){hideRichImageHandle();return;}
