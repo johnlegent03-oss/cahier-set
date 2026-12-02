@@ -22,6 +22,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 .rem-steps{display:flex;gap:5px;margin:12px 0 20px}.rem-steps span{flex:1;background:#edf0e9;border-radius:8px;padding:8px 4px;font-size:12px;text-align:center}.rem-steps .current{background:var(--green);color:white;font-weight:700}.rem-choice{display:block;width:100%;margin:8px 0;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.rem-choice.selected{border:2px solid var(--green);background:var(--pale);font-weight:600}.rem-choice:disabled{cursor:default}.rem-score{font-size:36px;font-weight:800;color:var(--green)}details summary{cursor:pointer;color:var(--green)}
 .rem-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rem-filter{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px;min-width:0}.rem-filter select{width:100%;min-width:0;padding:10px 6px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-weight:400}.rem-chapter{border-top:1px solid var(--line);padding:12px 0}.rem-chapter summary{font-weight:700;color:var(--green)}.rem-chapter .progress-row{margin-top:8px}
 .rem-number-label{display:flex;flex-direction:column;gap:8px;font-weight:600;margin:12px 0}.rem-number-label input{width:min(180px,75%);padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)}.rem-visual{display:block;width:min(100%,240px);margin:12px auto;background:#fff;border-radius:12px}.rem-table-wrap{overflow:auto}.rem-table{border-collapse:collapse;width:100%;margin:12px 0}.rem-table th,.rem-table td{border:1px solid var(--line);padding:8px;text-align:center}.rem-table th{background:var(--pale)}.rem-table caption{font-weight:600;padding:6px}.action:disabled{opacity:.55;cursor:default}
+.rem-graph{margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.rem-graph figcaption{text-align:center;font-size:13px;font-weight:600;padding:5px}.rem-graph svg{display:block;width:100%;max-width:540px;margin:auto}
 </style></head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mon cahier · mes progrès · mes entraînements</p></div></div></header>
 <main id="app"><section class="panel"><p class="muted">Vérification de ton accès…</p></section></main>
@@ -162,7 +163,7 @@ function recommendedPacks(bank,classe,diagnostic){
   for(const x of diagnostic){
    const weak=x.latest.value<2.5;
    const contextOK=!p.context?.length||p.context.some(m=>normRem(x.latest.title).includes(m));
-   if(p.type==='Compétences'&&contextOK&&weak&&p.match.some(m=>normRem(x.name).includes(m)))reasons.push(x.name);
+   if(p.type!=='Connaissances'&&contextOK&&weak&&p.match.some(m=>normRem(x.name).includes(m)))reasons.push(x.name);
    for(const d of x.missed||[]){
     const indicator=normRem(d.label);
     if(p.match.some(m=>indicator.includes(m))&&contextOK)reasons.push(d.label);
@@ -194,6 +195,16 @@ function remVisual(q){
   const y=n=>190-150*n/max,fy=y(value);
   let ticks='';for(let n=0;n<=max;n+=step){const major=Math.round(n/step)%5===0;ticks+='<line x1="'+(major?55:65)+'" x2="85" y1="'+y(n)+'" y2="'+y(n)+'" stroke="#304b37" stroke-width="1.5"/>'+(major?'<text x="49" y="'+(y(n)+4)+'" text-anchor="end" font-size="12" fill="#304b37">'+n+'</text>':'');}
   return '<svg class="rem-visual" viewBox="0 0 170 220" role="img" aria-label="Éprouvette graduée en millilitres, avec liquide bleu"><path d="M85 28 V190 Q85 195 91 195 H121 Q127 195 127 190 V28" fill="#fff" stroke="#304b37" stroke-width="2"/><path d="M86 '+(fy-5)+' Q106 '+(fy+5)+' 126 '+(fy-5)+' V189 H86 Z" fill="#8ecae6"/><path d="M86 '+(fy-5)+' Q106 '+(fy+5)+' 126 '+(fy-5)+'" fill="none" stroke="#226b9b" stroke-width="2"/>'+ticks+'<text x="40" y="24" font-size="12" fill="#304b37">mL</text><path d="M72 201 H140" stroke="#304b37" stroke-width="4"/></svg>';
+ }
+ if(v.kind==='graph'&&Array.isArray(v.points)&&v.points.length>=2){
+ const pts=v.points.map(p=>[Number(p[0]),Number(p[1])]),xmin=Number(v.xmin??0),xmax=Number(v.xmax),ymin=Number(v.ymin),ymax=Number(v.ymax),xs=Number(v.xstep),ys=Number(v.ystep);
+ if(![xmin,xmax,ymin,ymax,xs,ys,...pts.flat()].every(Number.isFinite)||xmax<=xmin||ymax<=ymin||xs<=0||ys<=0||(xmax-xmin)/xs>20||(ymax-ymin)/ys>20||pts.some(p=>p[0]<xmin||p[0]>xmax||p[1]<ymin||p[1]>ymax))return '';
+ const X=n=>55+270*(n-xmin)/(xmax-xmin),Y=n=>200-166*(n-ymin)/(ymax-ymin);
+ let grid='';
+ for(let i=0;i<=(xmax-xmin)/xs+1e-8;i++){const n=xmin+i*xs;grid+='<line x1="'+X(n)+'" y1="34" x2="'+X(n)+'" y2="200" stroke="#d7e2dc"/><text x="'+X(n)+'" y="215" text-anchor="middle" font-size="11">'+esc(+n.toFixed(5))+'</text>';}
+ for(let i=0;i<=(ymax-ymin)/ys+1e-8;i++){const n=ymin+i*ys;grid+='<line x1="55" y1="'+Y(n)+'" x2="325" y2="'+Y(n)+'" stroke="#d7e2dc"/><text x="48" y="'+(Y(n)+4)+'" text-anchor="end" font-size="11">'+esc(+n.toFixed(5))+'</text>';}
+ const dots=pts.map(p=>'<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="3" fill="#226b9b"/>').join('');
+ return '<figure class="rem-graph"><figcaption>'+esc(v.caption||'Mesures expérimentales')+'</figcaption><svg viewBox="0 0 350 245" role="img" aria-label="'+esc(v.caption||'Graphique de mesures')+'" xmlns="http://www.w3.org/2000/svg"><g fill="#304b37"><text x="8" y="18" font-size="12" font-weight="600">'+esc(v.ylabel||'Température (°C)')+'</text>'+grid+'<path d="M55 34 V200 H325" stroke="#304b37" stroke-width="1.5" fill="none"/><text x="325" y="237" text-anchor="end" font-size="12" font-weight="600">'+esc(v.xlabel||'Temps (min)')+'</text><polyline points="'+pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')+'" fill="none" stroke="#226b9b" stroke-width="2.5"/>'+dots+'</g></svg></figure>';
  }
  if(v.kind==='table'&&Array.isArray(v.rows))return '<div class="rem-table-wrap"><table class="rem-table"><caption>'+esc(v.caption||'Mesures')+'</caption><tbody>'+v.rows.map((row,i)=>'<tr>'+row.map((cell,j)=>{const t=i===0||j===0?'th':'td';return '<'+t+'>'+esc(cell)+'</'+t+'>';}).join('')+'</tr>').join('')+'</tbody></table></div>';
  return '';
