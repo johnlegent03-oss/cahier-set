@@ -1,4 +1,4 @@
-/* Banque de remédiation V3 — exercices publics, aucune donnée élève. */
+/* Banque de remédiation V4 — exercices publics, aucune donnée élève. */
 window.REMEDIATION_BANK = [
   {
     "id": "6-conversions",
@@ -3146,6 +3146,1231 @@ window.REMEDIATION_BANK = [
         ],
         "answer": 0,
         "explanation": "Les volumes diffèrent : la comparaison directe des masses ne permet pas de déduire la superposition."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-miscible",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances",
+    "chapter": "Mélanges et transformations",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Découvrir",
+    "title": "Distinguer mélanges homogènes et hétérogènes",
+    "match": [
+      "homogene",
+      "heterogene",
+      "miscib",
+      "melange"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Un mélange est homogène à l'œil nu si l'on ne distingue pas ses constituants. Deux liquides miscibles se mélangent en une seule phase.",
+    "guided": {
+      "prompt": "Après agitation, l'eau et le sirop forment un liquide d'aspect uniforme. Comment qualifier ce mélange ?",
+      "choices": [
+        "Homogène",
+        "Hétérogène",
+        "Corps pur"
+      ],
+      "answer": 0,
+      "explanation": "On ne distingue pas ses constituants à l'œil nu."
+    },
+    "checks": [
+      {
+        "prompt": "De l'eau et de l'huile forment deux couches après repos. Comment qualifier ces liquides ?",
+        "choices": [
+          "Non miscibles",
+          "Miscibles",
+          "Solubles l'un dans l'autre en toutes proportions"
+        ],
+        "answer": 0,
+        "explanation": "Deux couches persistent après repos."
+      },
+      {
+        "format": "multi",
+        "prompt": "Sélectionne les mélanges homogènes à l'œil nu.",
+        "choices": [
+          "Eau salée limpide",
+          "Eau et sable",
+          "Eau sucrée limpide",
+          "Eau et huile au repos"
+        ],
+        "answer": [
+          0,
+          2
+        ],
+        "explanation": "L'eau salée et l'eau sucrée limpides présentent une seule phase visible."
+      },
+      {
+        "prompt": "Une eau boueuse laisse voir des particules. Comment qualifier ce mélange ?",
+        "choices": [
+          "Hétérogène",
+          "Homogène",
+          "Corps pur"
+        ],
+        "answer": 0,
+        "explanation": "Plusieurs constituants sont visibles."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-soluble",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances",
+    "chapter": "Mélanges et transformations",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "title": "Comprendre dissolution et saturation",
+    "match": [
+      "soluble",
+      "insoluble",
+      "dissol",
+      "solvant",
+      "solut",
+      "satur"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Un soluté se dissout dans un solvant. À une température donnée, une quantité maximale peut se dissoudre ; au-delà, du solide reste visible.",
+    "guided": {
+      "prompt": "On dissout du sucre dans l'eau. Quel est le solvant ?",
+      "choices": [
+        "L'eau",
+        "Le sucre",
+        "L'air"
+      ],
+      "answer": 0,
+      "explanation": "Le solvant est le liquide dans lequel se dissout le soluté."
+    },
+    "checks": [
+      {
+        "prompt": "On ajoute du sel jusqu'à ce qu'il reste des grains malgré une agitation prolongée. Que peut-on en déduire à cette température ?",
+        "choices": [
+          "La solution a atteint sa limite de dissolution",
+          "Le sel a fondu",
+          "L'eau s'est solidifiée"
+        ],
+        "answer": 0,
+        "explanation": "Du solide persiste lorsque la solution est saturée."
+      },
+      {
+        "prompt": "Après dissolution de 5 g de sucre, le liquide est limpide. Où est le sucre ?",
+        "choices": [
+          "Il est toujours présent dans la solution",
+          "Il a disparu de la matière",
+          "Il est devenu de l'eau"
+        ],
+        "answer": 0,
+        "explanation": "La dissolution ne fait pas disparaître le soluté."
+      },
+      {
+        "prompt": "Le sable ne se dissout pas dans l'eau dans les conditions de l'expérience. Comment le qualifier ?",
+        "choices": [
+          "Insoluble dans l'eau dans ces conditions",
+          "Miscible à l'eau",
+          "Solvant de l'eau"
+        ],
+        "answer": 0,
+        "explanation": "Les grains demeurent solides."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-physical",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances",
+    "chapter": "Mélanges et transformations",
+    "skill": "Maîtriser les connaissances",
+    "difficulty": "Consolider",
+    "title": "Distinguer transformation physique et chimique",
+    "match": [
+      "physique",
+      "chimique",
+      "transformation",
+      "nouvelle substance"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Une transformation physique ne crée pas de nouvelle substance. Une transformation chimique transforme des substances en d'autres substances.",
+    "guided": {
+      "prompt": "Un glaçon fond. Quelle transformation observe-t-on ?",
+      "choices": [
+        "Physique",
+        "Chimique",
+        "Aucune transformation de l'état"
+      ],
+      "answer": 0,
+      "explanation": "L'eau reste la même substance."
+    },
+    "checks": [
+      {
+        "prompt": "Du fer se transforme progressivement en rouille en présence d'eau et de dioxygène. Quelle transformation ?",
+        "choices": [
+          "Chimique",
+          "Fusion",
+          "Dissolution sans nouvelle substance"
+        ],
+        "answer": 0,
+        "explanation": "La rouille correspond à de nouvelles substances."
+      },
+      {
+        "prompt": "De l'eau liquide s'évapore. Quelle affirmation est correcte ?",
+        "choices": [
+          "L'eau reste de l'eau, sous forme gazeuse",
+          "L'eau devient du dioxygène",
+          "L'eau cesse d'exister"
+        ],
+        "answer": 0,
+        "explanation": "Un changement d'état conserve la nature de la substance."
+      },
+      {
+        "prompt": "Une expérience établit que du dioxyde de carbone est formé à partir de vinaigre et de bicarbonate. Quel type de transformation ?",
+        "choices": [
+          "Chimique",
+          "Solidification",
+          "Simple filtration"
+        ],
+        "answer": 0,
+        "explanation": "Un nouveau produit est formé."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-graph-read",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Lire et interpréter un graphique",
+    "difficulty": "Consolider",
+    "title": "Lire des températures sur un graphique",
+    "match": [
+      "graphique",
+      "courbe",
+      "temperature",
+      "axe",
+      "lecture",
+      "palier"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Repère le temps sur l'axe horizontal. Rejoins la courbe puis lis la température sur l'axe vertical. Indique toujours l'unité.",
+    "guided": {
+      "format": "number",
+      "prompt": "Quelle température est mesurée à 2 minutes ?",
+      "answer": -4,
+      "unit": "°C",
+      "explanation": "À 2 min, le point de la courbe se situe à −4 °C.",
+      "visual": {
+        "kind": "graph",
+        "points": [
+          [
+            0,
+            -8
+          ],
+          [
+            2,
+            -4
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            8,
+            0
+          ],
+          [
+            10,
+            4
+          ],
+          [
+            12,
+            8
+          ]
+        ],
+        "ymin": -8,
+        "ymax": 8,
+        "ystep": 2,
+        "xmin": 0,
+        "xmax": 12,
+        "xstep": 2,
+        "caption": "Chauffage d'un échantillon de glace pure"
+      }
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Quelle est la température à 10 minutes ?",
+        "answer": 4,
+        "unit": "°C",
+        "explanation": "À 10 min, la température est de 4 °C.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              -8
+            ],
+            [
+              2,
+              -4
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              10,
+              4
+            ],
+            [
+              12,
+              8
+            ]
+          ],
+          "ymin": -8,
+          "ymax": 8,
+          "ystep": 2,
+          "xmin": 0,
+          "xmax": 12,
+          "xstep": 2,
+          "caption": "Chauffage d'un échantillon de glace pure"
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "Quelle température est mesurée à 4 minutes ?",
+        "answer": 4,
+        "unit": "°C",
+        "explanation": "Le point de la courbe à 4 min indique 4 °C.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              12
+            ],
+            [
+              2,
+              8
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              12,
+              -4
+            ]
+          ],
+          "ymin": -4,
+          "ymax": 12,
+          "ystep": 2,
+          "xmin": 0,
+          "xmax": 12,
+          "xstep": 2,
+          "caption": "Refroidissement d'un échantillon d'eau pure"
+        }
+      },
+      {
+        "format": "number",
+        "prompt": "De combien la température augmente-t-elle entre 2 et 8 minutes ?",
+        "answer": 12,
+        "unit": "°C",
+        "explanation": "32 − 20 = 12 °C.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              16
+            ],
+            [
+              2,
+              20
+            ],
+            [
+              4,
+              24
+            ],
+            [
+              6,
+              28
+            ],
+            [
+              8,
+              32
+            ]
+          ],
+          "ymin": 16,
+          "ymax": 32,
+          "ystep": 4,
+          "xmin": 0,
+          "xmax": 8,
+          "xstep": 2,
+          "caption": "Chauffage d'un liquide"
+        }
+      }
+    ]
+  },
+  {
+    "id": "6-mt-thermometer",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Utiliser les instruments de mesure",
+    "difficulty": "Découvrir",
+    "title": "Mesurer une température correctement",
+    "match": [
+      "thermometre",
+      "temperature",
+      "instrument",
+      "mesur"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Un thermomètre doit mesurer la température de l'échantillon et non celle du récipient. Attends que l'indication se stabilise et relève la valeur avec son unité.",
+    "guided": {
+      "format": "multi",
+      "prompt": "Sélectionne deux bonnes pratiques avec une sonde lors du chauffage de l'eau.",
+      "choices": [
+        "Plonger l'extrémité sensible dans l'eau",
+        "Attendre la stabilisation",
+        "Plaquer la sonde contre la plaque chauffante",
+        "Lire une masse en grammes"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "explanation": "La sonde doit mesurer le liquide et donner une valeur stable."
+    },
+    "checks": [
+      {
+        "prompt": "Quel instrument mesure la température de la glace ?",
+        "choices": [
+          "Un thermomètre",
+          "Une balance",
+          "Une éprouvette seule"
+        ],
+        "answer": 0,
+        "explanation": "Le thermomètre mesure la température."
+      },
+      {
+        "prompt": "L'appareil indique −3,5 °C. Que doit-on noter ?",
+        "choices": [
+          "−3,5 °C",
+          "3,5 g",
+          "−35 °C"
+        ],
+        "answer": 0,
+        "explanation": "Il faut conserver le signe, la valeur et l'unité."
+      },
+      {
+        "format": "sequence",
+        "prompt": "Ordonne les étapes d'une mesure de température d'un liquide.",
+        "choices": [
+          "Noter la température et son unité",
+          "Placer la sonde dans le liquide sans toucher le fond",
+          "Attendre que la valeur se stabilise"
+        ],
+        "answer": [
+          1,
+          2,
+          0
+        ],
+        "explanation": "Positionner, attendre puis relever."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-hypothesis",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Formuler une hypothèse",
+    "difficulty": "Consolider",
+    "title": "Proposer une hypothèse testable sur la fusion",
+    "match": [
+      "hypothese",
+      "suppos",
+      "testable",
+      "fusion",
+      "billy"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Une hypothèse est une réponse possible à un problème scientifique. Elle doit pouvoir être vérifiée par une mesure ou une observation.",
+    "guided": {
+      "prompt": "On étudie l'influence de la température ambiante sur la fusion d'un glaçon. Quelle hypothèse convient ?",
+      "choices": [
+        "Le glaçon fond plus rapidement dans un environnement plus chaud.",
+        "Je prends deux béchers.",
+        "La glace est un solide."
+      ],
+      "answer": 0,
+      "explanation": "Cette proposition peut être vérifiée en comparant des durées de fusion."
+    },
+    "checks": [
+      {
+        "prompt": "On cherche si la masse change lors de la fusion dans un récipient fermé. Quelle hypothèse est testable ?",
+        "choices": [
+          "La masse reste identique avant et après fusion.",
+          "Je branche la balance.",
+          "Le glaçon est froid."
+        ],
+        "answer": 0,
+        "explanation": "On peut peser le système avant et après."
+      },
+      {
+        "prompt": "On cherche si l'agitation change la vitesse de dissolution du sucre. Quelle hypothèse répond au problème ?",
+        "choices": [
+          "Le sucre se dissout plus rapidement lorsque l'eau est agitée.",
+          "Le sucre est blanc.",
+          "Je mesure la température de l'air."
+        ],
+        "answer": 0,
+        "explanation": "On peut comparer les durées de dissolution."
+      },
+      {
+        "prompt": "On étudie si le sel se dissout dans l'huile. Quelle hypothèse est testable ?",
+        "choices": [
+          "Le sel reste solide dans l'huile après agitation.",
+          "L'huile est dans un verre.",
+          "Je nettoie le matériel."
+        ],
+        "answer": 0,
+        "explanation": "Une observation après agitation permet de tester cette proposition."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-protocol",
+    "levels": [
+      "6"
+    ],
+    "type": "Compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Concevoir un protocole",
+    "difficulty": "Consolider",
+    "title": "Préparer une expérience comparative",
+    "match": [
+      "protocole",
+      "concevoir",
+      "temoin",
+      "variable",
+      "experience",
+      "billy"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Pour tester l'effet d'un facteur, on modifie uniquement ce facteur et on mesure la même grandeur dans les deux situations.",
+    "guided": {
+      "format": "multi",
+      "prompt": "On compare la vitesse de fusion à deux températures ambiantes. Quelles conditions doivent rester identiques ?",
+      "choices": [
+        "La masse initiale des glaçons",
+        "La forme des glaçons",
+        "La température ambiante",
+        "Le type de récipient"
+      ],
+      "answer": [
+        0,
+        1,
+        3
+      ],
+      "explanation": "La température ambiante est le facteur testé ; les autres conditions restent identiques."
+    },
+    "checks": [
+      {
+        "prompt": "Quel résultat relever pour comparer les vitesses de dissolution de deux quantités identiques de sucre ?",
+        "choices": [
+          "La durée nécessaire à la dissolution complète",
+          "La couleur de la table",
+          "La masse du thermomètre"
+        ],
+        "answer": 0,
+        "explanation": "La durée permet la comparaison."
+      },
+      {
+        "format": "sequence",
+        "prompt": "Ordonne les étapes pour vérifier si un solide se dissout dans l'eau.",
+        "choices": [
+          "Observer si du solide reste après agitation",
+          "Verser un volume d'eau dans un bécher",
+          "Ajouter une petite quantité de solide",
+          "Agiter"
+        ],
+        "answer": [
+          1,
+          2,
+          3,
+          0
+        ],
+        "explanation": "Préparer, ajouter, agiter, observer."
+      },
+      {
+        "prompt": "Pour tester l'effet de l'agitation sur la dissolution, quelles conditions choisir ?",
+        "choices": [
+          "Deux mêmes quantités de sucre, mêmes volumes et températures d'eau, un seul mélange agité",
+          "Deux mélanges de températures et quantités différentes",
+          "Deux mélanges agités de la même façon"
+        ],
+        "answer": 0,
+        "explanation": "Seule l'agitation doit varier."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-plateau",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Interpréter et conclure",
+    "difficulty": "Approfondir",
+    "title": "Interpréter le palier de fusion et de solidification",
+    "match": [
+      "palier",
+      "fusion",
+      "solidification",
+      "temperature",
+      "graphique",
+      "conclu",
+      "interpret"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Pour de l'eau pure à pression atmosphérique usuelle, la température reste voisine de 0 °C pendant la coexistence de l'eau liquide et de la glace.",
+    "guided": {
+      "prompt": "Entre 4 et 8 min, comment évolue la température ?",
+      "choices": [
+        "Elle reste constante à 0 °C",
+        "Elle augmente de 4 °C",
+        "Elle diminue de 8 °C"
+      ],
+      "answer": 0,
+      "explanation": "La courbe est horizontale à 0 °C.",
+      "visual": {
+        "kind": "graph",
+        "points": [
+          [
+            0,
+            -8
+          ],
+          [
+            2,
+            -4
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            8,
+            0
+          ],
+          [
+            10,
+            4
+          ],
+          [
+            12,
+            8
+          ]
+        ],
+        "ymin": -8,
+        "ymax": 8,
+        "ystep": 2,
+        "xmin": 0,
+        "xmax": 12,
+        "xstep": 2,
+        "caption": "Chauffage d'un échantillon de glace pure"
+      }
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Combien de temps dure le palier observé sur ce graphique ?",
+        "answer": 4,
+        "unit": "min",
+        "explanation": "Le palier va de 6 à 10 min, soit 4 min.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              12
+            ],
+            [
+              2,
+              8
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              10,
+              0
+            ],
+            [
+              12,
+              -4
+            ]
+          ],
+          "ymin": -4,
+          "ymax": 12,
+          "ystep": 2,
+          "xmin": 0,
+          "xmax": 12,
+          "xstep": 2,
+          "caption": "Refroidissement d'un échantillon d'eau pure"
+        }
+      },
+      {
+        "prompt": "Pendant le palier du chauffage de glace pure, quels états de l'eau coexistent ?",
+        "choices": [
+          "Solide et liquide",
+          "Liquide et gazeux uniquement",
+          "Gazeux uniquement"
+        ],
+        "answer": 0,
+        "explanation": "La glace et l'eau liquide coexistent durant la fusion.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              -8
+            ],
+            [
+              2,
+              -4
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              10,
+              4
+            ],
+            [
+              12,
+              8
+            ]
+          ],
+          "ymin": -8,
+          "ymax": 8,
+          "ystep": 2,
+          "xmin": 0,
+          "xmax": 12,
+          "xstep": 2,
+          "caption": "Chauffage d'un échantillon de glace pure"
+        }
+      },
+      {
+        "prompt": "Ce graphique montre-t-il un palier de changement d'état ?",
+        "choices": [
+          "Non, la température augmente continuellement sur les mesures",
+          "Oui, à 24 °C",
+          "Oui, de 0 à 8 min"
+        ],
+        "answer": 0,
+        "explanation": "Aucun segment horizontal n'apparaît.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              16
+            ],
+            [
+              2,
+              20
+            ],
+            [
+              4,
+              24
+            ],
+            [
+              6,
+              28
+            ],
+            [
+              8,
+              32
+            ]
+          ],
+          "ymin": 16,
+          "ymax": 32,
+          "ystep": 4,
+          "xmin": 0,
+          "xmax": 8,
+          "xstep": 2,
+          "caption": "Chauffage d'un liquide"
+        }
+      }
+    ]
+  },
+  {
+    "id": "6-mt-mass",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Mettre en lien",
+    "difficulty": "Consolider",
+    "title": "Vérifier la conservation de la masse",
+    "match": [
+      "conservation",
+      "masse",
+      "dissol",
+      "fusion",
+      "calcul"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Dans un système fermé, la masse totale se conserve lors d'une transformation physique ou chimique. On doit prendre en compte toutes les substances.",
+    "guided": {
+      "format": "number",
+      "prompt": "Dans un flacon fermé, on dissout 8 g de sel dans 92 g d'eau. Quelle masse a la solution ?",
+      "answer": 100,
+      "unit": "g",
+      "explanation": "8 + 92 = 100 g."
+    },
+    "checks": [
+      {
+        "format": "number",
+        "prompt": "Une boîte fermée contient 65 g de glace. Toute la glace fond sans fuite. Quelle masse d'eau obtient-on ?",
+        "answer": 65,
+        "unit": "g",
+        "explanation": "La fusion conserve la masse de l'eau."
+      },
+      {
+        "format": "number",
+        "prompt": "Un récipient fermé vide pèse 40 g. On ajoute 15 g de sucre et 80 g d'eau. Quelle masse totale après dissolution ?",
+        "answer": 135,
+        "unit": "g",
+        "explanation": "40 + 15 + 80 = 135 g."
+      },
+      {
+        "prompt": "Un bécher ouvert contenant de l'eau est chauffé. Sa masse diminue. Quelle interprétation est adaptée ?",
+        "choices": [
+          "Une partie de l'eau s'échappe sous forme de vapeur",
+          "La matière est détruite",
+          "La balance mesure une température"
+        ],
+        "answer": 0,
+        "explanation": "La masse du système ouvert peut diminuer si de la matière en sort."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-separation",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Concevoir un protocole",
+    "difficulty": "Approfondir",
+    "title": "Choisir une méthode de séparation",
+    "match": [
+      "filtr",
+      "decant",
+      "evapor",
+      "separ",
+      "protocole"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "La filtration retient les solides non dissous ; la décantation sépare par repos certaines phases ; l'évaporation du solvant peut permettre de récupérer un soluté non volatil.",
+    "guided": {
+      "prompt": "On veut récupérer du sable mélangé à de l'eau. Quelle méthode est adaptée ?",
+      "choices": [
+        "Filtration",
+        "Dissolution du sable supposée",
+        "Fusion de l'eau"
+      ],
+      "answer": 0,
+      "explanation": "Le filtre retient les grains de sable."
+    },
+    "checks": [
+      {
+        "format": "sequence",
+        "prompt": "On veut récupérer le sel d'un mélange d'eau, de sel dissous et de sable. Ordonne les étapes.",
+        "choices": [
+          "Laisser l'eau du filtrat s'évaporer",
+          "Filtrer le mélange pour retenir le sable",
+          "Récupérer le sel solide restant"
+        ],
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "explanation": "Le sable est séparé d'abord ; l'évaporation permet de récupérer le sel."
+      },
+      {
+        "prompt": "Après repos, de l'huile surnage sur l'eau. Quel matériel peut faciliter la séparation des deux liquides ?",
+        "choices": [
+          "Une ampoule à décanter",
+          "Un filtre en papier seul",
+          "Un thermomètre"
+        ],
+        "answer": 0,
+        "explanation": "L'ampoule permet de recueillir séparément les phases."
+      },
+      {
+        "prompt": "On veut rendre une eau boueuse limpide mais le sel dissous doit rester dans l'eau. Quelle méthode convient ?",
+        "choices": [
+          "Filtration des particules de boue",
+          "Évaporation totale de l'eau",
+          "Solidification complète"
+        ],
+        "answer": 0,
+        "explanation": "Le sel dissous traverse un filtre ordinaire avec l'eau."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-water-cycle",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Modéliser",
+    "difficulty": "Consolider",
+    "title": "Relier les changements d'état au cycle de l'eau",
+    "match": [
+      "cycle",
+      "eau",
+      "evapor",
+      "vaporis",
+      "liquef",
+      "condens",
+      "nuage"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "L'eau peut s'évaporer, se liquéfier en gouttelettes et se solidifier. Le cycle de l'eau comprend aussi des déplacements sans changement d'état.",
+    "guided": {
+      "format": "sequence",
+      "prompt": "Ordonne cette succession d'événements à partir de l'eau d'un lac.",
+      "choices": [
+        "La vapeur d'eau se refroidit et forme des gouttelettes",
+        "L'eau liquide s'évapore",
+        "Des gouttes tombent sous forme de pluie"
+      ],
+      "answer": [
+        1,
+        0,
+        2
+      ],
+      "explanation": "Vaporisation, liquéfaction puis précipitation."
+    },
+    "checks": [
+      {
+        "prompt": "La vapeur d'eau forme des gouttelettes dans un nuage. Quel changement d'état ?",
+        "choices": [
+          "Liquéfaction",
+          "Fusion",
+          "Solidification de toute la vapeur"
+        ],
+        "answer": 0,
+        "explanation": "La vapeur devient liquide."
+      },
+      {
+        "prompt": "La neige fond et rejoint une rivière. Quel changement d'état a lieu ?",
+        "choices": [
+          "Fusion",
+          "Vaporisation",
+          "Liquéfaction"
+        ],
+        "answer": 0,
+        "explanation": "La glace solide devient liquide."
+      },
+      {
+        "format": "multi",
+        "prompt": "Sélectionne les phénomènes qui correspondent ici à un changement d'état.",
+        "choices": [
+          "Évaporation de l'eau d'un lac",
+          "Écoulement de l'eau liquide dans une rivière",
+          "Formation de gouttelettes à partir de vapeur d'eau",
+          "Infiltration de l'eau liquide dans le sol"
+        ],
+        "answer": [
+          0,
+          2
+        ],
+        "explanation": "Les deux autres phénomènes sont des déplacements d'eau liquide."
+      }
+    ]
+  },
+  {
+    "id": "6-mt-reason",
+    "levels": [
+      "6"
+    ],
+    "type": "Connaissances et compétences",
+    "chapter": "Mélanges et transformations",
+    "skill": "Rédiger un texte explicatif",
+    "difficulty": "Approfondir",
+    "title": "Construire une explication à partir d'une expérience",
+    "match": [
+      "texte explicatif",
+      "argument",
+      "justif",
+      "raisonn",
+      "conclu",
+      "interpret",
+      "billy",
+      "fusion"
+    ],
+    "context": [
+      "melange",
+      "transformation",
+      "fusion",
+      "solidification",
+      "dissolution",
+      "billy",
+      "glace"
+    ],
+    "memo": "Un raisonnement scientifique part d'observations précises, les met en relation avec le problème, puis formule une conclusion limitée à ce que l'expérience permet d'affirmer.",
+    "guided": {
+      "format": "sequence",
+      "prompt": "Organise le raisonnement à partir de deux glaçons identiques placés dans des conditions identiques sauf la température ambiante.",
+      "choices": [
+        "On en déduit que, dans cette expérience, une température ambiante plus élevée accélère la fusion.",
+        "À 10 °C le glaçon fond en 18 min, contre 7 min à 25 °C.",
+        "La durée de fusion est donc plus courte à 25 °C."
+      ],
+      "answer": [
+        1,
+        2,
+        0
+      ],
+      "explanation": "Données, comparaison, conclusion."
+    },
+    "checks": [
+      {
+        "format": "multi",
+        "prompt": "Deux béchers identiques contiennent 100 mL d'eau à la même température et 5 g de sucre. Le premier est agité : dissolution en 20 s ; le second ne l'est pas : 90 s. Sélectionne les deux affirmations utiles pour justifier l'effet de l'agitation.",
+        "choices": [
+          "Le sucre se dissout en 20 s avec agitation contre 90 s sans agitation.",
+          "L'agitation est associée à une durée de dissolution plus courte dans cette expérience.",
+          "L'eau disparaît en 20 s.",
+          "L'agitation augmente nécessairement la quantité maximale de sucre dissous."
+        ],
+        "answer": [
+          0,
+          1
+        ],
+        "explanation": "Les durées mesurées justifient un effet sur la vitesse, pas sur la solubilité maximale."
+      },
+      {
+        "format": "sequence",
+        "prompt": "Reconstitue une explication de la conservation de la masse lors de la fusion.",
+        "choices": [
+          "Je constate que la masse totale est identique avant et après.",
+          "La balance indique 125 g avant et 125 g après fusion dans le récipient fermé.",
+          "J'en déduis que la fusion conserve la masse dans cette expérience."
+        ],
+        "answer": [
+          1,
+          0,
+          2
+        ],
+        "explanation": "Les mesures permettent le constat, puis la conclusion."
+      },
+      {
+        "prompt": "Un élève affirme que la température augmente pendant toute la fusion de la glace. Quelle réponse est étayée par ce graphique ?",
+        "choices": [
+          "Entre 4 et 8 min, la température reste à 0 °C : elle n'augmente donc pas pendant ce palier.",
+          "La glace fond forcément à 8 °C.",
+          "La température ne change jamais pendant le chauffage."
+        ],
+        "answer": 0,
+        "explanation": "Le graphique montre un palier de 4 à 8 min à 0 °C.",
+        "visual": {
+          "kind": "graph",
+          "points": [
+            [
+              0,
+              -8
+            ],
+            [
+              2,
+              -4
+            ],
+            [
+              4,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              8,
+              0
+            ],
+            [
+              10,
+              4
+            ],
+            [
+              12,
+              8
+            ]
+          ],
+          "ymin": -8,
+          "ymax": 8,
+          "ystep": 2,
+          "xmin": 0,
+          "xmax": 12,
+          "xstep": 2,
+          "caption": "Chauffage d'un échantillon de glace pure"
+        }
       }
     ]
   }
