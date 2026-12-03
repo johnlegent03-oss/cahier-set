@@ -622,7 +622,7 @@ async function projectRitual(){
         body:has(#qmScanPanel.qm-scanning){overflow:hidden}
         .card:has(#qmScanPanel.qm-scanning){transform:none!important;overflow:visible!important}
         #qmScanPanel.qm-scanning{display:block;position:fixed;inset:0;width:100%;height:100%;height:100dvh;padding:0;overflow:hidden;background:#080d10;color:#fff;isolation:isolate;z-index:2147483640}
-        #qmScanPanel.qm-scanning #qmVideo{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none;object-fit:contain;z-index:0;border-radius:0!important;margin:0!important;background:#080d10!important}
+        #qmScanPanel.qm-scanning #qmVideo{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none;object-fit:cover;z-index:0;border-radius:0!important;margin:0!important;background:#080d10!important}
         #qmScanPanel.qm-scanning #qmScanTop{position:absolute;z-index:2;top:0;left:0;right:0;padding:max(12px,env(safe-area-inset-top)) 12px 12px;background:linear-gradient(#000d,transparent);display:grid;gap:6px;color:#fff}
         #qmScanPanel.qm-scanning #qmScanBottom{position:absolute;z-index:2;bottom:0;left:0;right:0;padding:14px 12px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000e 30%);display:grid;gap:8px;max-height:70%;overflow:auto}
         #qmScanPanel.qm-scanning #qmScanStatus{color:#e6edf0;text-align:center;font-size:14px;line-height:1.35;margin:0}
@@ -637,7 +637,7 @@ async function projectRitual(){
         #qmQuickFields{border:0;margin:0;padding:0;min-width:0}
         #qmQuickActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
         #qmQuickActions button{min-height:48px}
-        @media(max-width:600px){#qmQuickActions{grid-template-columns:1fr 1fr}#qmQuickScan{grid-column:1/-1;min-height:56px;font-size:18px}}
+        @media(max-width:600px){#qmQuickActions{grid-template-columns:1fr 1fr}#qmQuickScan{grid-column:1/-1;grid-row:1;min-height:56px;font-size:18px}}
         #qmScanPanel button{min-height:42px}
         #qmScanPanel .qm-answer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
         #qmScanPanel .qm-answer-grid select{padding:5px 2px;font-size:16px;min-height:40px}
@@ -651,6 +651,12 @@ async function projectRitual(){
          <h3 style="margin-top:0">Rituel du jour</h3>
          <fieldset id="qmQuickFields">
            <label>Classe<select id="qmQuickClass"><option value="">Chargement…</option></select></label>
+         <div style="border-top:1px solid #d5e4de;margin-top:16px;padding-top:12px">
+           <label>Reprendre une session<select id="qmQuickSession" disabled><option value="">Choisir une classe</option></select></label>
+           <div id="qmQuickActions"><button id="qmQuickPrint" type="button" disabled>Imprimer</button><button id="qmQuickProject" type="button" disabled>Projeter</button><button id="qmQuickScan" class="primary" type="button" disabled>📷 Scanner</button></div>
+           <p id="qmQuickMsg" class="muted" aria-live="polite">Choisis une classe.</p>
+         </div>
+           <div style="border-top:1px solid #d5e4de;margin-top:12px;padding-top:12px"><strong>Nouveau QCU</strong></div>
            <div style="margin:12px 0"><strong>Chapitres à réviser</strong><div id="qmQuickChapters" class="qmm-chapter-grid" style="margin-top:6px"></div></div>
            <div class="qmm-fields" style="grid-template-columns:minmax(85px,1fr) minmax(0,2fr)">
              <label>Sujets<input id="qmQuickCount" type="number" min="4" max="20" value="4"></label>
@@ -658,11 +664,7 @@ async function projectRitual(){
            </div>
            <button class="primary" id="qmQuickCreate" type="button" disabled style="width:100%;margin-top:12px;min-height:48px">Générer un nouveau QCU</button>
          </fieldset>
-         <div style="border-top:1px solid #d5e4de;margin-top:16px;padding-top:12px">
-           <label>Session à utiliser<select id="qmQuickSession" disabled><option value="">Choisir une classe</option></select></label>
-           <div id="qmQuickActions"><button id="qmQuickPrint" type="button" disabled>Imprimer</button><button id="qmQuickProject" type="button" disabled>Projeter</button><button id="qmQuickScan" class="primary" type="button" disabled>📷 Scanner</button></div>
-           <p id="qmQuickMsg" class="muted" aria-live="polite">Choisis une classe.</p>
-         </div>
+
        </section>
        <details id="qmAdvanced" style="margin-top:18px">
        <summary style="cursor:pointer;font-weight:700;padding:12px;border:1px solid #d5e4de;border-radius:10px;background:white">Gestion avancée · Banque, fiches, sessions et résultats</summary>
@@ -799,7 +801,7 @@ async function projectRitual(){
       </div>`;
     $("qmQuickClass").onchange=()=>{try{localStorage.setItem("qcu-quick-last:"+window.qcuMemoUserId,$("qmQuickClass").value);}catch{}quickLoadClass();};
     $("qmQuickChapters").onchange=quickButtons;
-    $("qmQuickSession").onchange=quickButtons;
+    $("qmQuickSession").onchange=()=>{const classe=$("qmQuickClass").value;try{localStorage.setItem("qcu-quick:"+window.qcuMemoUserId+":"+classe,JSON.stringify({...quickPrefs(classe),lastSession:$("qmQuickSession").value}));}catch{}quickButtons();};
     $("qmQuickCreate").onclick=quickCreate;
     $("qmQuickPrint").onclick=()=>quickActivate("print");
     $("qmQuickProject").onclick=()=>quickActivate("project");
@@ -1544,18 +1546,25 @@ async function projectRitual(){
     if(!camera || scanTimer!==null)return;
     scanTimer=setTimeout(runQrScan,delay);
   }
+  function visibleCameraFrame(video){
+    const vw=video.videoWidth,vh=video.videoHeight;
+    const box=video.getBoundingClientRect(),aspect=box.width>0&&box.height>0?box.width/box.height:vw/vh;
+    const w=Math.min(vw,Math.max(1,Math.round(vh*aspect))),h=Math.min(vh,Math.max(1,Math.round(vw/aspect)));
+    return {x:(vw-w)/2,y:(vh-h)/2,w,h};
+  }
   async function runQrScan(){
     scanTimer=null;
     const video=$("qmVideo");
     if(!camera || !video || !video.videoWidth)return scheduleQrScan(400);
     if(scanBusy || scanSaving || currentScan)return scheduleQrScan(400);
     try{
-      if(!scanCanvas || scanCanvas.width!==video.videoWidth || scanCanvas.height!==video.videoHeight){
+      const frame=visibleCameraFrame(video);
+      if(!scanCanvas || scanCanvas.width!==frame.w || scanCanvas.height!==frame.h){
         scanCanvas=document.createElement("canvas");
-        scanCanvas.width=video.videoWidth;scanCanvas.height=video.videoHeight;
+        scanCanvas.width=frame.w;scanCanvas.height=frame.h;
         scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
       }
-      scanContext.drawImage(video,0,0,scanCanvas.width,scanCanvas.height);
+      scanContext.drawImage(video,frame.x,frame.y,frame.w,frame.h,0,0,frame.w,frame.h);
       // Recherche légère sur la même image, sans lire les millions de pixels natifs à chaque passage.
       const w=scanCanvas.width,h=scanCanvas.height,ratio=Math.min(1,1280/Math.max(w,h));
       const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
@@ -1596,8 +1605,8 @@ async function projectRitual(){
     scanBusy=true;scanCandidate=null;
     try{
       await ensureJsQr();
-      const canvas=document.createElement("canvas");canvas.width=video.videoWidth;canvas.height=video.videoHeight;
-      const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,0,0);
+      const frame=visibleCameraFrame(video),canvas=document.createElement("canvas");canvas.width=frame.w;canvas.height=frame.h;
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(video,frame.x,frame.y,frame.w,frame.h,0,0,frame.w,frame.h);
       const image=ctx.getImageData(0,0,canvas.width,canvas.height);
       const {qr,sheet}=readQcuFrame(image);
       if(!qr?.data)throw Error("QR non détecté. Cadre la fiche entière, QR code et tableau compris.");
