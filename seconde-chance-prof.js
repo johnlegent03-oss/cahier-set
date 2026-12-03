@@ -43,7 +43,7 @@ function recover(original,result){
   if(!g||!Number.isFinite(d.earned)||!Number.isFinite(d.max)||d.max<0||d.earned<0||d.earned>d.max+1e-7)throw Error('Résultat numérique incompatible.');
   g.second+=d.earned;g.secondMax+=d.max;
  }
- if(groups.some(g=>Math.abs(g.secondMax-g.max)>1e-7)||round(groups.reduce((sum,g)=>sum+g.second,0))!==result.note)throw Error('Barème numérique incompatible.');
+ if(groups.some(g=>Math.abs(g.secondMax-g.max)>1e-7)||!Number.isFinite(result.note)||Math.abs(groups.reduce((sum,g)=>sum+g.second,0)-result.note)>0.0050001)throw Error('Barème numérique incompatible.');
  const questions=groups.map(({number,max,initial,second})=>{
   const gain=RATE*Math.max(0,Math.min(max,second)-initial);
   return {number,max,initial,second,gain,retained:initial+gain};
