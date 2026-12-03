@@ -1,4 +1,4 @@
-/* Tableau enseignant : sujets, dépôts et meilleure note validée. */
+/* Tableau enseignant : récupération de 50 % des progrès par question. */
 (()=>{
 'use strict';
 const node=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e;};
@@ -6,6 +6,51 @@ const fmt=n=>Number(n.toFixed(2)).toLocaleString('fr-FR');
 function btn(root,label,fn){const b=node('button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){alert(e.message||String(e));}finally{b.disabled=false;}};root.append(b);return b;}
 function textCell(tr,t){const td=node('td',t);tr.append(td);return td;}
 const sourceHash=r=>JSON.stringify(Object.entries(r?.points||{}).sort(([a],[b])=>a.localeCompare(b)));
+const RATE=0.5;
+const RULE='gain-question-50-v1';
+const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+function originalBreakdown(criteria,resultat,bars){
+ if(!resultat||!resultat.points||typeof resultat.points!=='object'||Array.isArray(resultat.points))throw Error('Grille initiale indisponible.');
+ const original=bars.map((max,i)=>({number:i+1,max,initial:0,checkedMax:0}));
+ const ids=new Set();
+ for(const cr of criteria){
+  const items=cr.indicateurs||[];if(!items.length)continue;
+  const number=Number(cr.questionNumero),group=original[number-1],cid=String(cr.id||'');
+  const positive=items.some(it=>Number(it.points||0)>0);
+  if(!group||!Number.isInteger(number)){if(positive)throw Error('Des points ne sont rattachés à aucune question compatible.');continue;}
+  if(!cid||ids.has(cid))throw Error('Critères initiaux ambigus.');
+  ids.add(cid);
+  const st=resultat.criteriaStats?.[cid];
+  if(positive&&Number(st?.count)!==items.length)throw Error('Grille initiale incomplète à la Q'+number+'.');
+  let got=0;
+  items.forEach((it,i)=>{
+   const p=Number(it.points||0);if(!Number.isFinite(p)||p<0)throw Error('Barème initial invalide.');
+   group.checkedMax+=p;if(resultat.points[cid+'_'+i]===true)got+=p;
+  });
+  if(positive&&(!Number.isFinite(Number(st?.got))||Math.abs(Number(st.got)-got)>1e-7))throw Error('Points initiaux incohérents à la Q'+number+'.');
+  group.initial+=got;
+ }
+ if(original.some(g=>Math.abs(g.checkedMax-g.max)>1e-7))throw Error('Barème initial différent du sujet numérique.');
+ const raw=resultat.note;
+ if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw))||Math.abs(original.reduce((sum,g)=>sum+g.initial,0)-Number(raw))>1e-7)throw Error('La somme des questions ne correspond pas à la note initiale.');
+ return original.map(({number,max,initial})=>({number,max,initial}));
+}
+function recover(original,result){
+ const groups=original.map(g=>({...g,second:0,secondMax:0}));
+ if(!groups.length||Math.abs(groups.reduce((sum,g)=>sum+g.max,0)-20)>1e-7||groups.some((g,i)=>g.number!==i+1||!Number.isFinite(g.initial)||g.initial<0||g.initial>g.max+1e-7))throw Error('Barème initial incompatible.');
+ for(const d of result.details||[]){
+  const g=groups[Number(d.group)-1];
+  if(!g||!Number.isFinite(d.earned)||!Number.isFinite(d.max)||d.max<0||d.earned<0||d.earned>d.max+1e-7)throw Error('Résultat numérique incompatible.');
+  g.second+=d.earned;g.secondMax+=d.max;
+ }
+ if(groups.some(g=>Math.abs(g.secondMax-g.max)>1e-7)||round(groups.reduce((sum,g)=>sum+g.second,0))!==result.note)throw Error('Barème numérique incompatible.');
+ const questions=groups.map(({number,max,initial,second})=>{
+  const gain=RATE*Math.max(0,Math.min(max,second)-initial);
+  return {number,max,initial,second,gain,retained:initial+gain};
+ });
+ const initial=questions.reduce((sum,g)=>sum+g.initial,0),gain=questions.reduce((sum,g)=>sum+g.gain,0);
+ return {rule:RULE,rate:RATE,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
+}
 const studentLink=token=>new URL('seconde-chance.html#'+token,location.href).href;
 function publicTasks(p){return p.tasks.map(it=>{
  const {id,question,kind,options,mission,title,context,document,grid,dataTable,steps}=it;
@@ -13,7 +58,7 @@ function publicTasks(p){return p.tasks.map(it=>{
 });}
 window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  panel.querySelector('#secondeChancePanel')?.remove();const host=node('section');host.id='secondeChancePanel';host.style.cssText='border:2px solid #426849;padding:16px;border-radius:10px;margin:12px 0;background:#fff';
- panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
+ panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. La note finale récupère 50 % des progrès sur chaque question, sans pénaliser une baisse et sans cumul entre tentatives. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
  btn(host,'Fermer',()=>host.remove());
  btn(host,'Tester les trois sujets (aperçu)',()=>{
   const examples=['La marée noire','La marée noire — Sujet aménagé','La marée noire — Sujet ULIS'].map(subject=>{
@@ -26,14 +71,16 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  });
  const toolbar=node('div');toolbar.className='row';host.append(toolbar);
  const time=node('select');for(const h of [1,2,4,8]){const o=node('option',h+' h');o.value=String(h);time.append(o);}time.value='2';const lab=node('label','Durée d’ouverture des liens : ');lab.append(time);toolbar.append(lab);
- let session=await load();let copies=new Map();const view=node('div');host.append(view);
+ let session=await load();let copies=new Map(),originals=new Map();const view=node('div');host.append(view);
  async function reload(){
   const current=await load();if(current)session=current;
-  if(!session){copies=new Map();return;}
+  if(!session){copies=new Map();originals=new Map();return;}
   const tokens=session.plans.map(p=>p.token);
-  if(!tokens.length){copies=new Map();return;}
+  if(!tokens.length){copies=new Map();originals=new Map();return;}
   const r=await sb.from('svt_sc_submissions').select('token,answers,submitted_at').in('token',tokens);
   if(r.error)throw Error(r.error.message);copies=new Map((r.data||[]).map(x=>[x.token,x]));
+  const initial=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').in('id',session.plans.map(p=>p.correctionId));
+  if(initial.error)throw Error(initial.error.message);originals=new Map((initial.data||[]).map(c=>[String(c.id),c]));
  }
  btn(toolbar,'Générer les sujets complets',async()=>{
   if(session?.plans?.length)throw Error('Une série existe déjà. Utilise « Nouvelle série » uniquement si tu veux abandonner les liens actuels.');
@@ -50,7 +97,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   }
   if(!plans.length)throw Error('Aucun sujet compatible avec les grilles actuelles.');
   const next={version:2,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
-  await store(next);session=next;render();await publish();
+  await store(next);session=next;await reload();render();await publish();
  });
  async function publish(){
   if(!session?.plans?.length)throw Error('Génère les sujets.');
@@ -73,42 +120,68 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const expiry=new Date().toISOString();
   if(session.published){const r=await sb.from('svt_sc_tasks').update({expires_at:expiry}).in('token',session.plans.map(p=>p.token)).select('token');if(r.error||r.data?.length!==session.plans.length)throw Error(r.error?.message||'Fermeture non confirmée.');}
   await store({version:1,plans:[],excluded:[],archive:[...(session.archive||[]),{...session,archive:undefined,expiresAt:expiry}]});
-  session=await load();copies=new Map();render();
+  session=await load();copies=new Map();originals=new Map();render();
  });
  const resultFor=p=>copies.has(p.token)?window.secondeChanceBank.correct(p.tasks,copies.get(p.token).answers):null;
- async function apply(p,result){
+ function proposal(p,result,c=originals.get(String(p.correctionId))){
+  if(!c)throw Error('Correction initiale introuvable.');
+  const r=c.resultat||{};
+  if(String(c.evaluation_id)!==String(p.evId)||String(c.eleve_id)!==String(p.sid)||r.note===null||r.note===undefined||r.note===''||Math.abs(Number(r.note)-p.initial)>1e-7)throw Error('La correction initiale a changé ou n’est pas identifiée.');
+  const ev=evals.find(e=>String(e.id)===String(p.evId));
+  if(!ev||Number(ev.total)!==20)throw Error('Barème initial non vérifié.');
+  const bars=window.secondeChanceBank.bars[p.variant];
+  if(!bars)throw Error('Version du sujet inconnue.');
+  return recover(originalBreakdown(criteriaFromLegacy(ev),r,bars),result);
+ }
+ function safeProposal(p,result){try{return {calc:proposal(p,result)};}catch(e){return {error:e.message};}}
+ async function apply(p,result,expected){
   const read=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').eq('id',p.correctionId).single();
   if(read.error||!read.data)throw Error(read.error?.message||'Correction initiale introuvable.');
   const c=read.data,r=c.resultat||{};
   if(String(c.evaluation_id)!==p.evId||String(c.eleve_id)!==p.sid||Number(r.note)!==p.initial)throw Error('La correction initiale a changé ou n’est pas identifiée. Vérifie avant validation.');
-  const previous=r.secondeChance;
-  const retained=Math.max(p.initial,result.note,previous?.approved&&previous.sourcePoints===sourceHash(r)&&Number(previous.sourceNote)===Number(r.note)?Number(previous.retained20)||0:0);
-  const meta={approved:true,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(previous?.token&&previous.token!==p.token?[{token:previous.token,second20:previous.second20,retained20:previous.retained20,validatedAt:previous.validatedAt}]:[])]};
+  const fresh=proposal(p,result,c);
+  if(JSON.stringify(fresh)!==JSON.stringify(expected))throw Error('La grille initiale a changé depuis l’aperçu. Rafraîchis les copies avant validation.');
+  const previous=r.secondeChance,retained=fresh.retained;
+  const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==RULE||previous.retained20!==retained);
+  const meta={approved:true,rule:RULE,rate:RATE,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
   const update=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
   if(update.error||!update.data)throw Error(update.error?.message||'La correction a changé pendant la validation. Réessaie.');
-  studentTrackingCache=[];studentTrackingLoadedAt=0;
+  studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
+  originals.set(String(c.id),{...c,resultat:{...r,secondeChance:meta}});
   return retained;
  }
  function render(){
   view.replaceChildren();if(!session?.plans?.length){view.append(node('p','Aucune série active. Génère les sujets complets.'));return;}
   const sent=session.plans.filter(p=>copies.has(p.token));
-  const results=sent.map(p=>({p,r:resultFor(p)}));
-  const initialMean=results.length?results.reduce((a,x)=>a+x.p.initial,0)/results.length:0;
-  const bestMean=results.length?results.reduce((a,x)=>a+Math.max(x.p.initial,x.r.note),0)/results.length:0;
+  const results=sent.map(p=>{const r=resultFor(p);return {p,r,...safeProposal(p,r)};});
+  const valid=results.filter(x=>x.calc);
+  const initialMean=valid.length?valid.reduce((a,x)=>a+x.p.initial,0)/valid.length:0;
+  const retainedMean=valid.length?valid.reduce((a,x)=>a+x.calc.retained,0)/valid.length:0;
   view.append(node('p',sent.length+'/'+session.plans.length+' copies reçues · '+(session.published?'liens publiés jusqu’au '+new Date(session.expiresAt).toLocaleString('fr-FR'):'publication à terminer')));
   if(!session.published)btn(view,'Publier / réessayer la publication',publish);
-  if(results.length)view.append(node('p','Moyennes des mêmes élèves : '+fmt(initialMean)+' → '+fmt(bestMean)+' / 20 (notes proposées).'));
-  const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Note initiale','Seconde chance','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
+  if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
+  if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
+  view.append(node('p','Règle : pour chaque question, note initiale + 50 % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
+  const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
-   const tr=node('tr'),r=resultFor(p);
+   const tr=node('tr'),entry=results.find(x=>x.p.token===p.token),r=entry?.r,calc=entry?.calc;
+   const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;
    textCell(tr,(names.get(p.sid)||p.sid)+' · '+p.subject);
-   textCell(tr,fmt(p.initial));textCell(tr,r?fmt(r.note):'Non rendu');textCell(tr,r?fmt(Math.max(p.initial,r.note)):'—');
+   textCell(tr,fmt(p.initial));textCell(tr,r?fmt(r.note):'Non rendu');textCell(tr,calc?'+'+fmt(calc.gain):'—');textCell(tr,calc?fmt(calc.retained):'—');
    const cell=textCell(tr,'');
    if(session.published&&!r){
     const link=node('a','Lien élève');link.href=studentLink(p.token);link.target='_blank';link.rel='noopener noreferrer';cell.append(link);
     btn(cell,'Copier le lien',()=>navigator.clipboard.writeText(studentLink(p.token)));
    }
    if(r){
+    if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
+    if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20'+(old.rule!==RULE?' (ancienne règle)':'')));
+    if(calc){
+     const compare=node('details');compare.append(node('summary','Progression question par question'));
+     const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
+     for(const q of calc.questions){const row=node('tr');['Q'+q.number,fmt(q.max),fmt(q.initial),fmt(q.second),'+'+fmt(q.gain),fmt(q.retained)].forEach(x=>textCell(row,x));t.append(row);}
+     const total=node('tr');['Total','20',fmt(p.initial),fmt(r.note),'+'+fmt(calc.gain),fmt(calc.retained)].forEach(x=>textCell(total,x));t.append(total);compare.append(t,node('p','Les valeurs affichées par question sont arrondies ; la note finale utilise les valeurs exactes.'));cell.append(compare);
+    }
     const details=node('details');details.append(node('summary','Détail automatique'));
     const response=copies.get(p.token)?.answers||{};
     p.tasks.forEach((it,i)=>{
@@ -116,21 +189,22 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
       details.append(node('p',(d.ok?'✓ ':d.earned>0?'◐ ':'✗ ')+it.question+' — réponse : '+pretty(response[it.id])+' — attendu : '+pretty(it.answer)+' · '+fmt(d.earned)+'/'+fmt(d.max)));
     });
     cell.append(details);
-    btn(cell,'Valider la meilleure note',async()=>{const n=await apply(p,r);alert('Note retenue : '+fmt(n)+'/20. La grille initiale est inchangée.');});
+    if(calc)btn(cell,'Valider la note recalculée',async()=>{if(old?.approved&&Number(old.retained20)>calc.retained&&!confirm('Remplacer la note déjà validée ('+fmt(Number(old.retained20))+') par '+fmt(calc.retained)+' ?'))return;const n=await apply(p,r,calc);render();alert('Note retenue : '+fmt(n)+'/20. La grille initiale est inchangée.');});
    }
    table.append(tr);
   }
   const scroll=node('div');scroll.style.overflowX='auto';scroll.append(table);view.append(scroll);
   if(session.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));
-  if(results.length)btn(view,'Valider toutes les meilleures notes',async()=>{
-   if(!confirm('Valider les '+results.length+' copies reçues ? Les notes initiales et les grilles restent conservées.'))return;
-   const errors=[];let ok=0;for(const {p,r} of results){try{await apply(p,r);ok++;}catch(e){errors.push((names.get(p.sid)||p.sid)+' : '+e.message);}}
-   alert(ok+'/'+results.length+' notes validées.'+(errors.length?' Non validées : '+errors.join(' | '):''));
+  if(valid.length)btn(view,'Valider toutes les notes recalculées',async()=>{
+   const lower=valid.filter(({p,calc})=>{const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;return old?.approved&&Number(old.retained20)>calc.retained;}).length;
+   if(!confirm('Valider les '+valid.length+' notes avec la règle des 50 % par question ? Les notes initiales et les grilles restent conservées.'+(lower?' '+lower+' note(s) déjà validée(s) seront diminuées par rapport à une validation antérieure.':'')))return;
+   const errors=[];let ok=0;for(const {p,r,calc} of valid){try{await apply(p,r,calc);ok++;}catch(e){errors.push((names.get(p.sid)||p.sid)+' : '+e.message);}}
+   render();alert(ok+'/'+valid.length+' notes validées.'+(errors.length?' Non validées : '+errors.join(' | '):''));
   });
   if(session.published)btn(view,'Copier la liste des liens élèves',async()=>{await navigator.clipboard.writeText(session.plans.map(p=>(names.get(p.sid)||p.sid)+' : '+studentLink(p.token)).join('\n'));alert('Liste copiée. Transmettre chaque lien uniquement à son élève.');});
  }
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
  render();
 };
-window.secondeChanceTeacherTest={publicTasks,sourceHash};
+window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover};
 })();
