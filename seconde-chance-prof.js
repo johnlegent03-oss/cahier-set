@@ -52,6 +52,12 @@ function recover(original,result){
  return {rule:RULE,rate:RATE,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
 }
 const studentLink=token=>new URL('seconde-chance.html#'+token,location.href).href;
+const commonLink=()=>new URL('seconde-chance.html',location.href).href;
+function createCode(){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',bytes=crypto.getRandomValues(new Uint8Array(12));
+ return Array.from(bytes,b=>chars[b&31]).join('');
+}
+const displayCode=c=>c?c.match(/.{1,4}/g).join('-'):'—';
 function publicTasks(p){return p.tasks.map(it=>{
  const {id,question,kind,options,mission,title,context,document,grid,dataTable,steps}=it;
  return {id,question,kind,...(options?{options}:{}),...(mission?{mission,title,context}:{}),...(document?{document}:{}),...(grid?{grid}:{}),...(dataTable?{dataTable}:{}),...(steps?{steps}:{} )};
@@ -93,7 +99,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    const maxByQ=new Map();for(const cr of criteriaFromLegacy(ev)){if(!cr.questionNumero)continue;maxByQ.set(cr.questionNumero,(maxByQ.get(cr.questionNumero)||0)+(cr.indicateurs||[]).reduce((s,it)=>s+Number(it.points||0),0));}
    const expected=window.secondeChanceBank.bars[g.variant];
    if(maxByQ.size!==expected.length||expected.some((x,i)=>Math.abs((maxByQ.get(i+1)??-1)-x)>1e-8)){excluded.push({sid:r.sid,reason:'Barème de la grille différent de la banque'});continue;}
-   plans.push({...g,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID()});
+   plans.push({...g,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID(),accessCode:createCode()});
   }
   if(!plans.length)throw Error('Aucun sujet compatible avec les grilles actuelles.');
   const next={version:2,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
@@ -101,7 +107,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  });
  async function publish(){
   if(!session?.plans?.length)throw Error('Génère les sujets.');
-  const r=await sb.from('svt_sc_tasks').upsert(session.plans.map(p=>({token:p.token,expires_at:session.expiresAt,subject:publicTasks(p)})),{onConflict:'token'}).select('token');
+  if(session.plans.some(p=>!p.accessCode)){const next={...session,plans:session.plans.map(p=>({...p,accessCode:p.accessCode||createCode()})),published:false};await store(next);session=next;}
+  const r=await sb.from('svt_sc_tasks').upsert(session.plans.map(p=>({token:p.token,access_code:p.accessCode,expires_at:session.expiresAt,subject:publicTasks(p)})),{onConflict:'token'}).select('token');
   if(r.error||r.data?.length!==session.plans.length)throw Error(r.error?.message||'Publication non confirmée.');
   const next={...session,published:true};await store(next);session=next;render();
  }
@@ -159,14 +166,31 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const retainedMean=valid.length?valid.reduce((a,x)=>a+x.calc.retained,0)/valid.length:0;
   view.append(node('p',sent.length+'/'+session.plans.length+' copies reçues · '+(session.published?'liens publiés jusqu’au '+new Date(session.expiresAt).toLocaleString('fr-FR'):'publication à terminer')));
   if(!session.published)btn(view,'Publier / réessayer la publication',publish);
+  if(session.published&&session.plans.some(p=>!p.accessCode))btn(view,'Activer les codes courts pour cette série',publish);
+  const common=node('div');common.style.cssText='padding:12px;background:#edf5ed;border-radius:8px;margin:12px 0;overflow-wrap:anywhere';
+  common.append(node('strong','Lien commun à installer sur les PC : '));const link=node('a',commonLink());link.href=commonLink();link.target='_blank';link.rel='noopener noreferrer';common.append(link);
+  btn(common,'Copier le lien commun',()=>navigator.clipboard.writeText(commonLink()));
+  if(session.published&&session.plans.every(p=>p.accessCode)){
+   btn(common,'Copier la liste des codes individuels',()=>navigator.clipboard.writeText(session.plans.map(p=>(names.get(p.sid)||p.sid)+' : '+displayCode(p.accessCode)).join('\n')));
+   btn(common,'Imprimer les codes (étiquettes individuelles)',()=>{
+    const w=window.open('','_blank');if(!w)throw Error('Autorise les fenêtres surgissantes.');
+    const d=w.document;d.title='Codes — Seconde chance '+cl;
+    const style=d.createElement('style');style.textContent='@page{size:A4;margin:12mm}body{font:12pt Arial;color:#000}main{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}article{border:1px dashed #888;padding:4mm;break-inside:avoid}code{display:block;font: bold 13pt monospace;margin:2mm 0}small{font-size:8pt;overflow-wrap:anywhere}@media print{button{display:none}}';d.head.append(style);
+    const heading=d.createElement('h2');heading.textContent='Codes individuels — '+cl;d.body.append(heading);const main=d.createElement('main');d.body.append(main);
+    for(const p of session.plans){const card=d.createElement('article'),name=d.createElement('strong'),code=d.createElement('code'),small=d.createElement('small');name.textContent=names.get(p.sid)||p.sid;code.textContent=displayCode(p.accessCode);small.textContent='Sciences – Seconde chance';card.append(name,code,small);main.append(card);}
+    w.focus();w.print();
+   });
+  }
+  view.append(common);
   if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
   if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
   view.append(node('p','Règle : pour chaque question, note initiale + 50 % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
-  const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
+  const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Code individuel','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
    const tr=node('tr'),entry=results.find(x=>x.p.token===p.token),r=entry?.r,calc=entry?.calc;
    const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;
    textCell(tr,(names.get(p.sid)||p.sid)+' · '+p.subject);
+   textCell(tr,session.published?displayCode(p.accessCode):'—');
    textCell(tr,fmt(p.initial));textCell(tr,r?fmt(r.note):'Non rendu');textCell(tr,calc?'+'+fmt(calc.gain):'—');textCell(tr,calc?fmt(calc.retained):'—');
    const cell=textCell(tr,'');
    if(session.published&&!r){
@@ -206,5 +230,5 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
  render();
 };
-window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover};
+window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover,createCode,displayCode};
 })();
