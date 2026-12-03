@@ -48,6 +48,11 @@
   const scanSaved=new Set(),scanCompleted=new Set();
   let scanCanvas = null;
   let scanContext = null;
+  let qrPreviewCanvas=null,qrPreviewContext=null,scanFrameNumber=0;
+  function setScanStatus(message){
+    const el=$("qmScanStatus");
+    if(el&&el.textContent!==message)el.textContent=message;
+  }
   let savedMemos = [];
   let editingMemoId = null;
   let assigningMemo = null;
@@ -452,7 +457,7 @@ async function projectRitual(){
   function addCard() {
     const main = document.querySelector("main#content");
     if (!main || $("qcuMemoHomeCard")) return;
-    const section = [...main.querySelectorAll("section")].find(s => /Évaluer/.test(s.innerText || ""));
+    const section = main.querySelector('section[aria-labelledby="homeEvaluate"]');
     const grid = section?.querySelector(".grid");
     if (!grid) return;
     const card = document.createElement("article");
@@ -500,8 +505,18 @@ async function projectRitual(){
         #content .qmm-module .qmm-radio label{line-height:1.45}
         @media(max-width:760px){#content .qmm-module .qmm-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
         @media(max-width:480px){#content .qmm-module .qmm-fields,#content .qmm-module .qmm-options{grid-template-columns:1fr}}
-        #qmScanPanel.qm-scanning{position:fixed;inset:0;z-index:10000;background:white;color:#172033;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
-        #qmScanPanel.qm-scanning #qmVideo{width:100%;height:auto;max-height:42vh;max-height:42dvh;object-fit:contain;margin:4px auto!important}
+        body:has(#qmScanPanel.qm-scanning){overflow:hidden}
+        .card:has(#qmScanPanel.qm-scanning){transform:none!important;overflow:visible!important}
+        #qmScanPanel.qm-scanning{position:fixed;inset:0;z-index:10000;background:#111b20;color:#f5f8fa;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+        #qmScanPanel.qm-scanning > *:not(#qmVideo){flex:0 0 auto}
+        #qmScanPanel.qm-scanning #qmVideo{flex:1 1 0;min-height:120px;width:100%;height:0;max-width:none!important;max-height:none;object-fit:contain;margin:0!important;background:#080d10!important}
+        #qmScanPanel.qm-scanning:has(#qmReview:not(:empty)) #qmVideo{flex:0 0 auto;height:auto;min-height:0;max-height:28vh;max-height:28dvh}
+        #qmScanPanel.qm-scanning #qmScanStatus{color:#d7e3e8;font-size:14px;line-height:1.35;margin:0}
+        #qmScanPanel.qm-scanning #qmScanLast{color:#9ce3b9;margin:0;min-height:0}
+        #qmScanPanel.qm-scanning #qmScanLast:empty,#qmScanPanel.qm-scanning #qmReview:empty,#qmScanPanel [hidden]{display:none!important}
+        #qmScanPanel.qm-scanning #qmReview:not(:empty){background:#fff;color:#172033;padding:10px;border-radius:10px}
+        #qmScanPanel.qm-scanning #qmCapture{align-self:stretch}
+        #qmScanPanel.qm-scanning input[type=checkbox]{width:18px;height:18px;margin:0;flex:none}
         #qmScanPanel button{min-height:42px}
         #qmScanPanel .qm-answer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
         #qmScanPanel .qm-answer-grid select{padding:5px 2px;font-size:16px;min-height:40px}
@@ -1332,7 +1347,7 @@ async function projectRitual(){
       await video.play();
       scanCanvas=document.createElement("canvas");
       scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
-      scanCandidate=null;
+      scanCandidate=null;scanFrameNumber=0;
       $("qmScanPanel").classList.add("qm-scanning");
       $("qmCameraStop").disabled=false;
       $("qmCapture").disabled=!!currentScan;
@@ -1350,7 +1365,7 @@ async function projectRitual(){
   function stopCamera(){
     if(scanTimer!==null){clearTimeout(scanTimer);scanTimer=null;}
     if(camera)camera.getTracks().forEach(t=>t.stop());
-    camera=null;scanGeneration++;scanCandidate=null;scanBusy=false;scanCanvas=null;scanContext=null;
+    camera=null;scanGeneration++;scanCandidate=null;scanBusy=false;scanCanvas=null;scanContext=null;qrPreviewCanvas=null;qrPreviewContext=null;scanFrameNumber=0;
     $("qmScanPanel")?.classList.remove("qm-scanning");
     if($("qmCameraStart"))$("qmCameraStart").hidden=false;
     if($("qmVideo")){$("qmVideo").pause();$("qmVideo").srcObject=null;$("qmVideo").style.display="none";}
@@ -1376,21 +1391,38 @@ async function projectRitual(){
         scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
       }
       scanContext.drawImage(video,0,0,scanCanvas.width,scanCanvas.height);
-      const image=scanContext.getImageData(0,0,scanCanvas.width,scanCanvas.height);
-      const {qr,sheet}=readQcuFrame(image);
+      // Recherche légère sur la même image, sans lire les millions de pixels natifs à chaque passage.
+      const w=scanCanvas.width,h=scanCanvas.height,ratio=Math.min(1,1280/Math.max(w,h));
+      const pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
+      if(!qrPreviewCanvas){qrPreviewCanvas=document.createElement("canvas");qrPreviewContext=qrPreviewCanvas.getContext("2d",{willReadFrequently:true});}
+      if(qrPreviewCanvas.width!==pw||qrPreviewCanvas.height!==ph){qrPreviewCanvas.width=pw;qrPreviewCanvas.height=ph;}
+      qrPreviewContext.drawImage(scanCanvas,0,0,pw,ph);
+      const small=qrPreviewContext.getImageData(0,0,pw,ph);
+      let qr=window.jsQR(small.data,pw,ph,{inversionAttempts:"dontInvert"}),sheet=null,image=null;
+      scanFrameNumber++;
+      if(qr?.data){
+        // Reprojeter les coins dans l'image native : les ronds restent analysés en haute définition.
+        const location={};
+        for(const [key,p] of Object.entries(qr.location||{}))location[key]={x:p.x*w/pw,y:p.y*h/ph};
+        qr={...qr,location};
+        image=scanContext.getImageData(0,0,w,h);
+      }else if(scanCandidate||scanFrameNumber%3===0){
+        // Conserver régulièrement le chemin complet (QR difficiles / fiches plastifiées).
+        image=scanContext.getImageData(0,0,w,h);
+        ({qr,sheet}=readQcuFrame(image));
+      }
       if(qr?.data){
         scanBusy=true;
-        $("qmScanStatus").textContent="Fiche détectée : lecture du QR code et analyse des cinq lignes…";
         await processQrCapture(image,qr,true,sheet);
       }else{
         scanCandidate=null;
-        $("qmScanStatus").textContent="En attente d'une fiche… Garde les quatre repères noirs, le QR code et les réponses dans le cadre.";
+        setScanStatus("En attente d'une fiche… Garde les quatre repères noirs, le QR code et les réponses dans le cadre.");
       }
     }catch(e){
       if($("qmScanStatus"))$("qmScanStatus").textContent=e.message||"Lecture impossible. Replace la fiche et réessaie.";
     }finally{
       scanBusy=false;
-      scheduleQrScan(currentScan?500:320);
+      scheduleQrScan(currentScan?500:240);
     }
   }
   async function captureQr(){
@@ -1416,7 +1448,8 @@ async function projectRitual(){
       const st=students.find(s=>String(s.id)===studentId);
       if(!st)throw Error("Ce QR code ne correspond pas à un élève de la classe sélectionnée.");
       const sid=session.id,key=scanKey(studentId,sid);
-      if(automatic&&scanSaved.has(key)){scanCandidate=null;$("qmScanStatus").textContent="Fiche déjà enregistrée. Présente la suivante.";return;}
+      if(automatic&&scanSaved.has(key)){scanCandidate=null;setScanStatus("Fiche déjà enregistrée. Présente la suivante.");return;}
+      if(automatic)setScanStatus("Fiche détectée : lecture des cinq lignes…");
       let subject=subjects.find(x=>String(x.code)===String(session.selectedSubjectCode));
       let query=client().from("qcu_attributions").select("id,sujet_id,statut").eq("session_id",sid).eq("eleve_id",studentId);
       if(!session.ritual){if(!subject)throw Error("Le sujet sélectionné est introuvable.");query=query.eq("sujet_id",subject.id);}
@@ -2171,7 +2204,7 @@ async function projectRitual(){
     addCard();
     if (!document.documentElement || window.qcuMemoHomeObserver) return;
     const observer = new MutationObserver(() => {
-      if (!$("qcuMemoHomeCard")) addCard();
+      if (!$("qcuMemoHomeCard") && document.getElementById("homeEvaluate")) addCard();
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     window.qcuMemoHomeObserver = observer;
