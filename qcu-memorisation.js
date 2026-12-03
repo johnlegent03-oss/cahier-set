@@ -46,6 +46,7 @@
   let scanBusy = false;
   let scanSaving=false,scanCandidate=null,scanGeneration=0;
   const scanSaved=new Set(),scanCompleted=new Set();
+  let scanPanelAnchor=null,cameraStarting=false;
   let scanCanvas = null;
   let scanContext = null;
   let qrPreviewCanvas=null,qrPreviewContext=null,scanFrameNumber=0;
@@ -447,7 +448,7 @@ async function projectRitual(){
     $("qmRitualReset").onclick=()=>{pause();remaining=180;start.disabled=false;start.textContent="Démarrer";show();};
     $("qmRitualFull").onclick=()=>{if(document.fullscreenElement===d)document.exitFullscreen?.();else d.requestFullscreen?.().catch(()=>{});};
     $("qmRitualClose").onclick=()=>d.close();
-    $("qmRitualScan").onclick=()=>{d.close();$("qmCameraStart").scrollIntoView({block:"center"});};
+    $("qmRitualScan").onclick=async()=>{if(document.fullscreenElement===d)await document.exitFullscreen?.().catch(()=>{});d.close();await startCamera();};
     d.addEventListener("close",()=>{pause();if(document.fullscreenElement===d)document.exitFullscreen?.().catch(()=>{});d.remove();},{once:true});
     d.showModal();
   }catch(e){alert("Projection impossible : "+e.message);}
@@ -507,15 +508,18 @@ async function projectRitual(){
         @media(max-width:480px){#content .qmm-module .qmm-fields,#content .qmm-module .qmm-options{grid-template-columns:1fr}}
         body:has(#qmScanPanel.qm-scanning){overflow:hidden}
         .card:has(#qmScanPanel.qm-scanning){transform:none!important;overflow:visible!important}
-        #qmScanPanel.qm-scanning{position:fixed;inset:0;z-index:10000;background:#111b20;color:#f5f8fa;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
-        #qmScanPanel.qm-scanning > *:not(#qmVideo){flex:0 0 auto}
-        #qmScanPanel.qm-scanning #qmVideo{flex:1 1 0;min-height:120px;width:100%;height:0;max-width:none!important;max-height:none;object-fit:contain;margin:0!important;background:#080d10!important}
-        #qmScanPanel.qm-scanning:has(#qmReview:not(:empty)) #qmVideo{flex:0 0 auto;height:auto;min-height:0;max-height:28vh;max-height:28dvh}
-        #qmScanPanel.qm-scanning #qmScanStatus{color:#d7e3e8;font-size:14px;line-height:1.35;margin:0}
-        #qmScanPanel.qm-scanning #qmScanLast{color:#9ce3b9;margin:0;min-height:0}
+        #qmScanPanel.qm-scanning{display:block;position:fixed;inset:0;width:100%;height:100%;height:100dvh;padding:0;overflow:hidden;background:#080d10;color:#fff;isolation:isolate;z-index:2147483640}
+        #qmScanPanel.qm-scanning #qmVideo{position:absolute;inset:0;width:100%;height:100%;max-width:none!important;max-height:none;object-fit:contain;z-index:0;border-radius:0!important;margin:0!important;background:#080d10!important}
+        #qmScanPanel.qm-scanning #qmScanTop{position:absolute;z-index:2;top:0;left:0;right:0;padding:max(12px,env(safe-area-inset-top)) 12px 12px;background:linear-gradient(#000d,transparent);display:grid;gap:6px;color:#fff}
+        #qmScanPanel.qm-scanning #qmScanBottom{position:absolute;z-index:2;bottom:0;left:0;right:0;padding:14px 12px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000e 30%);display:grid;gap:8px;max-height:70%;overflow:auto}
+        #qmScanPanel.qm-scanning #qmScanStatus{color:#e6edf0;text-align:center;font-size:14px;line-height:1.35;margin:0}
+        #qmScanPanel.qm-scanning #qmScanLast{color:#b4f0c9;text-align:center;background:#143b27dd;padding:8px;border-radius:9px;margin:0;min-height:0}
         #qmScanPanel.qm-scanning #qmScanLast:empty,#qmScanPanel.qm-scanning #qmReview:empty,#qmScanPanel [hidden]{display:none!important}
-        #qmScanPanel.qm-scanning #qmReview:not(:empty){background:#fff;color:#172033;padding:10px;border-radius:10px}
-        #qmScanPanel.qm-scanning #qmCapture{align-self:stretch}
+        #qmScanPanel.qm-scanning #qmCapture{justify-self:center;min-height:52px;padding:10px 24px;border-radius:30px;background:#fff;color:#172033}
+        #qmScanPanel.qm-scanning #qmReview:not(:empty){background:white;color:#172033;padding:10px;border-radius:10px;max-height:50dvh;overflow:auto}
+        #qmScanPanel.qm-scanning #qmCameraStop{margin-left:auto;background:#fff;color:#172033}
+        #qmScanPanel.qm-scanning:has(#qmReview:not(:empty)) #qmCapture{display:none}
+        #qmScanPanel.qm-scanning #qmScanCount{font-size:15px}
         #qmScanPanel.qm-scanning input[type=checkbox]{width:18px;height:18px;margin:0;flex:none}
         #qmScanPanel button{min-height:42px}
         #qmScanPanel .qm-answer-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -625,16 +629,17 @@ async function projectRitual(){
             <p id="qmImportMsg" class="muted" aria-live="polite"></p>
             <div id="qmImportPreviewHost"></div>
           </section>
-          <div id="qmScanPanel"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div id="qmScanPanel"><div id="qmScanTop"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <strong id="qmScanCount">Scanner QCU</strong><button id="qmCameraStart" type="button" disabled>Activer la caméra</button>
             <button id="qmCameraStop" type="button" disabled>Terminer</button>
           </div>
           <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input id="qmAutoSave" type="checkbox" checked> Enregistrement automatique</label>
-          <p id="qmScanLast" role="status" aria-live="polite"></p>
+          </div>
           <video id="qmVideo" playsinline muted autoplay style="display:none;width:100%;max-width:600px;background:#111;margin-top:10px;border-radius:10px"></video>
+          <div id="qmScanBottom"><p id="qmScanLast" role="status" aria-live="polite"></p>
           <p id="qmScanStatus" class="muted" aria-live="polite">Après activation, place une fiche entière dans le cadre : la lecture se déclenchera automatiquement.</p>
           <div id="qmReview"></div>
-          <button id="qmCapture" type="button" disabled>Scanner manuellement / reprendre une fiche</button></div>
+          <button id="qmCapture" type="button" disabled>Scanner manuellement</button></div></div>
         </div>
       </section>
       <section class="card" style="padding:18px;margin-top:14px">
@@ -1325,13 +1330,19 @@ async function projectRitual(){
     if($("qmScanCount"))$("qmScanCount").textContent="Scanner QCU";
   }
   async function startCamera() {
-    if(camera||scanSaving)return;
+    if(camera||scanSaving||cameraStarting)return;
+    cameraStarting=true;
+    const generation=scanGeneration;
     try{
       if(!navigator.mediaDevices?.getUserMedia)throw Error("La caméra nécessite une connexion sécurisée HTTPS et un navigateur compatible.");
       if(!session || !$("qmCorrectionSubject").value)throw Error("Sélectionne d'abord la classe, la mémorisation et le sujet à corriger.");
-      $("qmScanStatus").textContent="Préparation de la caméra…";
-      await ensureJsQr();
-      camera=await navigator.mediaDevices.getUserMedia({
+      const panel=$("qmScanPanel");
+      scanPanelAnchor=document.createComment("qcu-camera-anchor");
+      panel.before(scanPanelAnchor);document.body.appendChild(panel);
+      panel.classList.add("qm-scanning");
+      $("qmCameraStart").hidden=true;$("qmCameraStop").disabled=false;
+      setScanStatus("Préparation de la caméra…");
+      const stream=await navigator.mediaDevices.getUserMedia({
         audio:false,
         video:{
           facingMode:{ideal:"environment"},
@@ -1339,12 +1350,17 @@ async function projectRitual(){
           frameRate:{ideal:24,max:30}
         }
       });
+      if(generation!==scanGeneration){stream.getTracks().forEach(t=>t.stop());return;}
+      camera=stream;
+      await ensureJsQr();
+      if(generation!==scanGeneration)return;
       const video=$("qmVideo");
       video.setAttribute("playsinline","");
       video.muted=true;
       video.srcObject=camera;
       video.style.display="block";
       await video.play();
+      if(generation!==scanGeneration)return;
       scanCanvas=document.createElement("canvas");
       scanContext=scanCanvas.getContext("2d",{willReadFrequently:true});
       scanCandidate=null;scanFrameNumber=0;
@@ -1354,19 +1370,20 @@ async function projectRitual(){
       $("qmCameraStart").hidden=true;$("qmCameraStart").disabled=true;
       $("qmScanCount").textContent="Scanner · "+session.classe+" · "+scanCompleted.size+" enregistrée(s)";
       $("qmScanStatus").textContent="Caméra active : présente une fiche entière avec ses quatre repères noirs visibles. Le QR code et les réponses seront analysés automatiquement.";
-      if(session?.ritual)await renderRitualRoster();
-      scheduleQrScan(150);
+      scheduleQrScan(100);
     }catch(e){
+      if(generation!==scanGeneration)return;
       stopCamera();
       if($("qmScanStatus"))$("qmScanStatus").textContent=e.message||"Impossible d'activer la caméra.";
       alert("Caméra inaccessible : "+(e.message||e));
-    }
+    }finally{cameraStarting=false;}
   }
   function stopCamera(){
     if(scanTimer!==null){clearTimeout(scanTimer);scanTimer=null;}
     if(camera)camera.getTracks().forEach(t=>t.stop());
     camera=null;scanGeneration++;scanCandidate=null;scanBusy=false;scanCanvas=null;scanContext=null;qrPreviewCanvas=null;qrPreviewContext=null;scanFrameNumber=0;
-    $("qmScanPanel")?.classList.remove("qm-scanning");
+    const panel=$("qmScanPanel");panel?.classList.remove("qm-scanning");
+    if(scanPanelAnchor){if(scanPanelAnchor.isConnected&&panel)scanPanelAnchor.replaceWith(panel);else panel?.remove();scanPanelAnchor=null;}
     if($("qmCameraStart"))$("qmCameraStart").hidden=false;
     if($("qmVideo")){$("qmVideo").pause();$("qmVideo").srcObject=null;$("qmVideo").style.display="none";}
     if($("qmCameraStop"))$("qmCameraStop").disabled=true;
