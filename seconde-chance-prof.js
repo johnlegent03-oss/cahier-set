@@ -55,7 +55,8 @@ function originalBreakdown(criteria,resultat,bars){
  if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw))||Math.abs(original.reduce((sum,g)=>sum+g.initial,0)-Number(raw))>1e-7)throw Error('La somme des questions ne correspond pas à la note initiale.');
  return original.map(({number,max,initial})=>({number,max,initial}));
 }
-function recover(original,result){
+function recover(original,result,rate=RATE){
+ if(![0.5,0.75,1].includes(rate))throw Error('Taux de récupération non autorisé.');
  const groups=original.map(g=>({...g,second:0,secondMax:0}));
  if(!groups.length||Math.abs(groups.reduce((sum,g)=>sum+g.max,0)-20)>1e-7||groups.some((g,i)=>g.number!==i+1||!Number.isFinite(g.initial)||g.initial<0||g.initial>g.max+1e-7))throw Error('Barème initial incompatible.');
  for(const d of result.details||[]){
@@ -65,11 +66,11 @@ function recover(original,result){
  }
  if(groups.some(g=>Math.abs(g.secondMax-g.max)>1e-7)||!Number.isFinite(result.note)||Math.abs(groups.reduce((sum,g)=>sum+g.second,0)-result.note)>0.0050001)throw Error('Barème numérique incompatible.');
  const questions=groups.map(({number,max,initial,second})=>{
-  const gain=RATE*Math.max(0,Math.min(max,second)-initial);
+  const gain=rate*Math.max(0,Math.min(max,second)-initial);
   return {number,max,initial,second,gain,retained:initial+gain};
  });
  const initial=questions.reduce((sum,g)=>sum+g.initial,0),gain=questions.reduce((sum,g)=>sum+g.gain,0);
- return {rule:RULE,rate:RATE,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
+ return {rule:rate===RATE?RULE:'gain-question-'+Math.round(rate*100)+'-v1',rate,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
 }
 const studentLink=token=>new URL('seconde-chance.html#'+token,location.href).href;
 const commonLink=()=>new URL('seconde-chance.html',location.href).href;
@@ -84,7 +85,7 @@ function publicTasks(p){return p.tasks.map(it=>{
 });}
 window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  panel.querySelector('#secondeChancePanel')?.remove();const host=node('section');host.id='secondeChancePanel';host.style.cssText='border:2px solid #426849;padding:16px;border-radius:10px;margin:12px 0;background:#fff';
- panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. La note finale récupère 50 % des progrès sur chaque question, sans pénaliser une baisse et sans cumul entre tentatives. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
+ panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. La note finale récupère une part des progrès sur chaque question, sans pénaliser une baisse et sans cumul entre tentatives. Par défaut : 50 %. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
  btn(host,'Fermer',()=>host.remove());
  btn(host,'Tester les trois sujets (aperçu)',()=>{
   const examples=['La marée noire','La marée noire — Sujet aménagé','La marée noire — Sujet ULIS'].map(subject=>{
@@ -97,7 +98,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  });
  const toolbar=node('div');toolbar.className='row';host.append(toolbar);
  const time=node('select');for(const h of [1,2,4,8]){const o=node('option',h+' h');o.value=String(h);time.append(o);}time.value='2';const lab=node('label','Durée d’ouverture des liens : ');lab.append(time);toolbar.append(lab);
- let session=await load();let copies=new Map(),originals=new Map();const view=node('div');host.append(view);
+ let session=await load();let copies=new Map(),originals=new Map(),recoveryRate=RATE;const view=node('div');host.append(view);
  async function reload(){
   const current=await load();if(current)session=current;
   if(!session){copies=new Map();originals=new Map();return;}
@@ -170,7 +171,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const bars=p.bars||expected;
   const currentBars=actualBars(criteriaFromLegacy(ev),expected);
   if(currentBars.some((x,i)=>Math.abs(x-bars[i])>1e-7))throw Error('Barème modifié après génération : contrôle nécessaire.');
-  return recover(originalBreakdown(criteriaFromLegacy(ev),r,bars),result);
+  return recover(originalBreakdown(criteriaFromLegacy(ev),r,bars),result,recoveryRate);
  }
  function safeProposal(p,result){try{return {calc:proposal(p,result)};}catch(e){return {error:e.message};}}
  async function apply(p,result,expected){
@@ -181,8 +182,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const fresh=proposal(p,result,c);
   if(JSON.stringify(fresh)!==JSON.stringify(expected))throw Error('La grille initiale a changé depuis l’aperçu. Rafraîchis les copies avant validation.');
   const previous=r.secondeChance,retained=fresh.retained;
-  const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==RULE||previous.retained20!==retained);
-  const meta={approved:true,rule:RULE,rate:RATE,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
+  const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==fresh.rule||previous.retained20!==retained);
+  const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
   const update=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
   if(update.error||!update.data)throw Error(update.error?.message||'La correction a changé pendant la validation. Réessaie.');
   studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
@@ -215,9 +216,17 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    });
   }
   view.append(common);
+  if(results.length){
+   const controls=node('div');controls.style.cssText='padding:12px;border:1px solid #9ab19a;border-radius:8px;margin:12px 0';
+   const label=node('label','Simuler la récupération des progrès : '),select=node('select');
+   for(const rate of [0.5,0.75,1]){const opt=node('option',Math.round(rate*100)+' %'+(rate===0.5?' (règle initiale)':''));opt.value=String(rate);select.append(opt);}
+   select.value=String(recoveryRate);select.onchange=()=>{recoveryRate=Number(select.value);render();};label.append(select);controls.append(label);
+   controls.append(node('p','Simulation uniquement : les notes déjà validées ne changent pas avant confirmation. Applique une règle commune à tous les élèves concernés.'));
+   view.append(controls);
+  }
   if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
   if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
-  view.append(node('p','Règle : pour chaque question, note initiale + 50 % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
+  view.append(node('p','Règle : pour chaque question, note initiale + '+Math.round(recoveryRate*100)+' % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
   const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Code individuel','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
    const tr=node('tr'),entry=results.find(x=>x.p.token===p.token),r=entry?.r,calc=entry?.calc;
@@ -232,7 +241,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    }
    if(r){
     if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
-    if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20'+(old.rule!==RULE?' (ancienne règle)':'')));
+    if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20'+(Number(old.rate)!==recoveryRate?' (autre taux)':'')));
     if(calc){
      const compare=node('details');compare.append(node('summary','Progression question par question'));
      const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
@@ -254,7 +263,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(session.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));
   if(valid.length)btn(view,'Valider toutes les notes recalculées',async()=>{
    const lower=valid.filter(({p,calc})=>{const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;return old?.approved&&Number(old.retained20)>calc.retained;}).length;
-   if(!confirm('Valider les '+valid.length+' notes avec la règle des 50 % par question ? Les notes initiales et les grilles restent conservées.'+(lower?' '+lower+' note(s) déjà validée(s) seront diminuées par rapport à une validation antérieure.':'')))return;
+   if(!confirm('Valider les '+valid.length+' notes avec la règle des '+Math.round(recoveryRate*100)+' % par question ? Les notes initiales et les grilles restent conservées.'+(lower?' '+lower+' note(s) déjà validée(s) seront diminuées par rapport à une validation antérieure.':'')))return;
    const errors=[];let ok=0;for(const {p,r,calc} of valid){try{await apply(p,r,calc);ok++;}catch(e){errors.push((names.get(p.sid)||p.sid)+' : '+e.message);}}
    render();alert(ok+'/'+valid.length+' notes validées.'+(errors.length?' Non validées : '+errors.join(' | '):''));
   });
