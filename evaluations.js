@@ -5998,6 +5998,7 @@ function copiesBoardRender(){
   host.innerHTML=`
     <div class="row" style="justify-content:flex-end;margin:10px 0">
       <button type="button" class="primary" onclick="openCorrectionGridSelection()">☑️ Sélectionner les grilles à imprimer</button>
+      ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&Array.isArray(r.corr?.resultat?.secondeChance?.questions))?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance (2/A4)</button>':''}
     </div>
     ${ctx.absenceError?`<p class="copies-warning" role="alert">Statuts indisponibles : ${esc(ctx.absenceError)}. Le nombre de copies à traiter et de non-évalués n’est pas calculé. Réessaie avec Actualiser.</p>`:''}
     ${report.warning?`<p class="copies-warning" role="alert">${esc(report.warning)}</p>`:''}
@@ -6093,6 +6094,40 @@ function printSelectedCorrectionGrids(){
     alert("Impression des grilles sélectionnées impossible : "+e.message);
   }
 }
+/* Restitution Seconde chance : indépendante de la grille initiale. */
+function secondeChanceComparison(ev,c,classe){
+ const r=c?.resultat||{},m=r.secondeChance;
+ if(!m?.approved||trackingSecondChance20(r)===null||!Array.isArray(m.questions)||!m.questions.length)return null;
+ const n=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2});
+ const names=m.questions.length===10?['Masse et volume','Unité de masse','Unités de volume','Conversions','Proportionnalité','Calcul de masse','Mélange','Miscibilité','Comparer les masses','Expliquer']:['Masse','Volume','Conversions','Proportionnalité','Calcul de masse','Mélanges et raisonnement'];
+ const rows=m.questions.map(q=>'<tr><td>Q'+esc(q.number)+' · '+esc(names[q.number-1]||'')+'</td><td>'+n(q.max)+'</td><td>'+n(q.initial)+'</td><td>'+n(q.second)+'</td><td>+'+n(q.gain)+'</td><td>'+n(q.retained)+'</td></tr>').join('');
+ const rate=Number.isFinite(Number(m.rate))?n(Number(m.rate)*100)+' %':'Selon la règle validée';
+ return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th></tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(m.retained20)+'</td></tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis. Totaux calculés avant arrondi.</footer></article>';
+}
+function secondeChanceOpenPrint(cards){
+ if(!cards.length){alert('Aucune grille comparative validée disponible. Valide les notes dans Seconde chance.');return;}
+ const tab=window.open('about:blank','_blank');if(!tab){alert('Autorise les nouveaux onglets pour imprimer.');return;}
+ const sheets=[];for(let i=0;i<cards.length;i+=2)sheets.push('<section class="sc-sheet">'+cards.slice(i,i+2).join('')+'</section>');
+ tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
+}
+function copiesBoardPrintSecondeChance(studentId=''){
+ const ctx=copiesBoardState;if(!ctx)return;
+ const cards=(ctx.rows||[]).filter(row=>!studentId||String(row.student.id)===String(studentId)).map(row=>{
+  const c=row.corr;if(!c)return null;
+  const ev=ctx.members.find(e=>String(e.id)===String(c.evaluation_id));if(!ev)return null;
+  return secondeChanceComparison(ev,{...c,eleve:studentDisplayName(row.student)},ctx.classe);
+ }).filter(Boolean);
+ secondeChanceOpenPrint(cards);
+}
+async function correctionPrintSecondeChance(evalId,correctionId){
+ const tabId=String(correctionId||'');if(!tabId)return;
+ try{
+  const q=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve,eleve_id,resultat').eq('id',tabId).eq('evaluation_id',evalId).single();
+  if(q.error)throw Error(q.error.message);
+  const ev=await getEvaluationById(evalId);if(!ev)throw Error('Évaluation introuvable.');
+  secondeChanceOpenPrint([secondeChanceComparison(ev,q.data,loadEvalNav().classe)].filter(Boolean));
+ }catch(e){alert(e.message);}
+}
 function copiesBoardRenderRows(){
   const ctx=copiesBoardState,host=document.getElementById('copiesBoardRows');if(!ctx||!host)return;
   const search=copiesBoardName(ctx.search);
@@ -6106,11 +6141,14 @@ function copiesBoardRenderRows(){
     const draftSource=r.draft?ctx.members.find(e=>String(e.id)===r.draft.evalId):null;
     const raw=r.corr?.resultat?.note??r.corr?.resultat?.score;
     const note=r.corr&&raw!==''&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw).toLocaleString('fr-FR')+' / '+Number(source?.total||0).toLocaleString('fr-FR'):'—';
+    const sc=trackingSecondChance20(r.corr?.resultat),meta=r.corr?.resultat?.secondeChance;
+    const scHtml=sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s)</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
     const sameSubject=source?String(source.id)===String(ctx.ev.id):true;
     return `<tr data-copies-student="${esc(st.id)}"><td><strong>${esc(studentDisplayName(st))}</strong></td>
       <td><span class="copies-state ${r.closed?'copies-closed':r.corr?'copies-done':r.draft?'copies-draft':'copies-todo'}">${esc(state)}</span>${r.conflict?'<p class="small-note copies-warning">Une copie existe : ancien statut à vérifier.</p>':''}${r.drafts.length>1?`<p class="small-note">${r.drafts.length} brouillons locaux ; le plus récent sera proposé.</p>`:''}</td>
-      <td>${esc(source?.titre||draftSource?.titre||ctx.ev.titre)}${!sameSubject?'<p class="small-note">Copie validée sur un autre sujet du même ensemble existant.</p>':''}<div>${esc(note)}</div></td>
+      <td>${esc(source?.titre||draftSource?.titre||ctx.ev.titre)}${!sameSubject?'<p class="small-note">Copie validée sur un autre sujet du même ensemble existant.</p>':''}${scHtml||`<div>${esc(note)}</div>`}</td>
       <td><div class="copies-row-actions"><button type="button" class="primary" onclick="copiesBoardOpenStudent(${jsArg(st.id)})">${r.draft?'Reprendre le brouillon':r.corr?'Consulter / modifier':'Corriger'}</button>
+      ${sc!==null&&Array.isArray(meta?.questions)?`<button type="button" onclick="copiesBoardPrintSecondeChance(${jsArg(st.id)})">Grille comparative</button>`:''}
       ${r.corr&&r.draft?`<button type="button" onclick="editCorrection(${jsArg(r.corr.evaluation_id)},${jsArg(r.corr.id)})">Ouvrir la copie validée</button>`:''}
       <button type="button" onclick="copiesBoardOpenStatus(${jsArg(st.id)})">${r.closed||r.status||r.conflict?'Modifier le statut':'Statut / non évalué'}</button>
       ${r.corr&&String(r.corr.evaluation_id)===String(ctx.ev.id)?`<button type="button" class="danger" onclick="deleteCorrection(${jsArg(ctx.ev.id)},${jsArg(r.corr.id)},${jsArg(studentDisplayName(st))})">Supprimer la copie</button>`:''}</div></td></tr>`;
@@ -6830,7 +6868,8 @@ const savedValidated=result.criteriaStats||{};
     <div class="row" id="correctionSaveControls">
       <button type="button" class="primary" onclick="saveActiveCorrection(false)">💾 Enregistrer la correction</button>
       ${(!groupIds.length || groupIds.length===1) && corr.eleve_id ? '<button type="button" class="primary" onclick="saveActiveCorrection(true)">💾 Enregistrer et suivant →</button>' : ''}
-      <button type="button" onclick="generateCorrectionPDF('${esc(evalId)}')">📥 Exporter cette grille en PDF</button>
+      <button type="button" onclick="generateCorrectionPDF('${esc(evalId)}')">📥 Exporter la grille initiale en PDF</button>
+      ${trackingSecondChance20(result)!==null&&Array.isArray(result.secondeChance?.questions)?`<button type="button" onclick="correctionPrintSecondeChance(${jsArg(evalId)},${jsArg(correctionId)})">Grille comparative Seconde chance</button>`:''}
       <button type="button" onclick="printAllCorrectionGrids('${esc(evalId)}')">📥 Exporter toutes les grilles de la classe en PDF</button>
     </div>
     <p class="small-note">« Enregistrer » sauvegarde la correction puis revient automatiquement à la liste des copies de cette évaluation. En cas d’échec, la copie reste à l’écran. « Enregistrer et suivant » ouvre l'élève suivant de la classe, dans l'ordre alphabétique, y compris si sa correction existe déjà.</p>
