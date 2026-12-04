@@ -1,4 +1,4 @@
-/* Tableau enseignant : récupération de 50 % des progrès par question. */
+/* Tableau enseignant : récupération de 75 % des progrès par question (par défaut). */
 (()=>{
 'use strict';
 const node=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e;};
@@ -6,8 +6,8 @@ const fmt=n=>Number(n.toFixed(2)).toLocaleString('fr-FR');
 function btn(root,label,fn){const b=node('button',label);b.type='button';b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){alert(e.message||String(e));}finally{b.disabled=false;}};root.append(b);return b;}
 function textCell(tr,t){const td=node('td',t);tr.append(td);return td;}
 const sourceHash=r=>JSON.stringify(Object.entries(r?.points||{}).sort(([a],[b])=>a.localeCompare(b)));
-const RATE=0.5;
-const RULE='gain-question-50-v1';
+const RATE=0.75;
+const RULE='gain-question-75-v1';
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 function actualBars(criteria,expected){
  const bars=expected.map(()=>0);
@@ -100,7 +100,7 @@ function publicTasks(p){return p.tasks.map(it=>{
 });}
 window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  panel.querySelector('#secondeChancePanel')?.remove();const host=node('section');host.id='secondeChancePanel';host.style.cssText='border:2px solid #426849;padding:16px;border-radius:10px;margin:12px 0;background:#fff';
- panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. La note finale récupère une part des progrès sur chaque question, sans pénaliser une baisse et sans cumul entre tentatives. Par défaut : 50 %. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
+ panel.prepend(host);host.append(node('h3','Seconde chance — '+cl),node('p','Évaluation complète sur 20, avec le barème par question du sujet initial. Les deux notions les plus fragiles sont retravaillées en priorité. La note initiale et sa grille sont conservées. La note finale récupère une part des progrès sur chaque question, sans pénaliser une baisse et sans cumul entre tentatives. Par défaut : 75 %. Les réponses structurées sont corrigées automatiquement ; elles ne mesurent pas entièrement la rédaction libre.'));
  btn(host,'Fermer',()=>host.remove());
  btn(host,'Tester les trois sujets (aperçu)',()=>{
   const examples=['La marée noire','La marée noire — Sujet aménagé','La marée noire — Sujet ULIS'].map(subject=>{
@@ -305,7 +305,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(results.length){
    const controls=node('div');controls.style.cssText='padding:12px;border:1px solid #9ab19a;border-radius:8px;margin:12px 0';
    const label=node('label','Simuler la récupération des progrès : '),select=node('select');
-   for(const rate of [0.5,0.75,1]){const opt=node('option',Math.round(rate*100)+' %'+(rate===0.5?' (règle initiale)':''));opt.value=String(rate);select.append(opt);}
+   for(const rate of [0.5,0.75,1]){const opt=node('option',Math.round(rate*100)+' %'+(rate===RATE?' (par défaut)':''));opt.value=String(rate);select.append(opt);}
    select.value=String(recoveryRate);select.onchange=()=>{recoveryRate=Number(select.value);render();};label.append(select);controls.append(label);
    controls.append(node('p','Simulation uniquement : les notes déjà validées ne changent pas avant confirmation. Applique une règle commune à tous les élèves concernés.'));
    view.append(controls);
