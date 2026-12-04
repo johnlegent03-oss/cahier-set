@@ -72,6 +72,21 @@ function recover(original,result,rate=RATE){
  const initial=questions.reduce((sum,g)=>sum+g.initial,0),gain=questions.reduce((sum,g)=>sum+g.gain,0);
  return {rule:rate===RATE?RULE:'gain-question-'+Math.round(rate*100)+'-v1',rate,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
 }
+function reviewedResult(tasks,answers,decisions={}){
+ const automatic=window.secondeChanceBank.correct(tasks,answers);
+ const details=automatic.details.map(d=>{
+  const decision=decisions[d.id];
+  const raw=answers?.[d.id],filled=Array.isArray(raw)?raw.some(x=>typeof x==='string'&&x.trim()):typeof raw==='string'&&!!raw.trim();
+  const manual=decision==='accept'&&filled?'accept':decision==='reject'?'reject':null;
+  return {...d,automaticEarned:d.earned,automaticOk:d.ok,decision:manual,earned:manual==='accept'?d.max:manual==='reject'?0:d.earned,ok:manual==='accept'?true:manual==='reject'?false:d.ok};
+ });
+ return {note:Math.round(details.reduce((sum,d)=>sum+d.earned,0)*100)/100,automaticNote:automatic.note,details};
+}
+function prettyAnswer(it,val){
+ if(val===undefined||val===null||val==='')return 'Non renseignée';
+ if(Array.isArray(val))return val.map((x,j)=>{const opts=it.steps?.[j]?.options||[];return opts.find(o=>typeof o==='object'&&o.value===x)?.label||x||'—';}).join(it.kind==='expression'?' × ':' ; ');
+ return String(val);
+}
 const studentLink=token=>new URL('seconde-chance.html#'+token,location.href).href;
 const commonLink=()=>new URL('seconde-chance.html',location.href).href;
 function createCode(){
@@ -159,7 +174,76 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   await store({version:1,plans:[],excluded:[],archive:[...(session.archive||[]),{...session,archive:undefined,expiresAt:expiry}]});
   session=await load();copies=new Map();originals=new Map();render();
  });
- const resultFor=p=>copies.has(p.token)?window.secondeChanceBank.correct(p.tasks,copies.get(p.token).answers):null;
+ function decisionsFor(p,c=originals.get(String(p.correctionId))){
+  return c?.resultat?.secondeChanceReviews?.[p.token]?.decisions||{};
+ }
+ const resultFor=p=>copies.has(p.token)?reviewedResult(p.tasks,copies.get(p.token).answers,decisionsFor(p)):null;
+ async function saveReview(p,decisions,baseline){
+  const read=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').eq('id',p.correctionId).single();
+  if(read.error||!read.data)throw Error(read.error?.message||'Correction initiale introuvable.');
+  const c=read.data,r=c.resultat||{};
+  if(String(c.evaluation_id)!==String(p.evId)||String(c.eleve_id)!==String(p.sid))throw Error('Copie initiale non identifiée.');
+  if(JSON.stringify(decisionsFor(p,c))!==JSON.stringify(baseline))throw Error('La relecture a été modifiée ailleurs. Ferme cette fenêtre et actualise les copies.');
+  const clean={};for(const it of p.tasks){if(['accept','reject'].includes(decisions[it.id]))clean[it.id]=decisions[it.id];}
+  const next={...r,secondeChanceReviews:{...(r.secondeChanceReviews||{}),[p.token]:{decisions:clean,reviewedAt:new Date().toISOString()}}};
+  const u=await sb.from('EvaluationCorrections').update({resultat:next}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
+  if(u.error||!u.data)throw Error(u.error?.message||'Copie modifiée entre-temps. Actualise les copies.');
+  originals.set(String(c.id),{...c,resultat:next});
+ }
+ function openReview(p){
+  const submission=copies.get(p.token);if(!submission)throw Error('Copie non rendue.');
+  const answers=submission.answers||{},baseline={...decisionsFor(p)},decisions={...baseline};
+  document.getElementById('scReviewModal')?.remove();
+  const modal=node('div');modal.id='scReviewModal';modal.style.cssText='position:fixed;inset:0;background:#0008;z-index:10000;display:flex;align-items:center;justify-content:center;padding:12px';
+  const card=node('section');card.style.cssText='background:white;color:#18241c;width:min(960px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:18px;box-shadow:0 12px 50px #0005';modal.append(card);
+  card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+  const top=node('div');top.style.cssText='position:sticky;top:0;background:white;z-index:1;padding:8px 0;border-bottom:1px solid #ccc';
+  top.append(node('h3','Copie numérique — '+(names.get(p.sid)||p.sid)),node('p',p.subject+' · Réponses originales conservées. Tu peux accepter ou refuser une réponse indépendamment du correcteur.'));
+  const scores=node('p');scores.style.fontWeight='bold';top.append(scores);
+  const actions=node('div');actions.className='row';top.append(actions);card.append(top);
+  const list=node('div');card.append(list);
+  let onlyWrong=true,saving=false;
+  const filter=node('label','Afficher uniquement les réponses à vérifier '),check=node('input');check.type='checkbox';check.checked=true;check.style.width='auto';filter.append(check);actions.append(filter);
+  function close(){if(saving)return;if(JSON.stringify(decisions)!==JSON.stringify(baseline)&&!confirm('Fermer sans enregistrer la relecture ?'))return;modal.remove();}
+  btn(actions,'Fermer',close);
+  const saveButton=btn(actions,'Enregistrer la relecture',async()=>{
+   saving=true;try{await saveReview(p,decisions,baseline);modal.remove();render();alert('Relecture enregistrée. Les notes proposées sont recalculées. Valide la note recalculée pour actualiser les moyennes et la grille comparative.');}finally{saving=false;}
+  });saveButton.className='primary';
+  const automatic=window.secondeChanceBank.correct(p.tasks,answers);
+  function updateScore(){
+   const result=reviewedResult(p.tasks,answers,decisions),calc=safeProposal(p,result).calc;
+   scores.textContent='Automatique : '+fmt(result.automaticNote)+'/20 · Après relecture : '+fmt(result.note)+'/20'+(calc?' · Note finale proposée : '+fmt(calc.retained)+'/20':'')+' · '+Object.keys(decisions).length+' décision(s) manuelle(s)';
+  }
+  function draw(){
+   list.replaceChildren();let last='',count=0;
+   p.tasks.forEach((it,i)=>{
+    const d=automatic.details[i];if(onlyWrong&&d.ok&&!decisions[it.id])return;count++;
+    const section=it.title||'Question '+it.group;
+    if(section!==last){last=section;list.append(node('h3',section));if(it.context)list.append(node('p',it.context));}
+    const item=node('article');item.style.cssText='border:1px solid #cbd6c9;border-radius:7px;padding:12px;margin:10px 0';
+    item.append(node('strong','Q'+it.group+' — '+it.question));
+    const spec=it.grid||it.dataTable;
+    if(spec){
+     const t=node('table');t.className='mastery-table';const cap=node('caption',spec.title);t.append(cap);
+     for(const row of spec.rows){const tr=node('tr');for(const c of row){if(c&&typeof c==='object'&&c.field){const field=p.tasks.find(x=>x.id===c.field);textCell(tr,(c.unit||'')+prettyAnswer(field||it,answers[c.field]));}else textCell(tr,String(c));}t.append(tr);}
+     item.append(t);
+    }
+    const raw=answers[it.id],response=node('p','Réponse de l’élève : '+prettyAnswer(it,raw));response.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold';item.append(response,node('p','Réponse attendue : '+prettyAnswer(it,it.answer)),node('p','Correction automatique : '+fmt(d.earned)+' / '+fmt(d.max)+' pt(s)'+(d.ok?' — correcte':d.earned>0?' — partiellement correcte':' — non validée')));
+    const row=node('div');row.className='row';
+    const label=node('label','Décision du professeur : '),select=node('select');
+    const filled=Array.isArray(raw)?raw.some(x=>typeof x==='string'&&x.trim()):typeof raw==='string'&&!!raw.trim();
+    for(const [v,t] of [['auto','Conserver le calcul automatique'],['accept','Accepter la réponse (tous les points)'],['reject','Refuser la réponse (0 point)']]){const opt=node('option',t);opt.value=v;if(v==='accept'&&!filled)opt.disabled=true;select.append(opt);}
+    select.value=decisions[it.id]||'auto';
+    const score=node('strong');
+    const show=()=>{const v=decisions[it.id];score.textContent='Points retenus : '+fmt(v==='accept'&&filled?d.max:v==='reject'?0:d.earned)+' / '+fmt(d.max);};
+    select.onchange=()=>{if(select.value==='auto')delete decisions[it.id];else decisions[it.id]=select.value;show();updateScore();};
+    label.append(select);row.append(label,score);item.append(row);show();list.append(item);
+   });
+   if(!count)list.append(node('p','Aucune réponse refusée ou partiellement correcte.'));
+   updateScore();
+  }
+  check.onchange=()=>{onlyWrong=check.checked;draw();};document.body.append(modal);draw();
+ }
  function proposal(p,result,c=originals.get(String(p.correctionId))){
   if(!c)throw Error('Correction initiale introuvable.');
   const r=c.resultat||{};
@@ -179,11 +263,13 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(read.error||!read.data)throw Error(read.error?.message||'Correction initiale introuvable.');
   const c=read.data,r=c.resultat||{};
   if(String(c.evaluation_id)!==p.evId||String(c.eleve_id)!==p.sid||Number(r.note)!==p.initial)throw Error('La correction initiale a changé ou n’est pas identifiée. Vérifie avant validation.');
+  const freshResult=reviewedResult(p.tasks,copies.get(p.token)?.answers||{},decisionsFor(p,c));
+  if(JSON.stringify(freshResult)!==JSON.stringify(result))throw Error('La relecture a changé. Rafraîchis les copies avant validation.');
   const fresh=proposal(p,result,c);
   if(JSON.stringify(fresh)!==JSON.stringify(expected))throw Error('La grille initiale a changé depuis l’aperçu. Rafraîchis les copies avant validation.');
   const previous=r.secondeChance,retained=fresh.retained;
-  const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==fresh.rule||previous.retained20!==retained);
-  const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
+  const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==fresh.rule||previous.retained20!==retained||JSON.stringify(previous.teacherDecisions||{})!==JSON.stringify(decisionsFor(p,c)));
+  const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,automatic20:result.automaticNote,teacherDecisions:decisionsFor(p,c),history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
   const update=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
   if(update.error||!update.data)throw Error(update.error?.message||'La correction a changé pendant la validation. Réessaie.');
   studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
@@ -240,6 +326,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
     btn(cell,'Copier le lien',()=>navigator.clipboard.writeText(studentLink(p.token)));
    }
    if(r){
+    btn(cell,'Voir / relire la copie',()=>openReview(p));
+    if(Object.keys(decisionsFor(p)).length)cell.append(node('p','Relecture professeur : '+Object.keys(decisionsFor(p)).length+' décision(s) · automatique '+fmt(r.automaticNote)+'/20'));
     if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
     if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20'+(Number(old.rate)!==recoveryRate?' (autre taux)':'')));
     if(calc){
@@ -272,5 +360,5 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
  render();
 };
-window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover,createCode,displayCode,actualBars,adaptWeights};
+window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover,createCode,displayCode,actualBars,adaptWeights,reviewedResult,prettyAnswer};
 })();
