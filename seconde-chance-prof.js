@@ -9,6 +9,25 @@ const sourceHash=r=>JSON.stringify(Object.entries(r?.points||{}).sort(([a],[b])=
 const RATE=0.5;
 const RULE='gain-question-50-v1';
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+function actualBars(criteria,expected){
+ const bars=expected.map(()=>0);
+ for(const cr of criteria){
+  const n=Number(cr.questionNumero);
+  for(const it of cr.indicateurs||[]){
+   const p=Number(it.points||0);if(!Number.isFinite(p)||p<0)throw Error('Points invalides.');
+   if(p===0)continue;
+   if(!Number.isInteger(n)||n<1||n>bars.length)throw Error('Indicateur noté hors des '+bars.length+' questions prévues.');
+   bars[n-1]+=p;
+  }
+ }
+ if(bars.some(x=>x<=0)||Math.abs(bars.reduce((a,b)=>a+b,0)-20)>1e-7)throw Error('Barème réel incompatible : '+bars.map((x,i)=>'Q'+(i+1)+'='+fmt(x)).join(', ')+' (total '+fmt(bars.reduce((a,b)=>a+b,0))+').');
+ return bars;
+}
+function adaptWeights(g,bars){
+ const totals=bars.map((_,i)=>g.tasks.filter(t=>Number(t.group)===i+1).reduce((a,t)=>a+t.points,0));
+ if(totals.some(x=>x<=0)||g.tasks.some(t=>!Number.isInteger(Number(t.group))||Number(t.group)<1||Number(t.group)>bars.length))throw Error('Questions numériques incompatibles.');
+ return {...g,bars,tasks:g.tasks.map(t=>({...t,points:t.points*bars[t.group-1]/totals[t.group-1]}))};
+}
 function originalBreakdown(criteria,resultat,bars){
  if(!resultat||!resultat.points||typeof resultat.points!=='object'||Array.isArray(resultat.points))throw Error('Grille initiale indisponible.');
  const original=bars.map((max,i)=>({number:i+1,max,initial:0,checkedMax:0}));
@@ -18,6 +37,7 @@ function originalBreakdown(criteria,resultat,bars){
   const number=Number(cr.questionNumero),group=original[number-1],cid=String(cr.id||'');
   const positive=items.some(it=>Number(it.points||0)>0);
   if(!group||!Number.isInteger(number)){if(positive)throw Error('Des points ne sont rattachés à aucune question compatible.');continue;}
+  if(!positive)continue;
   if(!cid||ids.has(cid))throw Error('Critères initiaux ambigus.');
   ids.add(cid);
   const st=resultat.criteriaStats?.[cid];
@@ -88,23 +108,32 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const initial=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').in('id',session.plans.map(p=>p.correctionId));
   if(initial.error)throw Error(initial.error.message);originals=new Map((initial.data||[]).map(c=>[String(c.id),c]));
  }
- btn(toolbar,'Générer les sujets complets',async()=>{
-  if(session?.plans?.length)throw Error('Une série existe déjà. Utilise « Nouvelle série » uniquement si tu veux abandonner les liens actuels.');
-  const plans=[],excluded=[];
+ async function generateMissing(){
+  const existing=session?.plans||[],plans=[...existing],excluded=[],already=new Set(existing.map(p=>String(p.sid)));
   for(const r of rows){
+   if(already.has(String(r.sid)))continue;
    if(r.excluded){excluded.push({sid:r.sid,reason:r.excluded});continue;}
-   const ev=evals.find(e=>String(e.id)===r.evId);
+   const ev=evals.find(e=>String(e.id)===String(r.evId));
    if(!ev||Number(ev.total)!==20){excluded.push({sid:r.sid,reason:'Barème initial non vérifié'});continue;}
-   const g=window.secondeChanceBank.generate(r);
-   const maxByQ=new Map();for(const cr of criteriaFromLegacy(ev)){if(!cr.questionNumero)continue;maxByQ.set(cr.questionNumero,(maxByQ.get(cr.questionNumero)||0)+(cr.indicateurs||[]).reduce((s,it)=>s+Number(it.points||0),0));}
-   const expected=window.secondeChanceBank.bars[g.variant];
-   if(maxByQ.size!==expected.length||expected.some((x,i)=>Math.abs((maxByQ.get(i+1)??-1)-x)>1e-8)){excluded.push({sid:r.sid,reason:'Barème de la grille différent de la banque'});continue;}
-   plans.push({...g,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID(),accessCode:createCode()});
+   try{
+    const g=window.secondeChanceBank.generate(r);
+    const bars=actualBars(criteriaFromLegacy(ev),window.secondeChanceBank.bars[g.variant]);
+    const adapted=adaptWeights(g,bars);
+    plans.push({...adapted,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID(),accessCode:createCode()});
+   }catch(e){excluded.push({sid:r.sid,reason:e.message});}
   }
-  if(!plans.length)throw Error('Aucun sujet compatible avec les grilles actuelles.');
-  const next={version:2,plans,excluded,archive:session?.archive||[],expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:false};
-  await store(next);session=next;await reload();render();await publish();
+  const added=plans.length-existing.length;
+  const next={...session,version:3,plans,excluded,archive:session?.archive||[],expiresAt:existing.length&&Date.parse(session.expiresAt)>Date.now()?session.expiresAt:new Date(Date.now()+Number(time.value)*3600000).toISOString(),published:added?false:!!session?.published};
+  await store(next);session=next;await reload();render();
+  if(!plans.length)throw Error('Aucun sujet compatible. Consulte les motifs d’exclusion sous le tableau.');
+  if(added||!session.published)await publish();
+  alert(added+' nouveau(x) sujet(s). '+existing.length+' accès existant(s) conservé(s).'+(excluded.length?' '+excluded.length+' élève(s) à vérifier sous le tableau.':''));
+ }
+ btn(toolbar,'Générer les sujets complets',async()=>{
+  if(session?.plans?.length)throw Error('Une série existe déjà. Utilise « Compléter les sujets manquants ».');
+  await generateMissing();
  });
+ btn(toolbar,'Compléter les sujets manquants',generateMissing);
  async function publish(){
   if(!session?.plans?.length)throw Error('Génère les sujets.');
   if(session.plans.some(p=>!p.accessCode)){const next={...session,plans:session.plans.map(p=>({...p,accessCode:p.accessCode||createCode()})),published:false};await store(next);session=next;}
@@ -136,8 +165,11 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(String(c.evaluation_id)!==String(p.evId)||String(c.eleve_id)!==String(p.sid)||r.note===null||r.note===undefined||r.note===''||Math.abs(Number(r.note)-p.initial)>1e-7)throw Error('La correction initiale a changé ou n’est pas identifiée.');
   const ev=evals.find(e=>String(e.id)===String(p.evId));
   if(!ev||Number(ev.total)!==20)throw Error('Barème initial non vérifié.');
-  const bars=window.secondeChanceBank.bars[p.variant];
-  if(!bars)throw Error('Version du sujet inconnue.');
+  const expected=window.secondeChanceBank.bars[p.variant];
+  if(!expected)throw Error('Version du sujet inconnue.');
+  const bars=p.bars||expected;
+  const currentBars=actualBars(criteriaFromLegacy(ev),expected);
+  if(currentBars.some((x,i)=>Math.abs(x-bars[i])>1e-7))throw Error('Barème modifié après génération : contrôle nécessaire.');
   return recover(originalBreakdown(criteriaFromLegacy(ev),r,bars),result);
  }
  function safeProposal(p,result){try{return {calc:proposal(p,result)};}catch(e){return {error:e.message};}}
@@ -158,7 +190,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   return retained;
  }
  function render(){
-  view.replaceChildren();if(!session?.plans?.length){view.append(node('p','Aucune série active. Génère les sujets complets.'));return;}
+  view.replaceChildren();if(!session?.plans?.length){view.append(node('p','Aucune série active. Génère les sujets complets.'));if(session?.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));return;}
+  const counts={standard:0,amenage:0,ulis:0};session.plans.forEach(p=>{if(p.variant in counts)counts[p.variant]++;});view.append(node('p','Sujets générés : '+counts.standard+' standard · '+counts.amenage+' aménagé(s) · '+counts.ulis+' ULIS · '+(session.excluded?.length||0)+' non inclus.'));
   const sent=session.plans.filter(p=>copies.has(p.token));
   const results=sent.map(p=>{const r=resultFor(p);return {p,r,...safeProposal(p,r)};});
   const valid=results.filter(x=>x.calc);
@@ -230,5 +263,5 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
  render();
 };
-window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover,createCode,displayCode};
+window.secondeChanceTeacherTest={publicTasks,sourceHash,originalBreakdown,recover,createCode,displayCode,actualBars,adaptWeights};
 })();
