@@ -6104,18 +6104,27 @@ function secondeChanceComparison(ev,c,classe){
  const rate=Number.isFinite(Number(m.rate))?n(Number(m.rate)*100)+' %':'Selon la règle validée';
  return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th></tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(m.retained20)+'</td></tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis. Totaux calculés avant arrondi.</footer></article>';
 }
-function secondeChanceOpenPrint(cards,targetTab=null){
- if(!cards.length){if(targetTab&&!targetTab.closed)targetTab.close();alert('Aucune grille comparative validée disponible. Valide les notes dans Seconde chance.');return;}
+function secondeChancePrintStatus(tab,message,error=false){
+ if(!tab||tab.closed){if(error)alert(message);return;}
+ try{
+  const d=tab.document;
+  d.title='Grilles comparatives – Seconde chance';
+  // Le document about:blank n'a pas toujours de body au moment de l'ouverture.
+  d.open();d.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title></head><body style="font:16px Arial,sans-serif;padding:24px"><h2>Grilles comparatives – Seconde chance</h2><p role="status" style="white-space:pre-wrap">'+esc(message)+'</p></body></html>');d.close();
+ }catch(e){if(error)alert(message);}
+}
+function secondeChanceOpenPrint(cards,targetTab=null,warning=''){
+ if(!cards.length){secondeChancePrintStatus(targetTab,'Aucune grille comparative validée disponible. Valide les notes dans Seconde chance.',true);return;}
  const tab=targetTab||window.open('about:blank','_blank');if(!tab||tab.closed){alert('Autorise les nouveaux onglets pour imprimer.');return;}
  const sheets=[];for(let i=0;i<cards.length;i+=2)sheets.push('<section class="sc-sheet">'+cards.slice(i,i+2).join('')+'</section>');
- tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
+ tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
 }
 async function copiesBoardPrintSecondeChance(studentId=''){
  const ctx=copiesBoardState;if(!ctx)return;
  const target=(ctx.rows||[]).filter(row=>!studentId||String(row.student.id)===String(studentId)).filter(row=>row.corr?.id);
  if(!target.length){alert('Aucune copie corrigée disponible.');return;}
  const tab=window.open('about:blank','_blank');if(!tab){alert('Autorise les nouveaux onglets pour imprimer.');return;}
- tab.document.body.textContent='Lecture des notes validées dans Supabase…';
+ secondeChancePrintStatus(tab,'Lecture des notes validées dans Supabase…');
  try{
   const fresh=new Map(),ids=[...new Set(target.map(row=>String(row.corr.id)))];
   for(let i=0;i<ids.length;i+=40){
@@ -6132,26 +6141,26 @@ async function copiesBoardPrintSecondeChance(studentId=''){
    const card=secondeChanceComparison(ev,{...c,eleve:studentDisplayName(row.student)},ctx.classe);
    if(card){cards.push(card);if(Number(c.resultat.secondeChance.rate)!==.75)otherRates.push(studentDisplayName(row.student));}
   }
+  const warning=otherRates.length?otherRates.length+' grille(s) ont un taux validé différent de 75 %. Les notes imprimées sont celles réellement enregistrées. Pour les modifier, valide le recalcul dans Seconde chance.':'';
+  secondeChanceOpenPrint(cards,tab,warning);
   if(copiesBoardState===ctx){
-   ctx.corrections=ctx.corrections.map(c=>fresh.has(String(c.id))?{...c,...fresh.get(String(c.id))}:c);
-   copiesBoardRender();
+   try{ctx.corrections=ctx.corrections.map(c=>fresh.has(String(c.id))?{...c,...fresh.get(String(c.id))}:c);copiesBoardRender();}
+   catch(e){console.warn('Actualisation du tableau impossible après ouverture des grilles',e);}
   }
-  if(otherRates.length&&!confirm(otherRates.length+' grille(s) ont encore un taux validé différent de 75 %. Pour les actualiser, retourne dans Seconde chance et confirme le recalcul à 75 %. Imprimer tout de même les notes actuellement enregistrées ?')){tab.close();return;}
-  secondeChanceOpenPrint(cards,tab);
- }catch(e){if(!tab.closed)tab.close();alert('Impression impossible : '+e.message);}
+ }catch(e){secondeChancePrintStatus(tab,'Impression impossible : '+e.message,true);}
 }
 async function correctionPrintSecondeChance(evalId,correctionId){
  if(!correctionId)return;
  const tab=window.open('about:blank','_blank');if(!tab){alert('Autorise les nouveaux onglets pour imprimer.');return;}
- tab.document.body.textContent='Lecture de la note validée…';
+ secondeChancePrintStatus(tab,'Lecture de la note validée…');
  try{
   const q=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve,eleve_id,resultat').eq('id',correctionId).eq('evaluation_id',evalId).single();
   if(q.error)throw Error(q.error.message);
   const ev=await getEvaluationById(evalId);if(!ev)throw Error('Évaluation introuvable.');
   const card=secondeChanceComparison(ev,q.data,loadEvalNav().classe);
-  if(card&&Number(q.data.resultat.secondeChance.rate)!==.75&&!confirm('Cette note a été validée à un taux différent de 75 %. Imprimer la note actuellement enregistrée ?')){tab.close();return;}
-  secondeChanceOpenPrint([card].filter(Boolean),tab);
- }catch(e){if(!tab.closed)tab.close();alert(e.message);}
+  const warning=card&&Number(q.data.resultat.secondeChance.rate)!==.75?'Cette note a été validée à un taux différent de 75 %. La grille présente les points réellement enregistrés.':'';
+  secondeChanceOpenPrint([card].filter(Boolean),tab,warning);
+ }catch(e){secondeChancePrintStatus(tab,'Impression impossible : '+e.message,true);}
 }
 function copiesBoardRenderRows(){
   const ctx=copiesBoardState,host=document.getElementById('copiesBoardRows');if(!ctx||!host)return;
