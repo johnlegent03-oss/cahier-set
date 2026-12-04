@@ -6000,6 +6000,7 @@ function copiesBoardRender(){
       <button type="button" class="primary" onclick="openCorrectionGridSelection()">☑️ Sélectionner les grilles à imprimer</button>
       ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&Array.isArray(r.corr?.resultat?.secondeChance?.questions))?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance (2/A4)</button>':''}
       ${ctx.rows.some(r=>r.corr?.resultat?.secondeChance?.approved&&Number(r.corr.resultat.secondeChance.rate)===.5)?'<button type="button" class="primary" onclick="copiesBoardApply75()">Appliquer 75 % aux anciennes notes</button>':''}
+      ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&r.corr?.resultat?.secondeChance?.rounding!=='ceil-half-v1')?'<button type="button" class="primary" onclick="copiesBoardApply75(true)">Arrondir les notes au demi-point supérieur</button>':''}
     </div>
     <p id="scMigrationStatus" class="small-note" role="status">${esc(ctx.scMigrationMessage||'')}</p>
     ${ctx.absenceError?`<p class="copies-warning" role="alert">Statuts indisponibles : ${esc(ctx.absenceError)}. Le nombre de copies à traiter et de non-évalués n’est pas calculé. Réessaie avec Actualiser.</p>`:''}
@@ -6098,9 +6099,11 @@ function printSelectedCorrectionGrids(){
 }
 /* Restitution Seconde chance : indépendante de la grille initiale. */
 /* Migration explicite des anciennes validations : ne modifie ni les réponses ni le barème initial. */
-function secondeChanceRecalculate75(r){
+function secondeChanceRecalculate75(r,roundOnly=false){
  const m=r?.secondeChance;
- if(!m?.approved||Number(m.rate)!==.5)return null;
+ if(!m?.approved||(roundOnly?m.rounding==='ceil-half-v1':Number(m.rate)!==.5))return null;
+ const oldRate=Number(m.rate),rate=roundOnly?oldRate:.75;
+ if(![.5,.75,1].includes(oldRate))throw Error('Taux de récupération inconnu.');
  if(trackingSecondChance20(r)===null||!Array.isArray(m.questions)||!m.questions.length||!m.validatedAt||!m.token)throw Error('Validation initiale non vérifiable.');
  const round=x=>Math.round((x+Number.EPSILON)*100)/100, near=(a,b)=>Math.abs(a-b)<.0050001;
  let total=0,initial=0,second=0,gain=0,oldGain=0;const ids=new Set();
@@ -6108,16 +6111,19 @@ function secondeChanceRecalculate75(r){
   const n=Number(q.number),max=Number(q.max),a=Number(q.initial),b=Number(q.second);
   if(!Number.isInteger(n)||n<1||ids.has(n)||![max,a,b].every(Number.isFinite)||max<=0||a<0||b<0||a>max+1e-7||b>max+1e-7)throw Error('Barème comparatif incohérent.');
   ids.add(n);total+=max;initial+=a;second+=b;
-  const g=.75*Math.max(0,b-a);gain+=g;oldGain+=.5*Math.max(0,b-a);
+  const g=rate*Math.max(0,b-a);gain+=g;oldGain+=oldRate*Math.max(0,b-a);
   return {...q,gain:g,retained:a+g};
  });
- if(!near(total,20)||!near(initial,Number(m.initial20))||!near(initial,Number(r.note))||!near(second,Number(m.second20))||!near(round(initial+oldGain),Number(m.retained20)))throw Error('Les scores enregistrés ne correspondent pas à la grille comparative.');
+ const ceilHalf=x=>Math.min(20,Math.ceil((x-1e-9)*2)/2);
+ const oldRaw=Math.min(20,initial+oldGain),oldExpected=m.rounding==='ceil-half-v1'?ceilHalf(oldRaw):round(oldRaw);
+ if(!near(total,20)||!near(initial,Number(m.initial20))||!near(initial,Number(r.note))||!near(second,Number(m.second20))||!near(oldExpected,Number(m.retained20)))throw Error('Les scores enregistrés ne correspondent pas à la grille comparative.');
+ const raw=Math.min(20,initial+gain),retained=ceilHalf(raw);
  const archive=Object.fromEntries(Object.entries(m).filter(([k])=>k!=='history'));
- return {...m,rate:.75,rule:'gain-question-75-v1',retained20:round(Math.min(20,initial+gain)),recovered20:round(gain),questions,validatedAt:new Date().toISOString(),history:[...(Array.isArray(m.history)?m.history:[]),archive]};
+ return {...m,rate,rule:'gain-question-'+Math.round(rate*100)+'-v1',retained20:retained,recovered20:round(gain),rawRetained20:raw,rounding:'ceil-half-v1',roundingBonus20:round(retained-raw),questions,validatedAt:new Date().toISOString(),history:[...(Array.isArray(m.history)?m.history:[]),archive]};
 }
-async function copiesBoardApply75(){
+async function copiesBoardApply75(roundOnly=false){
  const ctx=copiesBoardState;if(!ctx||ctx.scUpdating)return;
- if(!confirm('Recalculer à 75 % les anciennes notes Seconde chance validées à 50 % pour les élèves de ce tableau ? Les réponses, les relectures et les notes initiales sont conservées.'))return;
+ if(!confirm(roundOnly?'Arrondir au demi-point supérieur les notes Seconde chance déjà validées de ce tableau ? Les taux, les réponses, les relectures et les notes initiales sont conservés.':'Recalculer à 75 % les anciennes notes Seconde chance validées à 50 % pour les élèves de ce tableau, puis arrondir au demi-point supérieur ? Les réponses, les relectures et les notes initiales sont conservées.'))return;
  ctx.scUpdating=true;
  const status=document.getElementById('scMigrationStatus');if(status)status.textContent='Recalcul des notes enregistrées…';
  let ok=0,skipped=0;const errors=[];
@@ -6134,25 +6140,28 @@ async function copiesBoardApply75(){
     const c=fresh.get(String(row.corr.id));
     if(!c||String(c.evaluation_id)!==String(row.corr.evaluation_id)||String(c.eleve_id)!==String(row.student.id))throw Error('Rattachement non vérifié.');
     const r=c.resultat||{},m=r.secondeChance;
-    const updated=secondeChanceRecalculate75(r);if(!updated){skipped++;continue;}
+    const updated=secondeChanceRecalculate75(r,roundOnly);if(!updated){skipped++;continue;}
     const review=r.secondeChanceReviews?.[m.token];
     if(review?.decisions&&JSON.stringify(review.decisions)!==JSON.stringify(m.teacherDecisions||{}))throw Error('Relecture non validée : valide la note dans Seconde chance.');
-    const q=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:updated}})
-     .eq('id',c.id).eq('resultat->>note',String(r.note)).eq('resultat->points',JSON.stringify(r.points||{}))
-     .eq('resultat->secondeChance->>validatedAt',m.validatedAt).select('id,resultat').maybeSingle();
+    let query=sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:updated}})
+     .eq('id',c.id).eq('evaluation_id',c.evaluation_id).eq('eleve_id',c.eleve_id).eq('resultat->>note',String(r.note)).eq('resultat->points',JSON.stringify(r.points||{}))
+     .eq('resultat->secondeChance->>validatedAt',m.validatedAt);
+    const reviewPath='resultat->secondeChanceReviews->'+m.token+'->>reviewedAt';
+    query=review?.reviewedAt?query.eq(reviewPath,review.reviewedAt):query.is(reviewPath,null);
+    const q=await query.select('id,resultat').maybeSingle();
     if(q.error||!q.data)throw Error(q.error?.message||'Mise à jour non confirmée.');
     const saved=q.data.resultat?.secondeChance;
-    if(Number(saved?.rate)!==.75||Number(saved.retained20)!==updated.retained20)throw Error('Le nouveau taux n’est pas confirmé.');
+    if(Number(saved?.rate)!==updated.rate||saved.rounding!=='ceil-half-v1'||Number(saved.retained20)!==updated.retained20)throw Error('Le nouveau taux n’est pas confirmé.');
     fresh.set(String(c.id),{...c,resultat:q.data.resultat});ok++;
    }catch(e){errors.push(name+' : '+e.message);}
   }
   studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
   if(copiesBoardState===ctx){
    ctx.corrections=ctx.corrections.map(c=>fresh.has(String(c.id))?{...c,...fresh.get(String(c.id))}:c);
-   ctx.scMigrationMessage=ok+' note(s) recalculée(s) et confirmée(s) à 75 % · '+skipped+' inchangée(s).'+(errors.length?' À vérifier : '+errors.join(' | '):'');
+   ctx.scMigrationMessage=ok+' note(s) recalculée(s) et confirmée(s) '+(roundOnly?'au demi-point supérieur':'à 75 % et au demi-point supérieur')+' · '+skipped+' inchangée(s).'+(errors.length?' À vérifier : '+errors.join(' | '):'');
    copiesBoardRender();
   }
-  alert(ok+' note(s) enregistrée(s) à 75 %.'+(errors.length?' '+errors.length+' échec(s) : '+errors.join(' | '):''));
+  alert(ok+' note(s) enregistrée(s) '+(roundOnly?'au demi-point supérieur.':'à 75 % et au demi-point supérieur.')+(errors.length?' '+errors.length+' échec(s) : '+errors.join(' | '):''));
  }catch(e){alert('Recalcul impossible : '+e.message);}
  finally{ctx.scUpdating=false;}
 }
@@ -6163,7 +6172,9 @@ function secondeChanceComparison(ev,c,classe){
  const names=m.questions.length===10?['Masse et volume','Unité de masse','Unités de volume','Conversions','Proportionnalité','Calcul de masse','Mélange','Miscibilité','Comparer les masses','Expliquer']:['Masse','Volume','Conversions','Proportionnalité','Calcul de masse','Mélanges et raisonnement'];
  const rows=m.questions.map(q=>'<tr><td>Q'+esc(q.number)+' · '+esc(names[q.number-1]||'')+'</td><td>'+n(q.max)+'</td><td>'+n(q.initial)+'</td><td>'+n(q.second)+'</td><td>+'+n(q.gain)+'</td><td>'+n(q.retained)+'</td></tr>').join('');
  const rate=Number.isFinite(Number(m.rate))?n(Number(m.rate)*100)+' %':'Selon la règle validée';
- return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th></tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(m.retained20)+'</td></tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis. Totaux calculés avant arrondi.</footer></article>';
+ const rounded=m.rounding==='ceil-half-v1',raw=rounded?Number(m.rawRetained20):Number(m.retained20);
+ const roundingText=rounded?' Note calculée : '+n(raw)+'/20 → note retenue : '+n(m.retained20)+'/20 (arrondi au demi-point supérieur).':' Totaux calculés avant arrondi.';
+ return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th></tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(raw)+'</td></tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis.'+roundingText+'</footer></article>';
 }
 function secondeChancePrintStatus(tab,message,error=false){
  if(!tab||tab.closed){if(error)alert(message);return;}
@@ -6237,7 +6248,7 @@ function copiesBoardRenderRows(){
     const raw=r.corr?.resultat?.note??r.corr?.resultat?.score;
     const note=r.corr&&raw!==''&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw).toLocaleString('fr-FR')+' / '+Number(source?.total||0).toLocaleString('fr-FR'):'—';
     const sc=trackingSecondChance20(r.corr?.resultat),meta=r.corr?.resultat?.secondeChance;
-    const scHtml=sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
+    const scHtml=sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
     const sameSubject=source?String(source.id)===String(ctx.ev.id):true;
     return `<tr data-copies-student="${esc(st.id)}"><td><strong>${esc(studentDisplayName(st))}</strong></td>
       <td><span class="copies-state ${r.closed?'copies-closed':r.corr?'copies-done':r.draft?'copies-draft':'copies-todo'}">${esc(state)}</span>${r.conflict?'<p class="small-note copies-warning">Une copie existe : ancien statut à vérifier.</p>':''}${r.drafts.length>1?`<p class="small-note">${r.drafts.length} brouillons locaux ; le plus récent sera proposé.</p>`:''}</td>
