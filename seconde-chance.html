@@ -14,7 +14,33 @@ function status(t,error=false){$('status').textContent=t;$('status').className=e
 function headers(access=token){const h={'apikey':SUPABASE_PUBLISHABLE_KEY,'x-client-info':access,'Content-Type':'application/json'};if(SUPABASE_PUBLISHABLE_KEY.split('.').length===3)h.Authorization='Bearer '+SUPABASE_PUBLISHABLE_KEY;return h;}
 const base=()=>SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/';
 const storage=()=> 'svt-seconde-chance-v1:'+token;
-function save(){if(previewMode)return;try{sessionStorage.setItem(storage(),JSON.stringify({answers,pos}));}catch(e){status('Le brouillon local ne peut pas être enregistré. Ne ferme pas cette page.',true);}}
+const draftPrefix='svt-seconde-chance-draft-v2:',draftTTL=24*3600000;
+let submitted=false;
+const draftKey=()=>draftPrefix+token;
+function pruneDrafts(){
+ try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(!k?.startsWith(draftPrefix))continue;let d;try{d=JSON.parse(localStorage.getItem(k)||'null');}catch{}if(!d||!Number.isFinite(d.savedAt)||Date.now()-d.savedAt>draftTTL)localStorage.removeItem(k);}}catch{}
+}
+function save(){
+ if(previewMode||!token||submitted)return;
+ const payload=JSON.stringify({answers,pos,savedAt:Date.now()});let sessionOK=false,localOK=false;
+ try{sessionStorage.setItem(storage(),payload);sessionOK=true;}catch{}
+ try{localStorage.setItem(draftKey(),payload);localOK=true;}catch{}
+ if(!sessionOK&&!localOK)status('Le brouillon ne peut pas être enregistré. Ne ferme pas cette page.',true);
+ else if(!localOK)status('Brouillon limité à cet onglet : ne le ferme pas avant l’envoi.',true);
+}
+function restoreDraft(){
+ const candidates=[];
+ try{const d=JSON.parse(sessionStorage.getItem(storage())||'null');if(d)candidates.push(d);}catch{}
+ try{const d=JSON.parse(localStorage.getItem(draftKey())||'null');if(d&&Number.isFinite(d.savedAt)&&Date.now()-d.savedAt<=draftTTL)candidates.push(d);}catch{}
+ const saved=candidates.filter(d=>d.answers&&typeof d.answers==='object'&&!Array.isArray(d.answers)).sort((a,b)=>(b.savedAt||0)-(a.savedAt||0))[0];
+ if(!saved)return false;
+ answers=Object.fromEntries(tasks.filter(q=>Object.prototype.hasOwnProperty.call(saved.answers,q.id)).map(q=>[q.id,saved.answers[q.id]]));
+ pos=Math.max(0,Math.min(sections().length-1,Number(saved.pos)||0));return true;
+}
+window.addEventListener('beforeunload',event=>{
+ if(!previewMode&&!submitted&&token&&tasks.some(q=>filled(q)||Array.isArray(answers[q.id])&&answers[q.id].some(Boolean))){save();event.preventDefault();event.returnValue='';}
+});
+pruneDrafts();
 function filled(q){const a=answers[q.id];if(Array.isArray(a))return q.kind==='sequence'?a.length===q.steps.length&&a.every(x=>typeof x==='string'&&x.trim()!==''):a.length>0;return typeof a==='string'&&a.trim()!=='';}
 function sections(){const m=new Map();tasks.forEach((q,i)=>{const k=q.mission||q.id;if(!m.has(k))m.set(k,{title:q.title||'Question '+(i+1),context:q.context,document:q.document,tasks:[]});m.get(k).tasks.push(q);});return [...m.values()];}
 function progress(){
@@ -105,8 +131,8 @@ async function start(){
   const result=await res.json();if(result.length!==1||!validToken(result[0].token)||!Array.isArray(result[0].subject))throw Error('Code invalide ou expiré.');
   token=result[0].token;
   tasks=result[0].subject;if(!tasks.length||tasks.some(q=>!q.id||!q.question||'answer'in q))throw Error('Sujet invalide.');
-  try{const saved=JSON.parse(sessionStorage.getItem(storage())||'null');if(saved){answers=saved.answers||{};pos=Math.max(0,Math.min(sections().length-1,Number(saved.pos)||0));}}catch{}
-  $('login').hidden=true;$('exam').hidden=false;status('Sujet chargé.');render();
+  answers={};pos=0;submitted=false;const restored=restoreDraft();
+  $('login').hidden=true;$('exam').hidden=false;status(restored?'Brouillon retrouvé. Vérifie tes réponses puis rends ta copie.':'Sujet chargé.');render();if(restored)save();
  }catch(e){status(e.message,true);}finally{$('start').disabled=false;}
 }
 $('start').onclick=start;$('code').addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('start').disabled)start();});$('prev').onclick=()=>{pos--;save();render();};$('next').onclick=()=>{pos++;save();render();};
@@ -117,7 +143,9 @@ $('submit').onclick=async()=>{
   const payload={};for(const q of tasks){if(filled(q)||Array.isArray(answers[q.id])&&answers[q.id].some(Boolean))payload[q.id]=answers[q.id];}
   const res=await fetch(base()+'svt_sc_submissions',{method:'POST',headers:{...headers(),Prefer:'return=minimal'},body:JSON.stringify({token,answers:payload})});
   if(!res.ok){if(res.status===409)throw Error('Une copie a déjà été reçue pour ce code. Demande confirmation à ton professeur.');throw Error('Envoi non confirmé. Réessaie ou préviens ton professeur.');}
+  submitted=true;
   try{sessionStorage.removeItem(storage());}catch{}
+  try{localStorage.removeItem(draftKey());}catch{}
   history.replaceState(null,'',location.pathname+location.search);
   $('exam').hidden=true;status('Copie envoyée et enregistrée. Tu peux prévenir ton professeur.');
   const reset=el('button','Revenir à l’accueil');reset.onclick=()=>location.reload();$('status').append(el('br'),reset);
