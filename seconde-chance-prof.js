@@ -9,6 +9,7 @@ const sourceHash=r=>JSON.stringify(Object.entries(r?.points||{}).sort(([a],[b])=
 const RATE=0.75;
 const RULE='gain-question-75-v1';
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
+const ceilHalf=n=>Math.min(20,Math.ceil((n-1e-9)*2)/2);
 function actualBars(criteria,expected){
  const bars=expected.map(()=>0);
  for(const cr of criteria){
@@ -70,7 +71,8 @@ function recover(original,result,rate=RATE){
   return {number,max,initial,second,gain,retained:initial+gain};
  });
  const initial=questions.reduce((sum,g)=>sum+g.initial,0),gain=questions.reduce((sum,g)=>sum+g.gain,0);
- return {rule:rate===RATE?RULE:'gain-question-'+Math.round(rate*100)+'-v1',rate,questions,gain:round(gain),retained:round(Math.min(20,initial+gain))};
+ const raw=Math.min(20,initial+gain),retained=ceilHalf(raw);
+ return {rule:rate===RATE?RULE:'gain-question-'+Math.round(rate*100)+'-v1',rate,questions,gain:round(gain),rawRetained:raw,rounding:'ceil-half-v1',roundingBonus:round(retained-raw),retained};
 }
 function reviewedResult(tasks,answers,decisions={}){
  const automatic=window.secondeChanceBank.correct(tasks,answers);
@@ -269,7 +271,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(JSON.stringify(fresh)!==JSON.stringify(expected))throw Error('La grille initiale a changé depuis l’aperçu. Rafraîchis les copies avant validation.');
   const previous=r.secondeChance,retained=fresh.retained;
   const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==fresh.rule||previous.retained20!==retained||JSON.stringify(previous.teacherDecisions||{})!==JSON.stringify(decisionsFor(p,c)));
-  const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,automatic20:result.automaticNote,teacherDecisions:decisionsFor(p,c),history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
+  const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,rawRetained20:fresh.rawRetained,rounding:fresh.rounding,roundingBonus20:fresh.roundingBonus,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,automatic20:result.automaticNote,teacherDecisions:decisionsFor(p,c),history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
   // Limiter la taille du filtre : les historiques de Seconde chance peuvent dépasser la longueur d'URL autorisée.
   // Comparer les points, la note, la grille initiale (empreinte déjà calculée) et les horodatages des révisions.
   let query=sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}})
@@ -325,7 +327,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(validationStatus){const message=node('p',validationStatus);message.style.cssText='font-weight:bold;white-space:pre-wrap';view.append(message);}
   if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
   if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
-  view.append(node('p','Règle : pour chaque question, note initiale + '+Math.round(recoveryRate*100)+' % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
+  view.append(node('p','Règle : pour chaque question, note initiale + '+Math.round(recoveryRate*100)+' % de la différence positive. Note finale arrondie au demi-point supérieur, sans arrondir les points par question. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
   const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Code individuel','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
    const tr=node('tr'),entry=results.find(x=>x.p.token===p.token),r=entry?.r,calc=entry?.calc;
@@ -347,7 +349,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
      const compare=node('details');compare.append(node('summary','Progression question par question'));
      const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
      for(const q of calc.questions){const row=node('tr');['Q'+q.number,fmt(q.max),fmt(q.initial),fmt(q.second),'+'+fmt(q.gain),fmt(q.retained)].forEach(x=>textCell(row,x));t.append(row);}
-     const total=node('tr');['Total','20',fmt(p.initial),fmt(r.note),'+'+fmt(calc.gain),fmt(calc.retained)].forEach(x=>textCell(total,x));t.append(total);compare.append(t,node('p','Les valeurs affichées par question sont arrondies ; la note finale utilise les valeurs exactes.'));cell.append(compare);
+     const total=node('tr');['Total','20',fmt(p.initial),fmt(r.note),'+'+fmt(calc.gain),fmt(calc.rawRetained)].forEach(x=>textCell(total,x));t.append(total);compare.append(t,node('p','Total avant arrondi : '+fmt(calc.rawRetained)+'/20. Arrondi au demi-point supérieur : '+fmt(calc.retained)+'/20.'));cell.append(compare);
     }
     const details=node('details');details.append(node('summary','Détail automatique'));
     const response=copies.get(p.token)?.answers||{};
