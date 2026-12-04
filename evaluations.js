@@ -5999,7 +5999,9 @@ function copiesBoardRender(){
     <div class="row" style="justify-content:flex-end;margin:10px 0">
       <button type="button" class="primary" onclick="openCorrectionGridSelection()">☑️ Sélectionner les grilles à imprimer</button>
       ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&Array.isArray(r.corr?.resultat?.secondeChance?.questions))?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance (2/A4)</button>':''}
+      ${ctx.rows.some(r=>r.corr?.resultat?.secondeChance?.approved&&Number(r.corr.resultat.secondeChance.rate)===.5)?'<button type="button" class="primary" onclick="copiesBoardApply75()">Appliquer 75 % aux anciennes notes</button>':''}
     </div>
+    <p id="scMigrationStatus" class="small-note" role="status">${esc(ctx.scMigrationMessage||'')}</p>
     ${ctx.absenceError?`<p class="copies-warning" role="alert">Statuts indisponibles : ${esc(ctx.absenceError)}. Le nombre de copies à traiter et de non-évalués n’est pas calculé. Réessaie avec Actualiser.</p>`:''}
     ${report.warning?`<p class="copies-warning" role="alert">${esc(report.warning)}</p>`:''}
     ${ctx.assignmentFilterEnabled?`<p class="small-note">Affichage filtré selon les sujets attribués à chaque élève. Les copies déjà enregistrées et les brouillons sont conservés.</p>`:''}
@@ -6095,6 +6097,65 @@ function printSelectedCorrectionGrids(){
   }
 }
 /* Restitution Seconde chance : indépendante de la grille initiale. */
+/* Migration explicite des anciennes validations : ne modifie ni les réponses ni le barème initial. */
+function secondeChanceRecalculate75(r){
+ const m=r?.secondeChance;
+ if(!m?.approved||Number(m.rate)!==.5)return null;
+ if(trackingSecondChance20(r)===null||!Array.isArray(m.questions)||!m.questions.length||!m.validatedAt||!m.token)throw Error('Validation initiale non vérifiable.');
+ const round=x=>Math.round((x+Number.EPSILON)*100)/100, near=(a,b)=>Math.abs(a-b)<.0050001;
+ let total=0,initial=0,second=0,gain=0,oldGain=0;const ids=new Set();
+ const questions=m.questions.map(q=>{
+  const n=Number(q.number),max=Number(q.max),a=Number(q.initial),b=Number(q.second);
+  if(!Number.isInteger(n)||n<1||ids.has(n)||![max,a,b].every(Number.isFinite)||max<=0||a<0||b<0||a>max+1e-7||b>max+1e-7)throw Error('Barème comparatif incohérent.');
+  ids.add(n);total+=max;initial+=a;second+=b;
+  const g=.75*Math.max(0,b-a);gain+=g;oldGain+=.5*Math.max(0,b-a);
+  return {...q,gain:g,retained:a+g};
+ });
+ if(!near(total,20)||!near(initial,Number(m.initial20))||!near(initial,Number(r.note))||!near(second,Number(m.second20))||!near(round(initial+oldGain),Number(m.retained20)))throw Error('Les scores enregistrés ne correspondent pas à la grille comparative.');
+ const archive=Object.fromEntries(Object.entries(m).filter(([k])=>k!=='history'));
+ return {...m,rate:.75,rule:'gain-question-75-v1',retained20:round(Math.min(20,initial+gain)),recovered20:round(gain),questions,validatedAt:new Date().toISOString(),history:[...(Array.isArray(m.history)?m.history:[]),archive]};
+}
+async function copiesBoardApply75(){
+ const ctx=copiesBoardState;if(!ctx||ctx.scUpdating)return;
+ if(!confirm('Recalculer à 75 % les anciennes notes Seconde chance validées à 50 % pour les élèves de ce tableau ? Les réponses, les relectures et les notes initiales sont conservées.'))return;
+ ctx.scUpdating=true;
+ const status=document.getElementById('scMigrationStatus');if(status)status.textContent='Recalcul des notes enregistrées…';
+ let ok=0,skipped=0;const errors=[];
+ try{
+  const target=(ctx.rows||[]).filter(row=>row.corr?.id),ids=[...new Set(target.map(row=>String(row.corr.id)))],fresh=new Map();
+  for(let i=0;i<ids.length;i+=40){
+   const q=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').in('id',ids.slice(i,i+40));
+   if(q.error)throw Error(q.error.message);
+   for(const c of q.data||[])fresh.set(String(c.id),c);
+  }
+  for(const row of target){
+   const name=studentDisplayName(row.student);
+   try{
+    const c=fresh.get(String(row.corr.id));
+    if(!c||String(c.evaluation_id)!==String(row.corr.evaluation_id)||String(c.eleve_id)!==String(row.student.id))throw Error('Rattachement non vérifié.');
+    const r=c.resultat||{},m=r.secondeChance;
+    const updated=secondeChanceRecalculate75(r);if(!updated){skipped++;continue;}
+    const review=r.secondeChanceReviews?.[m.token];
+    if(review?.decisions&&JSON.stringify(review.decisions)!==JSON.stringify(m.teacherDecisions||{}))throw Error('Relecture non validée : valide la note dans Seconde chance.');
+    const q=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:updated}})
+     .eq('id',c.id).eq('resultat->>note',String(r.note)).eq('resultat->points',JSON.stringify(r.points||{}))
+     .eq('resultat->secondeChance->>validatedAt',m.validatedAt).select('id,resultat').maybeSingle();
+    if(q.error||!q.data)throw Error(q.error?.message||'Mise à jour non confirmée.');
+    const saved=q.data.resultat?.secondeChance;
+    if(Number(saved?.rate)!==.75||Number(saved.retained20)!==updated.retained20)throw Error('Le nouveau taux n’est pas confirmé.');
+    fresh.set(String(c.id),{...c,resultat:q.data.resultat});ok++;
+   }catch(e){errors.push(name+' : '+e.message);}
+  }
+  studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
+  if(copiesBoardState===ctx){
+   ctx.corrections=ctx.corrections.map(c=>fresh.has(String(c.id))?{...c,...fresh.get(String(c.id))}:c);
+   ctx.scMigrationMessage=ok+' note(s) recalculée(s) et confirmée(s) à 75 % · '+skipped+' inchangée(s).'+(errors.length?' À vérifier : '+errors.join(' | '):'');
+   copiesBoardRender();
+  }
+  alert(ok+' note(s) enregistrée(s) à 75 %.'+(errors.length?' '+errors.length+' échec(s) : '+errors.join(' | '):''));
+ }catch(e){alert('Recalcul impossible : '+e.message);}
+ finally{ctx.scUpdating=false;}
+}
 function secondeChanceComparison(ev,c,classe){
  const r=c?.resultat||{},m=r.secondeChance;
  if(!m?.approved||trackingSecondChance20(r)===null||!Array.isArray(m.questions)||!m.questions.length)return null;
@@ -6141,7 +6202,7 @@ async function copiesBoardPrintSecondeChance(studentId=''){
    const card=secondeChanceComparison(ev,{...c,eleve:studentDisplayName(row.student)},ctx.classe);
    if(card){cards.push(card);if(Number(c.resultat.secondeChance.rate)!==.75)otherRates.push(studentDisplayName(row.student));}
   }
-  const warning=otherRates.length?otherRates.length+' grille(s) ont un taux validé différent de 75 %. Les notes imprimées sont celles réellement enregistrées. Pour les modifier, valide le recalcul dans Seconde chance.':'';
+  const warning=otherRates.length?otherRates.length+' grille(s) ont un taux validé différent de 75 %. Les notes imprimées sont celles réellement enregistrées. Pour les anciennes validations à 50 %, utilise « Appliquer 75 % aux anciennes notes » dans Copies corrigées.':'';
   secondeChanceOpenPrint(cards,tab,warning);
   if(copiesBoardState===ctx){
    try{ctx.corrections=ctx.corrections.map(c=>fresh.has(String(c.id))?{...c,...fresh.get(String(c.id))}:c);copiesBoardRender();}
