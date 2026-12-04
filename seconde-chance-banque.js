@@ -154,12 +154,17 @@ function correct(tasks,answers){
   if(it.kind==='word')ok=typeof raw==='string'&&it.answer.some(x=>norm(x)===norm(raw));
   if(it.kind==='choice')ok=typeof raw==='string'&&raw===it.answer;
   if(it.kind==='multiple')ok=Array.isArray(raw)&&raw.length===it.answer.length&&new Set(raw).size===raw.length&&it.answer.every(x=>raw.includes(x));
-  if(it.kind==='sequence')ok=Array.isArray(raw)&&raw.length===it.answer.length&&it.answer.every((x,i)=>x===raw[i]);
+  // Q6 : sélectionner les propositions scientifiques pertinentes, indépendamment de leur ordre.
+  // Les anciennes copies restent compatibles. Les phrases à trous ULIS restent positionnelles.
+  const unordered=it.kind==='sequence'&&Number(it.group)===6&&it.question==='Reconstituer l’explication scientifique dans l’ordre logique.';
+  const selected=unordered&&Array.isArray(raw)?new Set(raw.slice(0,it.answer.length)):null;
+  const matches=selected?it.answer.filter(x=>selected.has(x)).length:0;
+  if(it.kind==='sequence')ok=unordered?matches===it.answer.length&&raw.length===it.answer.length:Array.isArray(raw)&&raw.length===it.answer.length&&it.answer.every((x,i)=>x===raw[i]);
   if(it.kind==='expression'&&typeof raw==='string'){
    const parts=raw.trim().replace(/[\s\u00a0\u202f]/g,'').replace(/,/g,'.').split(/[×*xX]/);
    if(parts.length===2&&parts.every(x=>/^\d+(?:\.\d+)?$/.test(x))){const nums=parts.map(Number);ok=(Math.abs(nums[0]-it.answer[0])<1e-7&&Math.abs(nums[1]-it.answer[1])<1e-7)||(Math.abs(nums[1]-it.answer[0])<1e-7&&Math.abs(nums[0]-it.answer[1])<1e-7);}
   }
-  const earned=it.kind==='sequence'&&Array.isArray(raw)&&raw.length===it.answer.length?it.points*it.answer.filter((x,i)=>x===raw[i]).length/it.answer.length:ok?it.points:0;
+  const earned=unordered?it.points*matches/it.answer.length:it.kind==='sequence'&&Array.isArray(raw)&&raw.length===it.answer.length?it.points*it.answer.filter((x,i)=>x===raw[i]).length/it.answer.length:ok?it.points:0;
   return {id:it.id,group:it.group,ok,earned,max:it.points};
  });
  return {note:Math.round(details.reduce((s,x)=>s+x.earned,0)*100)/100,details};
