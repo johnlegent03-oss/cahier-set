@@ -113,7 +113,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  });
  const toolbar=node('div');toolbar.className='row';host.append(toolbar);
  const time=node('select');for(const h of [1,2,4,8]){const o=node('option',h+' h');o.value=String(h);time.append(o);}time.value='2';const lab=node('label','Durée d’ouverture des liens : ');lab.append(time);toolbar.append(lab);
- let session=await load();let copies=new Map(),originals=new Map(),recoveryRate=RATE;const view=node('div');host.append(view);
+ let session=await load();let copies=new Map(),originals=new Map(),recoveryRate=RATE,validationStatus='';const view=node('div');host.append(view);
  async function reload(){
   const current=await load();if(current)session=current;
   if(!session){copies=new Map();originals=new Map();return;}
@@ -270,10 +270,20 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const previous=r.secondeChance,retained=fresh.retained;
   const archivePrevious=previous?.approved&&(previous.token!==p.token||previous.rule!==fresh.rule||previous.retained20!==retained||JSON.stringify(previous.teacherDecisions||{})!==JSON.stringify(decisionsFor(p,c)));
   const meta={approved:true,rule:fresh.rule,rate:fresh.rate,sourceNote:Number(r.note),sourcePoints:sourceHash(r),initial20:p.initial,second20:result.note,retained20:retained,recovered20:fresh.gain,questions:fresh.questions,token:p.token,validatedAt:new Date().toISOString(),details:result.details,automatic20:result.automaticNote,teacherDecisions:decisionsFor(p,c),history:[...(previous?.history||[]),...(archivePrevious?[Object.fromEntries(Object.entries(previous).filter(([k])=>k!=='history'))]:[])]};
-  const update=await sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}}).eq('id',c.id).eq('resultat',JSON.stringify(r)).select('id').maybeSingle();
+  // Limiter la taille du filtre : les historiques de Seconde chance peuvent dépasser la longueur d'URL autorisée.
+  // Comparer les points, la note, la grille initiale (empreinte déjà calculée) et les horodatages des révisions.
+  let query=sb.from('EvaluationCorrections').update({resultat:{...r,secondeChance:meta}})
+   .eq('id',c.id).eq('evaluation_id',p.evId).eq('eleve_id',p.sid)
+   .eq('resultat->>note',String(r.note)).eq('resultat->points',JSON.stringify(r.points||{}));
+  const guard=(q,path,value)=>value==null?q.is(path,null):q.eq(path,String(value));
+  query=guard(query,'resultat->secondeChance->>validatedAt',previous?.validatedAt);
+  query=guard(query,'resultat->secondeChanceReviews->'+p.token+'->>reviewedAt',r.secondeChanceReviews?.[p.token]?.reviewedAt);
+  const update=await query.select('id,resultat').maybeSingle();
   if(update.error||!update.data)throw Error(update.error?.message||'La correction a changé pendant la validation. Réessaie.');
+  const saved=update.data.resultat?.secondeChance;
+  if(!saved?.approved||saved.token!==p.token||Number(saved.rate)!==fresh.rate||Number(saved.retained20)!==retained||saved.validatedAt!==meta.validatedAt)throw Error('La base n’a pas confirmé le taux et la note. Actualise les copies.');
   studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
-  originals.set(String(c.id),{...c,resultat:{...r,secondeChance:meta}});
+  originals.set(String(c.id),{...c,resultat:update.data.resultat});
   return retained;
  }
  function render(){
@@ -282,6 +292,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   const sent=session.plans.filter(p=>copies.has(p.token));
   const results=sent.map(p=>{const r=resultFor(p);return {p,r,...safeProposal(p,r)};});
   const valid=results.filter(x=>x.calc);
+  const atRate=sent.filter(p=>{const m=originals.get(String(p.correctionId))?.resultat?.secondeChance;return m?.approved&&m.token===p.token&&Number(m.rate)===recoveryRate;}).length;
   const initialMean=valid.length?valid.reduce((a,x)=>a+x.p.initial,0)/valid.length:0;
   const retainedMean=valid.length?valid.reduce((a,x)=>a+x.calc.retained,0)/valid.length:0;
   view.append(node('p',sent.length+'/'+session.plans.length+' copies reçues · '+(session.published?'liens publiés jusqu’au '+new Date(session.expiresAt).toLocaleString('fr-FR'):'publication à terminer')));
@@ -310,6 +321,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    controls.append(node('p','Simulation uniquement : les notes déjà validées ne changent pas avant confirmation. Applique une règle commune à tous les élèves concernés.'));
    view.append(controls);
   }
+  if(sent.length)view.append(node('p','Taux '+Math.round(recoveryRate*100)+' % effectivement enregistré : '+atRate+'/'+sent.length+' copies rendues. Les autres notes restent à valider.'));
+  if(validationStatus){const message=node('p',validationStatus);message.style.cssText='font-weight:bold;white-space:pre-wrap';view.append(message);}
   if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
   if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
   view.append(node('p','Règle : pour chaque question, note initiale + '+Math.round(recoveryRate*100)+' % de la différence positive. Arrondi au centième uniquement sur le total. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
@@ -329,7 +342,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
     btn(cell,'Voir / relire la copie',()=>openReview(p));
     if(Object.keys(decisionsFor(p)).length)cell.append(node('p','Relecture professeur : '+Object.keys(decisionsFor(p)).length+' décision(s) · automatique '+fmt(r.automaticNote)+'/20'));
     if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
-    if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20'+(Number(old.rate)!==recoveryRate?' (autre taux)':'')));
+    if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20 · taux enregistré : '+Math.round(Number(old.rate)*100)+' %'+(Number(old.rate)!==recoveryRate?' (à recalculer)':'')));
     if(calc){
      const compare=node('details');compare.append(node('summary','Progression question par question'));
      const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
@@ -353,7 +366,9 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    const lower=valid.filter(({p,calc})=>{const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;return old?.approved&&Number(old.retained20)>calc.retained;}).length;
    if(!confirm('Valider les '+valid.length+' notes avec la règle des '+Math.round(recoveryRate*100)+' % par question ? Les notes initiales et les grilles restent conservées.'+(lower?' '+lower+' note(s) déjà validée(s) seront diminuées par rapport à une validation antérieure.':'')))return;
    const errors=[];let ok=0;for(const {p,r,calc} of valid){try{await apply(p,r,calc);ok++;}catch(e){errors.push((names.get(p.sid)||p.sid)+' : '+e.message);}}
-   render();alert(ok+'/'+valid.length+' notes validées.'+(errors.length?' Non validées : '+errors.join(' | '):''));
+   validationStatus=ok+'/'+valid.length+' notes confirmées en base à '+Math.round(recoveryRate*100)+' %.'+(errors.length?' Échecs : '+errors.join(' | '):'');
+   try{await reload();}catch(e){validationStatus+=' Relecture impossible : '+e.message;}
+   render();alert(validationStatus);
   });
   if(session.published)btn(view,'Copier la liste des liens élèves',async()=>{await navigator.clipboard.writeText(session.plans.map(p=>(names.get(p.sid)||p.sid)+' : '+studentLink(p.token)).join('\n'));alert('Liste copiée. Transmettre chaque lien uniquement à son élève.');});
  }
