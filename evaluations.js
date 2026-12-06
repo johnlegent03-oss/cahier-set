@@ -1932,8 +1932,8 @@ function exportClassAppreciationsPDF(){
   const safe=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const body=rows.map(r=>`<tr><td>${safe(r.nom)}</td><td>${safe(r.prenom)}</td><td>${safe(r.appreciation||"—")}</td></tr>`).join("");
   popup.document.open();
-  popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Appréciations ${safe(classTrackingClass||"classe")}</title><style>
-    @page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#111}h1{font-size:17pt;margin:0 0 5px}p{margin:0 0 16px;color:#444;font-size:10pt}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #999;padding:7px;vertical-align:top;text-align:left;overflow-wrap:anywhere}th{background:#eee}th:nth-child(1){width:23%}th:nth-child(2){width:20%}th:nth-child(3){width:57%}tr{break-inside:avoid;page-break-inside:avoid}td{line-height:1.35}@media screen{body{max-width:900px;margin:25px auto}}
+  popup.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Appréciations ${safe(classTrackingClass||"classe")}</title><style>@import url(svt-fonts.css);
+    @page{size:A4 portrait;margin:14mm}*{box-sizing:border-box}body{font:11pt Nunito,Arial,sans-serif;color:#111}h1{font-size:17pt;margin:0 0 5px}p{margin:0 0 16px;color:#444;font-size:10pt}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #999;padding:7px;vertical-align:top;text-align:left;overflow-wrap:anywhere}th{background:#eee}th:nth-child(1){width:23%}th:nth-child(2){width:20%}th:nth-child(3){width:57%}tr{break-inside:avoid;page-break-inside:avoid}td{line-height:1.35}@media screen{body{max-width:900px;margin:25px auto}}
     </style></head><body><h1>Appréciations — ${safe(classTrackingClass||"Toutes les classes")}</h1><p>${safe(({year:"Année",t1:"Trimestre 1",t2:"Trimestre 2",t3:"Trimestre 3"})[classTrackingPeriod]||classTrackingPeriod)} · ${rows.length} élève(s)</p><table><thead><tr><th>Nom</th><th>Prénom</th><th>Appréciation</th></tr></thead><tbody>${body}</tbody></table><script>window.onload=()=>{window.focus();window.print();};</script></body></html>`);
   popup.document.close();
 }
@@ -2172,10 +2172,10 @@ function exportClassQuarterReportPDF(){
     const generalAppreciation=String(document.getElementById("general-class-appreciation")?.value||"").trim();
     const title="Bilan "+className+" - "+periodName+" - "+schoolYear;
     const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-      '<title>'+asText(title)+'</title><style>'+
-      '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:Arial,Helvetica,sans-serif;color:#283b32;background:#fff;font-size:10pt;line-height:1.35}'+
+      '<title>'+asText(title)+'</title><style>@import url(svt-fonts.css);'+
+      '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:Nunito,Arial,sans-serif;color:#283b32;background:#fff;font-size:10pt;line-height:1.35}'+
       '.toolbar{display:flex;align-items:center;justify-content:space-between;background:#edf3ec;padding:12px 15px;margin-bottom:15px;gap:10px}.toolbar button{border:0;border-radius:6px;background:#3c674b;color:white;padding:9px 14px;font-size:10pt;cursor:pointer}'+
-      'h1{font-family:Georgia,serif;color:#31573c;font-size:19pt;margin:0 0 4px}h2{font-family:Georgia,serif;color:#31573c;font-size:12pt;margin:14px 0 7px;padding-bottom:4px;border-bottom:1px solid #cbd8c6}'+
+      'h1{font-family:Nunito,Arial,sans-serif;color:#31573c;font-size:19pt;margin:0 0 4px}h2{font-family:Nunito,Arial,sans-serif;color:#31573c;font-size:12pt;margin:14px 0 7px;padding-bottom:4px;border-bottom:1px solid #cbd8c6}'+
       '.meta{color:#64746c;font-size:9pt;margin:0 0 12px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 12px}.stat{background:#f2f6ef;border:1px solid #dbe5d8;border-radius:6px;padding:9px 6px;text-align:center;min-height:58px}.stat strong{font-size:14pt;color:#31573c;display:block;white-space:nowrap}.stat span{font-size:7.5pt;color:#56675c;display:block;margin-top:4px}'+
       '.cols{display:grid;grid-template-columns:1fr 1fr;gap:15px;align-items:start}table{width:100%;border-collapse:collapse;margin:0 0 5px}th,td{border-bottom:1px solid #dce4d9;padding:6px 5px;text-align:left;font-size:9pt}th{background:#eaf1e8;color:#31573c}td.num,th.num{text-align:right;white-space:nowrap}tr{break-inside:avoid}'+
       '.note{font-size:8pt;color:#69746e;margin:6px 0 10px}.foot{font-size:8pt;color:#68786d;border-top:1px solid #d5dfd2;margin-top:15px;padding-top:8px}.appreciation{background:#f7faf5;padding:9px 12px;border-left:3px solid #719275;white-space:pre-wrap;overflow-wrap:anywhere;font-size:9pt}'+
@@ -4109,7 +4109,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
       </div>
 
       <div class="print-preview-page">
-        <style>
+        <style>@import url(svt-fonts.css);
           @page{size:A4 portrait;margin:5mm}
 
           .print-preview-wrap{
@@ -4327,8 +4327,8 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
           }
         </style>
 
-        <style>
-.print-preview-page .svt-a4-grid{width:200mm!important;min-height:0!important;height:auto!important;padding:2mm!important;margin:0 auto 8mm!important;background:white;box-sizing:border-box;font:11pt/1.18 Arial,sans-serif!important;color:#111}
+        <style>@import url(svt-fonts.css);
+.print-preview-page .svt-a4-grid{width:200mm!important;min-height:0!important;height:auto!important;padding:2mm!important;margin:0 auto 8mm!important;background:white;box-sizing:border-box;font:11pt/1.18 Nunito,Arial,sans-serif!important;color:#111}
 .svt-a4-grid *{overflow-wrap:anywhere}
 
 /* Choix de restitution dans l’aperçu, sans modifier la grille historique. */
@@ -4365,7 +4365,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
 .student-progress-grid.a4-dense .sp-line{min-height:5mm}
 
 /* Fiche économique : pleine largeur, texte lisible, deux fiches si elles tiennent. */
-#printOverlay .print-preview-page .student-progress-grid.sp-economy{font:10pt/1.12 Arial,sans-serif!important;padding:1.5mm!important;margin:0 auto 3mm!important}
+#printOverlay .print-preview-page .student-progress-grid.sp-economy{font:10pt/1.12 Nunito,Arial,sans-serif!important;padding:1.5mm!important;margin:0 auto 3mm!important}
 #printOverlay .student-progress-grid.sp-economy .svt-export-brand{margin:0 0 1mm!important;padding:0!important;gap:2mm!important}
 #printOverlay .student-progress-grid.sp-economy .svt-export-brand img{width:7mm!important;height:7mm!important;object-fit:contain}
 #printOverlay .print-preview-page .student-progress-grid.sp-economy h1{font-size:12pt!important;margin:0!important}
@@ -4481,7 +4481,7 @@ function printHtmlInCurrentWindow(title,bodyHtml,extraCss="",targetWindow=null){
       .replace(/onclick="printDocumentWithLogo\([^\"]*"/,'data-print-action="true"')
       .replace(/onclick="closePrintPreview\(\)"/,'onclick="window.close()"');
     targetWindow.document.open();
-    targetWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${baseHref}"><title>${String(titleText).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}</title>${headAssets}<style>
+    targetWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${baseHref}"><title>${String(titleText).replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}</title>${headAssets}<style>@import url(svt-fonts.css);
       html,body{margin:0!important;padding:12px!important;background:#e8e8e8!important}
       #printOverlay{display:block!important;position:static!important;inset:auto!important;background:transparent!important;z-index:auto!important;padding:0!important;overflow:visible!important}
       @media print{
@@ -4814,7 +4814,7 @@ function printIndicatorReport(){
   const clone=report.cloneNode(true);
   clone.querySelectorAll('button').forEach(x=>x.remove());
   clone.querySelectorAll('details').forEach(x=>x.open=true);
-  const css=`<style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;color:#17212b;font-size:10px}h2{font-size:20px}h3{font-size:14px;margin:16px 0 7px}table{width:100%;border-collapse:collapse;font-size:9px;margin:8px 0 14px}th,td{border:1px solid #aab3bd;padding:5px;text-align:left;vertical-align:top}th{background:#edf2f5}tr{break-inside:avoid}.small-note{font-size:8px;color:#555}ul,ol{margin:4px 0;padding-left:18px}details{display:block}summary{display:none}</style>`;
+  const css=`<style>@import url(svt-fonts.css);@page{size:A4 landscape;margin:10mm}body{font-family:Nunito,Arial,sans-serif;color:#17212b;font-size:10px}h2{font-size:20px}h3{font-size:14px;margin:16px 0 7px}table{width:100%;border-collapse:collapse;font-size:9px;margin:8px 0 14px}th,td{border:1px solid #aab3bd;padding:5px;text-align:left;vertical-align:top}th{background:#edf2f5}tr{break-inside:avoid}.small-note{font-size:8px;color:#555}ul,ol{margin:4px 0;padding-left:18px}details{display:block}summary{display:none}</style>`;
   printHtmlInCurrentWindow('Bilan des indicateurs',css+clone.outerHTML);
 }
 function evaluationCard(e, options={}){
@@ -6182,14 +6182,14 @@ function secondeChancePrintStatus(tab,message,error=false){
   const d=tab.document;
   d.title='Grilles comparatives – Seconde chance';
   // Le document about:blank n'a pas toujours de body au moment de l'ouverture.
-  d.open();d.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title></head><body style="font:16px Arial,sans-serif;padding:24px"><h2>Grilles comparatives – Seconde chance</h2><p role="status" style="white-space:pre-wrap">'+esc(message)+'</p></body></html>');d.close();
+  d.open();d.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title></head><body style="font:16px Nunito,Arial,sans-serif;padding:24px"><h2>Grilles comparatives – Seconde chance</h2><p role="status" style="white-space:pre-wrap">'+esc(message)+'</p></body></html>');d.close();
  }catch(e){if(error)alert(message);}
 }
 function secondeChanceOpenPrint(cards,targetTab=null,warning=''){
  if(!cards.length){secondeChancePrintStatus(targetTab,'Aucune grille comparative validée disponible. Valide les notes dans Seconde chance.',true);return;}
  const tab=targetTab||window.open('about:blank','_blank');if(!tab||tab.closed){alert('Autorise les nouveaux onglets pour imprimer.');return;}
  const sheets=[];for(let i=0;i<cards.length;i+=2)sheets.push('<section class="sc-sheet">'+cards.slice(i,i+2).join('')+'</section>');
- tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
+ tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@import url(svt-fonts.css);@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Nunito,Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
 }
 async function copiesBoardPrintSecondeChance(studentId=''){
  const ctx=copiesBoardState;if(!ctx)return;
@@ -7049,7 +7049,7 @@ function loterieVisualAnalyse(a){
 }
 
 function loterieVisualPaint(d,f,a){const checks=loterieVisualAnalyse(a);
- const css=d.createElement('style');css.textContent='.corr-ok{background:#dcfce7!important;outline:2px solid #15803d!important}.corr-wrong{background:#fee2e2!important;outline:2px solid #b91c1c!important}.corr-missing{background:#ffedd5!important;outline:2px solid #c2410c!important}.corr-review{background:#e0e7ff!important;outline:2px solid #6366f1!important}.corr-note{display:block;font:11px system-ui;color:#555;max-width:160px;margin:3px auto;overflow-wrap:anywhere}';d.head.append(css);
+ const css=d.createElement('style');css.textContent='.corr-ok{background:#dcfce7!important;outline:2px solid #15803d!important}.corr-wrong{background:#fee2e2!important;outline:2px solid #b91c1c!important}.corr-missing{background:#ffedd5!important;outline:2px solid #c2410c!important}.corr-review{background:#e0e7ff!important;outline:2px solid #6366f1!important}.corr-note{display:block;font:11px Nunito,Arial,sans-serif;color:#555;max-width:160px;margin:3px auto;overflow-wrap:anywhere}';d.head.append(css);
  for(const c of checks){for(const k of c.keys){const e=f.elements.namedItem(k);if(!e)continue;e.classList.add('corr-'+c.state);e.title=c.state==='ok'?'Correct':c.state==='missing'?'Réponse manquante':c.state==='review'?'À vérifier : '+c.expected:'Attendu : '+c.expected}if(c.state==='wrong'||c.state==='review'){const e=f.elements.namedItem(c.keys[c.keys.length-1]);if(e){let note=d.createElement('small');note.className='corr-note';note.textContent=c.state==='review'?'À vérifier':('Attendu : '+c.expected);e.insertAdjacentElement('afterend',note)}}}
 }
 
@@ -10149,8 +10149,8 @@ function ppCouncilPrintHtml(snapshot,academic,competences,events,warnings=[]){
     return ['<strong>'+safe(r.name)+'</strong><div class="note">'+safe(fmt(p?.average))+(p?.average!=null?'/20':'')+'</div>',safe(r.appreciation||"À compléter"),'<strong>'+safe(parts.mention||"À décider")+'</strong>'+(parts.notes?'<div class="decision">'+safe(parts.notes)+'</div>':"")];
   });
   const title="Conseil de classe — "+snapshot.classe+" — "+snapshot.period;
-  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+safe(title)+'</title><style>'+
-    '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font:10pt Arial,sans-serif;color:#171717;margin:0}h1{font-size:19pt;margin:0 0 4pt}h2{font-size:14pt;border-bottom:1px solid #555;padding-bottom:4pt;margin:16pt 0 7pt;break-after:avoid;page-break-after:avoid}h3{font-size:11pt;margin:12pt 0 5pt;break-after:avoid;page-break-after:avoid}p{margin:5pt 0;line-height:1.35}.note{font-size:9pt;color:#444}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5pt;margin:8pt 0}.stats div{border:1px solid #aaa;padding:6pt}.stats strong,.stats span{display:block}.stats strong{font-size:15pt}.stats span{font-size:8.5pt;margin-top:3pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5pt 0 8pt;font-size:9.5pt}thead{display:table-header-group}th,td{border:1px solid #888;text-align:left;padding:5pt;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.3}th{background:#eee}tr{break-inside:avoid;page-break-inside:avoid}.pupils th:first-child{width:21%}.pupils th:nth-child(2){width:55%}.pupils th:last-child{width:24%}.decision{margin-top:5pt}.newpage{break-before:page;page-break-before:always}.warning{border:1px solid #888;padding:5pt}.toolbar{margin:0 0 15pt}.toolbar button{font:inherit;padding:7pt 10pt}@media print{.toolbar{display:none}}@media screen{body{max-width:185mm;margin:20px auto;padding:10px}}'+
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'+safe(title)+'</title><style>@import url(svt-fonts.css);'+
+    '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{font:10pt Nunito,Arial,sans-serif;color:#171717;margin:0}h1{font-size:19pt;margin:0 0 4pt}h2{font-size:14pt;border-bottom:1px solid #555;padding-bottom:4pt;margin:16pt 0 7pt;break-after:avoid;page-break-after:avoid}h3{font-size:11pt;margin:12pt 0 5pt;break-after:avoid;page-break-after:avoid}p{margin:5pt 0;line-height:1.35}.note{font-size:9pt;color:#444}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5pt;margin:8pt 0}.stats div{border:1px solid #aaa;padding:6pt}.stats strong,.stats span{display:block}.stats strong{font-size:15pt}.stats span{font-size:8.5pt;margin-top:3pt}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:5pt 0 8pt;font-size:9.5pt}thead{display:table-header-group}th,td{border:1px solid #888;text-align:left;padding:5pt;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.3}th{background:#eee}tr{break-inside:avoid;page-break-inside:avoid}.pupils th:first-child{width:21%}.pupils th:nth-child(2){width:55%}.pupils th:last-child{width:24%}.decision{margin-top:5pt}.newpage{break-before:page;page-break-before:always}.warning{border:1px solid #888;padding:5pt}.toolbar{margin:0 0 15pt}.toolbar button{font:inherit;padding:7pt 10pt}@media print{.toolbar{display:none}}@media screen{body{max-width:185mm;margin:20px auto;padding:10px}}'+
     '</style></head><body><div class="toolbar"><button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button></div><h1>'+safe(title)+'</h1><p class="note">Document de travail confidentiel · '+safe(snapshot.rows.length)+' élèves · '+safe(snapshot.date)+'</p>'+
     (snapshot.dirty?'<p class="warning">Cet export contient les modifications et propositions actuellement affichées, non toutes enregistrées. Les mentions restent à valider.</p>':'<p class="note">Les mentions sont celles renseignées dans le conseil.</p>')+
     (warnings.length?'<div class="warning">'+warnings.map(w=>'<p>'+safe(w)+'</p>').join("")+'</div>':"")+

@@ -602,7 +602,7 @@ async function projectRitual(){
         <span class="eyebrow">Mémorisation active</span><h2>QCU — Banque de questions</h2>
         <p>Génère tes sujets, projette les attributions et scanne les fiches.</p>
       </section>
-      <style>
+      <style>@import url(svt-fonts.css);
         #content .qmm-module label{display:block;min-width:0;margin:0}
         #content .qmm-module input:not([type=checkbox]):not([type=radio]),#content .qmm-module select,#content .qmm-module textarea{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:5px}
         #content .qmm-module .qmm-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
@@ -1123,8 +1123,8 @@ async function projectRitual(){
     const w = printWindow || window.open("", "_blank");
     if (!w) return alert("Autorise les fenêtres pop-up pour exporter les sujets.");
     w.document.open();
-    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)} — Sujets</title><style>
-      @page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#111;margin:0}
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)} — Sujets</title><style>@import url(svt-fonts.css);
+      @page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:11pt Nunito,Arial,sans-serif;color:#111;margin:0}
       .subject-page{page-break-after:always;break-after:page;min-height:260mm}.subject-page:last-child{page-break-after:auto;break-after:auto}
       header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #333;padding-bottom:8mm;margin-bottom:8mm;gap:10mm}
       h1{font-size:19pt;margin:0 0 4mm}header p{margin:0;color:#555}header strong{font-size:17pt;white-space:nowrap}
@@ -1425,10 +1425,10 @@ async function projectRitual(){
     </article>`).join("")}</section>`).join("");
     const classe=$("qmPermanentClass").value;
     const w=window.open("","_blank");if(!w)return alert("Autorise les fenêtres pop-up pour imprimer.");
-    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiches permanentes — ${esc(classe)}</title><style>
+    w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Fiches permanentes — ${esc(classe)}</title><style>@import url(svt-fonts.css);
       @page{size:A4 portrait;margin:7mm}
       *{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-      html,body{margin:0;padding:0;font:7pt Arial,sans-serif;color:#111}
+      html,body{margin:0;padding:0;font:7pt Nunito,Arial,sans-serif;color:#111}
       .print-page{width:196mm;height:283mm;display:grid;grid-template-columns:180mm;grid-template-rows:repeat(2,130mm);gap:5mm;justify-content:center;align-content:center;page-break-after:always;break-after:page;overflow:hidden}
       .print-page:last-child{page-break-after:auto;break-after:auto}
       .sheet{width:180mm;height:130mm;border:0.35mm solid #555;border-radius:1.2mm;padding:2mm 2.5mm;overflow:hidden;display:flex;flex-direction:column;position:relative;break-inside:avoid}

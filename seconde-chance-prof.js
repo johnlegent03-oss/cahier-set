@@ -308,7 +308,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    btn(common,'Imprimer les codes (étiquettes individuelles)',()=>{
     const w=window.open('','_blank');if(!w)throw Error('Autorise les fenêtres surgissantes.');
     const d=w.document;d.title='Codes — Seconde chance '+cl;
-    const style=d.createElement('style');style.textContent='@page{size:A4;margin:12mm}body{font:12pt Arial;color:#000}main{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}article{border:1px dashed #888;padding:4mm;break-inside:avoid}code{display:block;font: bold 13pt monospace;margin:2mm 0}small{font-size:8pt;overflow-wrap:anywhere}@media print{button{display:none}}';d.head.append(style);
+    const style=d.createElement('style');style.textContent='@import url(svt-fonts.css);@page{size:A4;margin:12mm}body{font:12pt Nunito,Arial,sans-serif;color:#000}main{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}article{border:1px dashed #888;padding:4mm;break-inside:avoid}code{display:block;font: bold 13pt monospace;margin:2mm 0}small{font-size:8pt;overflow-wrap:anywhere}@media print{button{display:none}}';d.head.append(style);
     const heading=d.createElement('h2');heading.textContent='Codes individuels — '+cl;d.body.append(heading);const main=d.createElement('main');d.body.append(main);
     for(const p of session.plans){const card=d.createElement('article'),name=d.createElement('strong'),code=d.createElement('code'),small=d.createElement('small');name.textContent=names.get(p.sid)||p.sid;code.textContent=displayCode(p.accessCode);small.textContent='Sciences – Seconde chance';card.append(name,code,small);main.append(card);}
     w.focus();w.print();
