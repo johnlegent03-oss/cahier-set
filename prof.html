@@ -678,10 +678,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <main id="content"></main>
 <footer>Éditeur professeur · les modifications sont enregistrées dans Supabase.</footer>
 
-<link rel="stylesheet" href="chapter-fold.css?v=2">
+<link rel="stylesheet" href="chapter-fold.css?v=3">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
-<script src="chapter-fold.js?v=2"></script>
+<script src="chapter-fold.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
 <script>
@@ -2647,22 +2647,42 @@ async function newChapter(){
   try{if(!currentClassData)currentClassData=await loadClass(classe);currentClassData.contenu.chapitres.push(normalizeChapter({titre:"Nouveau chapitre",problematique:"",germoir:"",seances:[]}));currentClassData.id=await saveClass(classe,currentClassData.contenu,currentClassData.id);const i=currentClassData.contenu.chapitres.length-1;currentChapterIndex=i;saveNav();editChapter(i)}
   catch(e){alert("Impossible d'ajouter le chapitre : "+e.message)}
 }
+// L'état des volets reste indépendant du contenu sauvegardé.
+let profFoldState={key:"",open:false};
+function setProfChapterFold(open){
+  const root=document.getElementById("profChapterFold");
+  if(!root)return;
+  profFoldState={key:classe+":"+currentChapterIndex,open:!!open};
+  ChapterFold.setEditorSide(root,!!open);
+}
 function editChapter(i,skipLocalRecovery=false){
   try{
     if(!currentClassData||!Array.isArray(currentClassData.contenu?.chapitres)){showError("Le cahier n'est pas chargé.");return}
     if(i<0||i>=currentClassData.contenu.chapitres.length){showError("Ce chapitre est introuvable.");return}
     const ch=normalizeChapter(currentClassData.contenu.chapitres[i]);currentClassData.contenu.chapitres[i]=ch;currentChapterIndex=i;saveNav();
-    content.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div class="row"><button type="button" onclick="chapters()">← Tous les chapitres</button><button type="button" onclick="openNiveau('${niveau}')">← ${niveau}</button><button type="button" onclick="home()">🏠 Accueil</button></div></div><section class="hero teacher" style="margin-top:14px"><span class="eyebrow">Chapitre ${i+1}</span><h2>✏️ Modifier le chapitre</h2><p class="muted">Les informations ci-dessous alimentent automatiquement le nouveau dépliant du chapitre.</p><button type="button" class="primary" onclick="previewStudentChapter(${i})">👁️ Ouvrir le dépliant — aperçu élève</button>
-      <div class="editbox"><label>🌱 Germoir à idées</label>${richToolbar("chGermoir")}<div id="chGermoir" class="rich-editor" contenteditable="true" data-placeholder="Écris ici les idées à faire émerger…">${ch.germoir||""}</div>${pdfField("le Germoir à idées","germoirPdf",i,ch.germoirPdf)}
-      <label>Titre du chapitre</label>${richToolbar("chTitre")}<div id="chTitre" class="rich-editor" contenteditable="true" data-placeholder="Titre du chapitre">${ch.titre||""}</div>
-      <label>Problématique du chapitre</label>${richToolbar("chProb")}<div id="chProb" class="rich-editor" contenteditable="true" data-placeholder="Problématique du chapitre…">${ch.problematique||""}</div></div>
-      <div class="editbox"><label>📚 Vocabulaire du chapitre</label><p class="muted">Saisis un mot par ligne, suivi du symbole | puis de sa définition. Exemple : Cellule | Unité de base du vivant.</p><textarea id="chVocabulaire" rows="6" placeholder="Mot 1 | Définition du mot 1&#10;Mot 2 | Définition du mot 2">${ch.vocabulaire.map(v=>`${v.mot} | ${v.definition}`).join("\n")}</textarea><p class="muted">Les élèves retrouveront ce vocabulaire dans leur cahier et pourront s’entraîner à associer chaque mot à sa définition. Cette activité ne compte pas dans les notes.</p></div>
-      ${ChapterFold.editor(ch.competences,classe)}
+    content.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div class="row"><button type="button" onclick="chapters()">← Tous les chapitres</button><button type="button" onclick="openNiveau('${niveau}')">← ${niveau}</button><button type="button" onclick="home()">🏠 Accueil</button></div></div><section class="hero teacher" style="margin-top:14px"><span class="eyebrow">Chapitre ${i+1}</span><h2>✏️ Modifier le chapitre</h2><p class="muted">Complète les volets au fil de tes séances : les élèves retrouvent automatiquement les mêmes contenus dans leur cahier.</p>
+      <div class="row prof-fold-actions"><button type="button" class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><span id="saveStatus" class="status save-indicator" role="status" aria-live="polite"></span></div>
+      <section id="profChapterFold" class="chapter-fold prof-chapter-fold" aria-label="Dépliant éditable du chapitre">
+        <div class="fold-top"><span>MON CARNET DE SCIENTIFIQUE · CHAPITRE ${i+1}</span><button type="button" id="profFoldToggle" class="prof-fold-toggle" aria-expanded="false" aria-controls="profFoldCover profFoldInside" onclick="setProfChapterFold(this.getAttribute('aria-expanded')!=='true')">Ouvrir les volets ↔</button></div>
+        <div id="profFoldCover" class="fold-cover">
+      <section class="fold-panel fold-germ editbox"><h2>🌱 Germoir à idées</h2>${richToolbar("chGermoir")}<div id="chGermoir" class="rich-editor" contenteditable="true" data-placeholder="Écris ici les idées à faire émerger…">${ch.germoir||""}</div>${pdfField("le Germoir à idées","germoirPdf",i,ch.germoirPdf)}</section>
+      <section class="fold-panel fold-title editbox"><h2>Titre et problématique</h2><label>Titre du chapitre</label>${richToolbar("chTitre")}<div id="chTitre" class="rich-editor" contenteditable="true" data-placeholder="Titre du chapitre">${ch.titre||""}</div>
+      <label>Problématique du chapitre</label>${richToolbar("chProb")}<div id="chProb" class="rich-editor" contenteditable="true" data-placeholder="Problématique du chapitre…">${ch.problematique||""}</div></section>
+        </div>
+        <div id="profFoldInside" class="fold-inside" hidden>
+      <div id="profFoldOpenTitle" class="fold-open-title"></div>
+      <section class="fold-panel fold-vocab editbox"><h2>📚 Vocabulaire</h2><p class="muted">Saisis un mot par ligne, suivi du symbole | puis de sa définition. Exemple : Cellule | Unité de base du vivant.</p><textarea id="chVocabulaire" rows="6" placeholder="Mot 1 | Définition du mot 1&#10;Mot 2 | Définition du mot 2">${esc(ch.vocabulaire.map(v=>`${v.mot} | ${v.definition}`).join("\n"))}</textarea><p class="muted">Les élèves retrouveront ce vocabulaire dans leur cahier et pourront s’entraîner à associer chaque mot à sa définition. Cette activité ne compte pas dans les notes.</p></section>
+      <section class="fold-panel fold-map editbox"><h2>🧠 Carte mentale / schéma-bilan</h2><p class="muted">Tu peux importer directement une image PNG, JPG ou WEBP, sans devoir la convertir en PDF.</p><div class="row"><button type="button" onclick="uploadSchemaImage(${i})">🖼️ Importer une image du schéma-bilan</button>${ch.schema?`<button type="button" class="danger" onclick="removeSchemaImage(${i})">Retirer l’image / le contenu</button>`:""}</div>${ch.schema?`<div class="schema-image-preview rich-output">${ch.schema}</div>`:""}<span id="schemaImageStatus" class="status"></span>${pdfField("le schéma-bilan","schemaPdf",i,ch.schemaPdf)}</section>
+      <section class="fold-panel fold-skills"><h2>🎯 Compétences</h2>${ChapterFold.editor(ch.competences,classe)}</section>
+        </div>
+      </section>
       <div class="section-heading"><h2>📖 Séances</h2><span class="status">Une séance peut s'étaler sur plusieurs jours.</span></div>
       <div id="sessions">${ch.seances.map((s,n)=>sessionEditor(s,n)).join("")}</div><button type="button" class="entry-add" onclick="addSession(${i})">＋ Ajouter une séance</button><button type="button" class="entry-add" onclick="importTrameSession(${i})">📚 Ajouter depuis la trame</button>
-      <div class="editbox"><label>🧠 Schéma-bilan du chapitre</label><p class="muted">Tu peux importer directement une image PNG, JPG ou WEBP, sans devoir la convertir en PDF.</p><div class="row"><button type="button" onclick="uploadSchemaImage(${i})">🖼️ Importer une image du schéma-bilan</button>${ch.schema?`<button type="button" class="danger" onclick="removeSchemaImage(${i})">Retirer l’image / le contenu</button>`:""}</div>${ch.schema?`<div class="schema-image-preview rich-output">${ch.schema}</div>`:""}<span id="schemaImageStatus" class="status"></span>${pdfField("le schéma-bilan","schemaPdf",i,ch.schemaPdf)}<label>📝 Fiche de mémorisation</label>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
-      <div class="row"><button class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><button type="button" onclick="duplicateChapter(${i})">Dupliquer le chapitre</button><button class="danger" onclick="deleteChapter(${i})">🗑️ Supprimer le chapitre</button><span id="saveStatus" class="status save-indicator"></span></div></section>`;
+      <div class="editbox"><label>📝 Fiche de mémorisation</label>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
+      <div class="row"><button class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><button type="button" onclick="duplicateChapter(${i})">Dupliquer le chapitre</button><button class="danger" onclick="deleteChapter(${i})">🗑️ Supprimer le chapitre</button></div></section>`;
     ChapterFold.mountEditor(document.getElementById('chapterSkills'),classe,scheduleAutosave);
+    setProfChapterFold(profFoldState.key===classe+':'+i&&profFoldState.open);
+    document.getElementById('chTitre')?.addEventListener('input',()=>ChapterFold.updateEditorTitle(document.getElementById('profChapterFold')));
     if(!skipLocalRecovery)recoverLocalChapterBackup(i);
   }catch(e){showError(e.message)}
 }
@@ -2760,6 +2780,8 @@ async function deleteChapter(i){
   catch(e){alert("Suppression impossible : "+e.message)}
 }
 async function uploadSchemaImage(chapterIndex){
+  if(await flushPendingAutosave()===false)return;
+  const targetClass=classe;
   const picker=document.createElement("input");picker.type="file";picker.accept="image/png,image/jpeg,image/webp";picker.style.display="none";document.body.appendChild(picker);
   picker.onchange=async()=>{
     const file=picker.files?.[0];if(!file){picker.remove();return;}
@@ -2767,12 +2789,13 @@ async function uploadSchemaImage(chapterIndex){
     if(file.size>5*1024*1024){alert("L’image ne doit pas dépasser 5 Mo.");picker.remove();return;}
     const status=document.getElementById("schemaImageStatus");if(status)status.textContent="Envoi de l’image…";
     try{
-      if(!classe||!currentClassData)throw new Error("Aucune classe n’est sélectionnée.");
+      if(!classe||!currentClassData||classe!==targetClass||currentChapterIndex!==chapterIndex)throw new Error("Le chapitre a changé. Rouvre le chapitre pour ajouter l’image.");
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-100)||"schema-bilan";
       const path=`${classe}/schemas/${Date.now()}-${safeName}`;
       const{error}=await sb.storage.from("documents").upload(path,file,{contentType:file.type,upsert:false});if(error)throw new Error(error.message);
       const{data}=sb.storage.from("documents").getPublicUrl(path);if(!data?.publicUrl)throw new Error("URL publique de l’image indisponible.");
       const alt=prompt("Description du schéma (facultatif) :", "Schéma-bilan du chapitre")||"Schéma-bilan du chapitre";
+      if(classe!==targetClass||currentChapterIndex!==chapterIndex||await flushPendingAutosave()===false)throw new Error("Le chapitre a changé ou la sauvegarde a échoué. L’image n’a pas été liée.");
       const ch=normalizeChapter(currentClassData.contenu.chapitres[chapterIndex]);
       ch.schema=`<p><img src="${esc(data.publicUrl)}" alt="${esc(alt.slice(0,300))}" style="max-width:100%;height:auto"></p>`;
       currentClassData.contenu.chapitres[chapterIndex]=ch;
@@ -2786,6 +2809,7 @@ async function uploadSchemaImage(chapterIndex){
 }
 async function removeSchemaImage(chapterIndex){
   if(!confirm("Retirer le schéma-bilan enregistré sous forme d’image ou de contenu ? Le PDF éventuel sera conservé."))return;
+  if(await flushPendingAutosave()===false)return;
   try{
     const ch=normalizeChapter(currentClassData.contenu.chapitres[chapterIndex]);ch.schema="";currentClassData.contenu.chapitres[chapterIndex]=ch;
     currentClassData.id=await saveClass(classe,currentClassData.contenu,currentClassData.id);editChapter(chapterIndex);
@@ -2885,6 +2909,7 @@ async function openPlanningLinkedSession(){
         }
       }else{
         const selectors={germoir:'#chGermoir',problematique:'#chProb',vocabulaire:'#chVocabulaire',schema:'.schemaPdf',memo:'.memoPdf',evaluation:'.evaluationPdf'};
+        if(["germoir","problematique","vocabulaire","schema"].includes(found.part))setProfChapterFold(["vocabulaire","schema"].includes(found.part));
         const input=document.querySelector(selectors[found.part]);
         const focus=(found.part==='schema'||found.part==='memo'||found.part==='evaluation')?input?.closest('.editbox')||input:input;
         if(focus){focus.style.outline='3px solid #7d9e67';focus.style.outlineOffset='4px';focus.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{focus.style.outline='';focus.style.outlineOffset='';},3000);}

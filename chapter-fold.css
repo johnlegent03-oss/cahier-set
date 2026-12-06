@@ -1,2 +1,28 @@
 .chapter-fold{margin:0 0 24px;padding:12px;border:1px solid #d5dfd0;border-radius:16px;background:#fffdf7;min-width:0;color:#304735}.fold-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}.fold-top>span{font-size:11px;font-weight:800;letter-spacing:.1em;color:#52735a}.fold-toggle,.fold-exercise{display:inline-block;padding:10px 12px;border:1px solid #b5c9b8;border-radius:9px;background:#fff;color:#294c38;font:inherit;cursor:pointer;text-decoration:none}.fold-cover,.fold-inside{display:grid;gap:8px;align-items:stretch}.fold-cover{grid-template-columns:repeat(2,minmax(0,1fr))}.fold-inside{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr) minmax(0,1fr)}.fold-cover[hidden],.fold-inside[hidden]{display:none!important}.fold-panel{padding:16px;border:1px solid #d6dfd0;border-radius:10px;overflow-wrap:anywhere;min-width:0;box-shadow:inset 0 0 12px #30473509}.fold-germ,.fold-vocab{background:#edf3e6}.fold-title,.fold-map{background:#faf0dd}.fold-skills{background:#eee9f5}.fold-panel h2{font-size:clamp(17px,2vw,24px);margin:0 0 12px;color:#304735}.fold-panel h3{font-size:16px;margin:12px 0 5px;color:#46704a}.fold-title h2{color:#a5363b}.fold-title>span{font-size:11px;font-weight:bold}.fold-panel img{max-width:100%;height:auto}.fold-panel .rich-output{max-width:100%;overflow:auto}.fold-panel dt{font-weight:bold;margin:10px 0 3px}.fold-panel dd{margin:0 0 10px}.fold-muted{color:#617263;font-size:14px}.fold-skill-card{border:1px solid #d1c6df;border-radius:9px;padding:10px;background:#fff;margin:8px 0}.fold-skill-card summary{cursor:pointer;font-weight:650}.fold-exercise{display:block;width:auto;margin:8px 0;font-size:14px;text-align:left}.fold-level{font-size:12px;font-weight:700}.fold-MI{color:#ac3030}.fold-MF{color:#98600c}.fold-MS{color:#245e9c}.fold-TBM{color:#26723a}.fold-edit-row{border:1px solid #d6dfd0;border-radius:10px;padding:12px;margin:10px 0}.fold-edit-row input[type=text]{width:100%;box-sizing:border-box}.fold-edit-row details{margin:8px 0;max-height:300px;overflow:auto}.fold-edit-row summary{cursor:pointer;font-weight:bold}.fold-edit-row .fold-option{display:flex;align-items:flex-start;gap:8px;padding:6px;cursor:pointer}.fold-option input{width:auto!important;flex:none}.fold-option small{display:block;color:#637667;font-weight:normal}.fold-remove{font-size:12px}.fold-add{margin-top:8px}@media(max-width:850px){.fold-inside{grid-template-columns:1fr}.fold-map{grid-row:2}}@media(max-width:550px){.fold-cover{grid-template-columns:1fr}.fold-panel{padding:12px}}
 .chapter-fold,.chapter-fold h2,.chapter-fold h3,.chapter-fold button,.fold-editor{font-family:Nunito,Arial,sans-serif!important}.fold-open-title{grid-column:1/-1;font-size:clamp(18px,2.4vw,27px);font-weight:800;color:#a5363b;padding:8px 12px}.fold-exercise:focus-visible,.fold-toggle:focus-visible,.fold-skill-card summary:focus-visible{outline:3px solid #769b7b;outline-offset:3px}.fold-vocab dl{max-height:420px;overflow:auto}.fold-panel .fold-exercise{overflow-wrap:anywhere;white-space:normal}@media(max-width:850px){.fold-map{grid-row:auto}.fold-open-title{grid-column:1}}
+/* Le dépliant professeur conserve les véritables champs de l'éditeur dans le DOM. */
+.prof-fold-actions{margin:12px 0;align-items:center;flex-wrap:wrap}
+.prof-chapter-fold{margin-top:16px;padding:12px}
+.prof-chapter-fold .fold-panel.editbox{margin:0;border:1px solid #d6dfd0;box-shadow:none}
+.prof-chapter-fold .fold-panel{padding:12px;min-width:0}
+.prof-chapter-fold .fold-germ,.prof-chapter-fold .fold-vocab{background:#edf3e6}
+.prof-chapter-fold .fold-title,.prof-chapter-fold .fold-map{background:#faf0dd}
+.prof-chapter-fold .fold-skills{background:#eee9f5}
+.prof-chapter-fold .fold-panel h2{font-size:clamp(17px,2vw,24px);font-weight:750;margin:0 0 12px;color:#304735!important}
+.prof-chapter-fold .fold-title h2{color:#a5363b!important}
+.prof-chapter-fold .fold-inside{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.2fr)}
+.prof-chapter-fold .fold-editor{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.prof-chapter-fold .fold-editor>label{display:none}
+.prof-chapter-fold .rich-toolbar{gap:4px;padding:6px}
+.prof-chapter-fold .rich-toolbar button{min-width:29px;padding:5px 7px;font-size:12px}
+.prof-chapter-fold .rich-toolbar select{max-width:100%;min-width:0;font-size:12px}
+.prof-chapter-fold .rich-editor{min-width:0;min-height:110px;overflow-wrap:anywhere}
+.prof-chapter-fold #chGermoir{min-height:225px}
+.prof-chapter-fold #chVocabulaire{min-height:210px;width:100%;box-sizing:border-box;resize:vertical}
+.prof-chapter-fold .pdf-box,.prof-chapter-fold .pdf-actions{min-width:0;max-width:100%}
+.prof-chapter-fold input[type=file]{max-width:100%;min-width:0}
+.prof-chapter-fold .fold-edit-row{background:#ffffffb8}
+.prof-chapter-fold .fold-option input{flex:0 0 auto}
+.prof-chapter-fold .fold-toggle:focus-visible,.prof-fold-toggle:focus-visible{outline:3px solid #769b7b;outline-offset:3px}
+@media(max-width:1050px){.prof-chapter-fold .fold-inside{grid-template-columns:1fr}.prof-chapter-fold .fold-open-title{grid-column:1}.prof-chapter-fold .fold-map{grid-row:auto}}
+@media(max-width:680px){.prof-chapter-fold .fold-cover{grid-template-columns:1fr}.prof-chapter-fold .fold-panel{padding:10px}.prof-chapter-fold #chGermoir{min-height:145px}}
