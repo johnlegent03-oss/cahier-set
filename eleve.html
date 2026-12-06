@@ -29,27 +29,26 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 <nav class="tabs hidden" id="tabs" aria-label="Navigation">
 <button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Réviser</button>
 </nav>
+<link rel="stylesheet" href="chapter-fold.css">
 <script src="config.js"></script>
+<script src="chapter-fold.js"></script>
 <script src="remediation-bank.js"></script>
 <script>
 const $=id=>document.getElementById(id), app=$('app');
-let portal=null, activeTab='accueil';
+let portal=null, activeTab='accueil',publicPractice=false;
 const fn=SUPABASE_URL+'/functions/v1/student-portal';
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+String(value||'')+'</div>','text/html'),root=doc.body.firstElementChild;if(!root)return '';root.querySelectorAll('script,style,iframe,object,embed,form,input,button').forEach(x=>x.remove());root.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==='href'||a.name==='src')&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name);}));return root.innerHTML;}
 async function api(token){const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'access',token})});const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Accès refusé');return j.data;}
 function chapterHtml(ch){
- let out='<article class="panel"><h2>'+cleanRich(ch.titre||ch.title||'Chapitre')+'</h2>';
- if(ch.problematique||ch.probleme)out+='<p><strong>Problématique :</strong> '+cleanRich(ch.problematique||ch.probleme)+'</p>';
- if(ch.germoir)out+='<div class="lesson"><h3>Germoir à idées</h3><div class="rich">'+cleanRich(ch.germoir)+'</div></div>';
+ const pdf=(url,label)=>{try{const u=new URL(url,location.href);return url&&/^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':'';}catch{return '';}};
+ let out='<article class="panel">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,personal:true,progress:progressionData(portal.corrections)});
  const sessions=Array.isArray(ch.seances)?ch.seances:(ch.sessions||[]);
  sessions.forEach((s,i)=>{out+='<div class="lesson"><h3>'+cleanRich(s.titre||s.title||('Séance '+(i+1)))+'</h3>';
   if(s.problematique||s.probleme)out+='<p><strong>Problématique :</strong> '+cleanRich(s.problematique||s.probleme)+'</p>';
   const entries=[['Activité',s.activites||null,s.activite||s.activity,s.pdfActivite||s.pdf_activite||s.pdf],['Correction',s.corrections||null,s.correction,s.pdfCorrection||s.pdf_correction],['Bilan',s.bilans||null,s.bilan,'']];
   entries.forEach(([label,list,legacy,pdf])=>{if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte)out+='<div class="rich"><strong>'+label+'</strong><div>'+cleanRich(e.texte)+'</div></div>';if(e.pdf)out+='<a class="resource" href="'+esc(e.pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});}else if(legacy)out+='<div class="rich"><strong>'+label+'</strong><div>'+cleanRich(legacy)+'</div></div>';if(pdf)out+='<a class="resource" href="'+esc(pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});
   out+='</div>';});
- if(ch.schema)out+='<div class="lesson"><h3>Schéma-bilan</h3><div class="rich">'+cleanRich(ch.schema)+'</div></div>';
- if(ch.schemaPdf)out+='<a class="resource" href="'+esc(ch.schemaPdf)+'" target="_blank" rel="noopener">📄 Schéma-bilan PDF</a>';
  if(ch.memo)out+='<div class="lesson"><h3>Fiche de mémorisation</h3><div class="rich">'+cleanRich(ch.memo)+'</div></div>';
  if(ch.memoPdf)out+='<a class="resource" href="'+esc(ch.memoPdf)+'" target="_blank" rel="noopener">📄 Fiche de mémorisation PDF</a>';
  if(ch.evaluationPdf)out+='<a class="resource" href="'+esc(ch.evaluationPdf)+'" target="_blank" rel="noopener">📄 Évaluation PDF</a>';
@@ -245,7 +244,7 @@ function remAdvance(){
  render();window.scrollTo({top:0,behavior:'smooth'});
 }
 function remChoose(i){const r=remediationRun;if(!r||!['guided','check'].includes(r.stage)||r.choice!==null)return;const q=r.stage==='guided'?r.guided:r.checks[r.index];if(q.format&&q.format!=='choice'||!Number.isInteger(i)||i<0||i>=q.choices.length)return;r.choice=i;render();}
-function remExit(){remDraft=[];remediationRun=null;goTab('entrainement');}
+function remExit(){remDraft=[];remediationRun=null;if(publicPractice){render();return;}goTab('entrainement');}
 function remRunHtml(){
  const r=remediationRun,p=r.p;
  let out='<section class="panel"><button class="link" onclick="remExit()">← Retour aux entraînements</button><h2>'+esc(p.title)+'</h2><p class="muted">'+esc(p.type)+'</p><div class="rem-steps">'+['memo','guided','check'].map((s,i)=>'<span class="'+(r.stage===s||r.stage==='done'&&i===2?'current':'')+'">'+['1. Comprendre','2. S’entraîner','3. Vérifier'][i]+'</span>').join('')+'</div>';
@@ -299,6 +298,7 @@ function trainingHtml(){
 }
 
 function render(){
+ if(publicPractice){app.innerHTML=remediationRun?remRunHtml():'<section class="panel"><h2>Entraînement terminé</h2><p>Tu peux fermer cet onglet pour retourner à ton cahier.</p></section>';$('tabs').classList.add('hidden');return;}
  const s=portal.student;let html='<section class="welcome"><small>Bienvenue dans ton carnet de progression</small><h2>'+esc(s.prenom)+' '+esc(s.nom)+'</h2><span class="tag">'+esc(s.classe)+'</span></section>';
  if(activeTab==='accueil')html+=homeProgress();
  else if(activeTab==='entrainement')html+=trainingHtml();
@@ -313,7 +313,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 (async()=>{
  try{
   const params=new URLSearchParams(location.hash.replace(/^#/,'')),token=params.get('token')||'';
-  if(!token)throw Error('QR code manquant. Scanne le QR code individuel remis par ton professeur.');
+  if(!token){const q=new URLSearchParams(location.search),id=q.get('practice'),level=q.get('level');if(id&&/^[653]$/.test(level||'')&&availablePacks(window.REMEDIATION_BANK||[],level).some(p=>p.id===id)){publicPractice=true;portal={student:{classe:level},corrections:[]};startRem(id);return;}throw Error('QR code manquant. Scanne le QR code individuel remis par ton professeur.');}
   // Efface le jeton de la barre d'adresse dès sa lecture.
   history.replaceState(null,'',location.pathname);
   portal=await api(token);render();
