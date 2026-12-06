@@ -13,7 +13,7 @@
 <style id="cahier-eleve-shared-theme">
 /* Identité visuelle commune au cahier élève et à l'espace professeur. */
 :root{--bg:#f5f2e5;--card:#fffdf3;--text:#344e39;--muted:#6d7e61;--a:#426849;--a-dark:#33523a;--a2:#e8efdb;--b:#d9e1c7;--danger:#fff0ef;--shadow:0 3px 12px rgba(70,90,41,.10);--shadow-hover:0 6px 18px rgba(70,90,41,.16)}
-html,body{background:#f5f2e5!important;color:#344e39!important;font-family:Arial,Helvetica,sans-serif!important}
+html,body{background:#f5f2e5!important;color:#344e39!important;font-family:Nunito,Arial,sans-serif!important}
 body{background-image:repeating-linear-gradient(0deg,rgba(150,130,83,.05) 0 1px,transparent 1px 4px)!important;background-attachment:fixed!important;position:relative;min-height:100vh}
 body::before,body::after{content:"";position:fixed;z-index:0;pointer-events:none;width:clamp(160px,21vw,340px);height:85vh;background-size:contain;background-repeat:no-repeat;opacity:.56}
 body::before{left:0;top:95px;background-image:url("monstera-gauche.png");background-position:left center}
@@ -28,7 +28,7 @@ main{max-width:1180px!important;margin:auto!important;padding:0 30px 40px!import
 footer{max-width:1180px!important;margin:auto!important;padding:25px 18px 35px!important;border-top:1px solid #d9e1c7!important;background:linear-gradient(0deg,rgba(216,226,193,.55),transparent)!important;color:#7b896a!important;font-family:Georgia,serif!important;font-size:12px!important}
 h1,h2,h3,h4{font-family:Georgia,serif!important;color:#3b5b3d!important}
 .card,.panel,.section,.box,.modal,.dialog,.workspace-card,.stat-card,.form-card,.table-card,.copy-card,.subject-card{background:var(--card)!important;border:1px solid #dce2cb!important;border-radius:9px!important;box-shadow:var(--shadow)!important;color:#344e39!important}
-.btn,button,select,input,textarea,a{font-family:Arial,Helvetica,sans-serif!important}
+.btn,button,select,input,textarea,a{font-family:Nunito,Arial,sans-serif!important}
 .btn,button{color:#526d48!important;border:1px solid #d5dfc4!important;background:#fffdf3!important;border-radius:5px!important}
 .btn:hover,button:hover{background:#eaf0dd!important;border-color:#a8bd8b!important}
 .btn.primary,.btn-success,.workspace-link{background:#426849!important;color:#fffdf1!important;border-color:#426849!important}
@@ -44,6 +44,7 @@ a{color:#426849!important}
 </style>
 
 <link rel="stylesheet" href="pp-consultations.css?v=2">
+<link rel="stylesheet" href="svt-fonts.css?v=1">
 </head>
 <body>
 <div id="printOverlay" aria-hidden="true"></div>

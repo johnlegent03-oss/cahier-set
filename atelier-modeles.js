@@ -21,10 +21,10 @@ function parseModel(row){
 }
 function defaultModel(level){
  const t=themes[level],items=[];
- const add=(type,opts)=>items.push(object(type,Object.assign({font:'Arial,sans-serif',color:t.ink},opts)));
+ const add=(type,opts)=>items.push(object(type,Object.assign({font:'Nunito,Arial,sans-serif',color:t.ink},opts)));
  add('logo',{label:'Logo SVT',x:48,y:28,w:76,h:76});
  add('text',{label:'Niveau',text:level.toUpperCase()+' · SCIENCES DE LA VIE ET DE LA TERRE',x:145,y:34,w:590,h:22,size:11,bold:true});
- add('title',{label:'Nom de l’activité',text:'Nom de l’activité',x:145,y:65,w:590,h:85,size:30,font:'Georgia,serif',bold:true});
+ add('title',{label:'Nom de l’activité',text:'Nom de l’activité',x:145,y:65,w:590,h:85,size:30,font:'Nunito,Arial,sans-serif',bold:true});
  add('skills',{label:'Compétences travaillées',x:48,y:173,w:698,h:130,size:13,transparent:false,bg:t.pale,radius:10});
  [330,670].forEach((y,i)=>{
  add('box',{label:'Cadre document '+(i+1),x:48,y,w:698,h:305,text:'',transparent:false,bg:'#fffdf5',radius:10});
@@ -32,7 +32,7 @@ function defaultModel(level){
  add('text',{label:'Titre document '+(i+1),x:75,y:y+21,w:640,h:27,text:'Document '+(i+1)+' — Titre du document',size:15,bold:true});
  add('text',{label:'Texte document '+(i+1),x:75,y:y+70,w:640,h:209,text:'Texte du document à compléter…',size:14,color:'#293b32'});
  });
- add('text',{label:'Slogan',x:48,y:1065,w:698,h:35,text:'La curiosité pour boussole, la nature pour inspiration, la connaissance pour horizon.',size:10,font:'Georgia,serif',italic:true,align:'center'});
+ add('text',{label:'Slogan',x:48,y:1065,w:698,h:35,text:'La curiosité pour boussole, la nature pour inspiration, la connaissance pour horizon.',size:10,font:'Nunito,Arial,sans-serif',italic:true,align:'center'});
  return {app:'herbier-libre',version:1,title:'Nouvelle activité '+level,documentType:'activite',graded:false,competencies:[],pages:[{objects:items}]};
 }
 async function saveTemplate(level){
@@ -74,7 +74,7 @@ async function openTemplate(level){
 function button(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b;}
 function init(){
  if(!document.getElementById('stage')||typeof install!=='function'||document.getElementById('svt-modeles-panel'))return;
- const style=document.createElement('style');style.textContent='.svt-modeles-panel{margin:16px 0;padding:12px;border:1px solid #cbd4bf;border-radius:10px;background:#fbf8ee}.svt-modeles-panel h2{margin:0 0 9px}.svt-modele-row{display:grid;gap:6px;margin-bottom:12px;padding-left:8px;border-left:4px solid var(--modele)}.svt-modele-row button{text-align:left}.svt-modele-help{font:11px/1.5 Arial;color:#607456}#svt-model-choice{height:auto;max-width:480px;background:#fbf8ee;color:#34533a}#svt-model-choice h2{font:24px Georgia}#svt-model-choice .choices{display:grid;gap:10px;margin:15px 0}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.svt-modeles-panel{margin:16px 0;padding:12px;border:1px solid #cbd4bf;border-radius:10px;background:#fbf8ee}.svt-modeles-panel h2{margin:0 0 9px}.svt-modele-row{display:grid;gap:6px;margin-bottom:12px;padding-left:8px;border-left:4px solid var(--modele)}.svt-modele-row button{text-align:left}.svt-modele-help{font:11px/1.5 Nunito,Arial,sans-serif;color:#607456}#svt-model-choice{height:auto;max-width:480px;background:#fbf8ee;color:#34533a}#svt-model-choice h2{font:24px Nunito,Arial,sans-serif}#svt-model-choice .choices{display:grid;gap:10px;margin:15px 0}';document.head.append(style);
  const panel=document.createElement('section');panel.id='svt-modeles-panel';panel.className='svt-modeles-panel';
  const h=document.createElement('h2');h.textContent='Mes modèles personnels';panel.append(h);
  Object.entries(themes).forEach(([level,t])=>{

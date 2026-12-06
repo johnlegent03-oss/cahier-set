@@ -24,12 +24,12 @@ body.svt-identity header .logo img {border-radius:0!important;object-fit:contain
 #svt-site-hero {position:relative;isolation:isolate;overflow:hidden;min-height:300px;display:flex;align-items:center;padding:34px clamp(20px,4vw,76px) 46px;background:#f8f5e7;z-index:1}
 #svt-site-hero::before {content:'';position:absolute;inset:0;z-index:-2;background:var(--svt-banner) center/cover no-repeat}
 #svt-site-hero::after {content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#f8f5e7e8,#f8f5e799 38%,transparent 72%),linear-gradient(0deg,#f5f2e5,transparent 12%)}
-#svt-site-hero .copy {width:53%;max-width:740px}#svt-site-hero .kicker {font:700 10px/1.5 Arial,sans-serif;letter-spacing:1.8px;color:#70805a;text-transform:uppercase}
+#svt-site-hero .copy {width:53%;max-width:740px}#svt-site-hero .kicker {font:700 10px/1.5 Nunito,Arial,sans-serif;letter-spacing:1.8px;color:#70805a;text-transform:uppercase}
 #svt-site-hero h2 {font:700 clamp(30px,3.2vw,48px)/1.12 Georgia,serif!important;color:#304e36!important;margin:12px 0 16px!important;letter-spacing:-.6px;text-transform:none!important}
 #svt-site-hero p {font:italic clamp(15px,1.4vw,19px)/1.65 Georgia,serif!important;color:#536b48!important;max-width:630px;margin:0!important}
 #svt-site-hero.workshop {min-height:230px;padding-top:24px;padding-bottom:32px}#svt-site-hero.workshop h2 {font-size:clamp(30px,3vw,40px)!important}
 #svt-site-nav {position:relative;z-index:1;display:flex;gap:8px;flex-wrap:wrap;padding:13px clamp(20px,4vw,76px);background:#fffdf3dd;border-block:1px solid #dce3ca}
-#svt-site-nav a {display:inline-flex;align-items:center;min-height:38px;padding:8px 13px;color:#526d48!important;border:1px solid #d5dfc4!important;background:#fffdf3!important;border-radius:5px;font:600 12px/1.4 Arial,sans-serif!important;text-decoration:none!important}
+#svt-site-nav a {display:inline-flex;align-items:center;min-height:38px;padding:8px 13px;color:#526d48!important;border:1px solid #d5dfc4!important;background:#fffdf3!important;border-radius:5px;font:600 12px/1.4 Nunito,Arial,sans-serif!important;text-decoration:none!important}
 #svt-site-nav a[aria-current=page] {background:#426849!important;color:#fffdf1!important;border-color:#426849!important}#svt-site-nav a:hover {background:#eaf0dd!important}#svt-site-nav a:focus-visible {outline:3px solid #718e57;outline-offset:3px}
 .svt-identity .layout {position:relative;z-index:1;background:transparent!important}.svt-identity .layout>aside {background:#fffdf3ed!important;border-color:#dce2cb!important}.svt-identity .layout>main {background:transparent!important}
 .svt-identity .layout>aside h2 {font-family:Georgia,serif!important;color:#506d43!important;text-transform:none!important;letter-spacing:0!important;font-size:16px!important}
