@@ -677,7 +677,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <main id="content"></main>
 <footer>Éditeur professeur · les modifications sont enregistrées dans Supabase.</footer>
 
+<link rel="stylesheet" href="chapter-fold.css">
 <script src="config.js"></script>
+<script src="remediation-bank.js"></script>
+<script src="chapter-fold.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
 <script>
@@ -944,7 +947,7 @@ function normalizeSession(s){
 }
 function normalizeChapter(ch){
   const x=ch&&typeof ch==="object"?ch:{},raw=Array.isArray(x.seances)?x.seances:(Array.isArray(x.sessions)?x.sessions:[]);
-  return{trame_ref:PLANNING_UID_RE.test(String(x.trame_ref||''))?String(x.trame_ref):null,archive:x.archive===true,titre:sanitizeRichHtml(x.titre||x.title||"Nouveau chapitre"),germoir:sanitizeRichHtml(x.germoir||x.germoirIdees),germoirPdf:safe(x.germoirPdf||x.germoir_pdf),problematique:sanitizeRichHtml(x.problematique||x.probleme||x.problem),seances:raw.filter(Boolean).map(normalizeSession),schema:sanitizeRichHtml(x.schema||x.schemaBilan||x.schema_bilan),schemaPdf:safe(x.schemaPdf||x.schema_pdf),memo:sanitizeRichHtml(x.memo||x.memorisation||x.ficheMemo),memoPdf:safe(x.memoPdf||x.memo_pdf),evaluationPdf:safe(x.evaluationPdf||x.evaluation_pdf||x.evalPdf||x.pdfEvaluation),vocabulaire:Array.isArray(x.vocabulaire)?x.vocabulaire.map(v=>({mot:String(v?.mot||""),definition:String(v?.definition||"")})).filter(v=>v.mot.trim()&&v.definition.trim()):[]};
+  return{trame_ref:PLANNING_UID_RE.test(String(x.trame_ref||''))?String(x.trame_ref):null,archive:x.archive===true,titre:sanitizeRichHtml(x.titre||x.title||"Nouveau chapitre"),germoir:sanitizeRichHtml(x.germoir||x.germoirIdees),germoirPdf:safe(x.germoirPdf||x.germoir_pdf),problematique:sanitizeRichHtml(x.problematique||x.probleme||x.problem),seances:raw.filter(Boolean).map(normalizeSession),schema:sanitizeRichHtml(x.schema||x.schemaBilan||x.schema_bilan),schemaPdf:safe(x.schemaPdf||x.schema_pdf),memo:sanitizeRichHtml(x.memo||x.memorisation||x.ficheMemo),memoPdf:safe(x.memoPdf||x.memo_pdf),evaluationPdf:safe(x.evaluationPdf||x.evaluation_pdf||x.evalPdf||x.pdfEvaluation),competences:ChapterFold.normalize(x.competences),vocabulaire:Array.isArray(x.vocabulaire)?x.vocabulaire.map(v=>({mot:String(v?.mot||""),definition:String(v?.definition||"")})).filter(v=>v.mot.trim()&&v.definition.trim()):[]};
 }
 function normalizeCahier(raw){
   let x=raw;if(!x||typeof x!=="object")x={};if(Array.isArray(x))x={chapitres:x};if(!Array.isArray(x.chapitres))x.chapitres=[];x.chapitres=x.chapitres.map(normalizeChapter);ensureUniquePlanningUids(x);return x;
@@ -1736,7 +1739,7 @@ function readEditorChapter(i){
   });
   const pdf=(selector,oldValue)=>{const field=document.querySelector(selector);const box=field?.closest(".pdf-box");if(box?.dataset?.pdfCleared==="1")return"";return field?.dataset?.url||box?.dataset?.currentUrl||oldValue||"";};
   const vocabulaire=(document.getElementById("chVocabulaire")?.value||"").split("\n").map(line=>{const pos=line.indexOf("|");return pos<0?null:{mot:line.slice(0,pos).trim(),definition:line.slice(pos+1).trim()};}).filter(v=>v&&v.mot&&v.definition);
-  const ch=normalizeChapter({...old,vocabulaire,titre:document.getElementById("chTitre")?.innerHTML||"",germoir:document.getElementById("chGermoir")?.innerHTML||"",problematique:document.getElementById("chProb")?.innerHTML||"",germoirPdf:pdf(".germoirPdf",old.germoirPdf),seances:ses,schemaPdf:pdf(".schemaPdf",old.schemaPdf),memoPdf:pdf(".memoPdf",old.memoPdf),evaluationPdf:pdf(".evaluationPdf",old.evaluationPdf)});
+  const ch=normalizeChapter({...old,vocabulaire,competences:ChapterFold.readEditor(document.getElementById('chapterSkills'),old.competences),titre:document.getElementById("chTitre")?.innerHTML||"",germoir:document.getElementById("chGermoir")?.innerHTML||"",problematique:document.getElementById("chProb")?.innerHTML||"",germoirPdf:pdf(".germoirPdf",old.germoirPdf),seances:ses,schemaPdf:pdf(".schemaPdf",old.schemaPdf),memoPdf:pdf(".memoPdf",old.memoPdf),evaluationPdf:pdf(".evaluationPdf",old.evaluationPdf)});
   currentClassData.contenu.chapitres[i]=ch;return ch;
 }
 
@@ -1785,7 +1788,7 @@ async function runAutosave(){
 function scheduleAutosave(){
   if(currentChapterIndex<0)return;hasUnsavedChanges=true;clearTimeout(autosaveTimer);storeLocalChapterBackup(currentChapterIndex);setSaveStatus("saving","Modifications en attente…");autosaveTimer=setTimeout(()=>{autosaveTimer=null;runAutosave()},1500);
 }
-document.addEventListener("input",e=>{if(e.target.matches("input[type=text],input[type=date],input:not([type]),.rich-editor"))scheduleAutosave()});
+document.addEventListener("input",e=>{if(e.target.matches("input[type=text],input[type=date],input:not([type]),.rich-editor,#chVocabulaire"))scheduleAutosave()});
 document.addEventListener("change",e=>{if(e.target.matches("input[type=date]"))scheduleAutosave()});
 // Avertit avant de quitter si des modifications ne sont pas encore enregistrées.
 window.addEventListener("beforeunload",e=>{
@@ -2653,10 +2656,12 @@ function editChapter(i,skipLocalRecovery=false){
       <label>Titre du chapitre</label>${richToolbar("chTitre")}<div id="chTitre" class="rich-editor" contenteditable="true" data-placeholder="Titre du chapitre">${ch.titre||""}</div>
       <label>Problématique du chapitre</label>${richToolbar("chProb")}<div id="chProb" class="rich-editor" contenteditable="true" data-placeholder="Problématique du chapitre…">${ch.problematique||""}</div></div>
       <div class="editbox"><label>📚 Vocabulaire du chapitre</label><p class="muted">Saisis un mot par ligne, suivi du symbole | puis de sa définition. Exemple : Cellule | Unité de base du vivant.</p><textarea id="chVocabulaire" rows="6" placeholder="Mot 1 | Définition du mot 1&#10;Mot 2 | Définition du mot 2">${ch.vocabulaire.map(v=>`${v.mot} | ${v.definition}`).join("\n")}</textarea><p class="muted">Les élèves retrouveront ce vocabulaire dans leur cahier et pourront s’entraîner à associer chaque mot à sa définition. Cette activité ne compte pas dans les notes.</p></div>
+      ${ChapterFold.editor(ch.competences,classe)}
       <div class="section-heading"><h2>📖 Séances</h2><span class="status">Une séance peut s'étaler sur plusieurs jours.</span></div>
       <div id="sessions">${ch.seances.map((s,n)=>sessionEditor(s,n)).join("")}</div><button type="button" class="entry-add" onclick="addSession(${i})">＋ Ajouter une séance</button><button type="button" class="entry-add" onclick="importTrameSession(${i})">📚 Ajouter depuis la trame</button>
       <div class="editbox"><label>🧠 Schéma-bilan du chapitre</label><p class="muted">Tu peux importer directement une image PNG, JPG ou WEBP, sans devoir la convertir en PDF.</p><div class="row"><button type="button" onclick="uploadSchemaImage(${i})">🖼️ Importer une image du schéma-bilan</button>${ch.schema?`<button type="button" class="danger" onclick="removeSchemaImage(${i})">Retirer l’image / le contenu</button>`:""}</div>${ch.schema?`<div class="schema-image-preview rich-output">${ch.schema}</div>`:""}<span id="schemaImageStatus" class="status"></span>${pdfField("le schéma-bilan","schemaPdf",i,ch.schemaPdf)}<label>📝 Fiche de mémorisation</label>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
       <div class="row"><button class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><button type="button" onclick="duplicateChapter(${i})">Dupliquer le chapitre</button><button class="danger" onclick="deleteChapter(${i})">🗑️ Supprimer le chapitre</button><span id="saveStatus" class="status save-indicator"></span></div></section>`;
+    ChapterFold.mountEditor(document.getElementById('chapterSkills'),classe,scheduleAutosave);
     if(!skipLocalRecovery)recoverLocalChapterBackup(i);
   }catch(e){showError(e.message)}
 }
@@ -2816,9 +2821,7 @@ async function previewStudentChapter(i){
     const saved=await saveChapter(i);if(saved!==true)return;
     const ch=normalizeChapter(currentClassData.contenu.chapitres[i]);
     const pdfs=[previewPdfLink(ch.germoirPdf,'Germoir à idées'),previewPdfLink(ch.schemaPdf,'Schéma-bilan (PDF)'),previewPdfLink(ch.memoPdf,'Fiche de mémorisation'),previewPdfLink(ch.evaluationPdf,'Évaluation de fin de chapitre')].join('');
-    let html=`<h1>${sanitizeRichHtml(ch.titre)||'Chapitre sans titre'}</h1>`;
-    if(ch.germoir||ch.germoirPdf)html+=`<h2>🌱 Germoir à idées</h2><div class="student-preview-section">${ch.germoir?`<div class="rich-output">${sanitizeRichHtml(ch.germoir)}</div>`:''}${previewPdfLink(ch.germoirPdf,'Document du Germoir à idées')}</div>`;
-    if(ch.problematique)html+=`<h2>🎯 Problématique</h2><div class="student-preview-problem">${sanitizeRichHtml(ch.problematique)}</div>`;
+    let html=ChapterFold.render(ch,{rich:sanitizeRichHtml,pdf:previewPdfLink,level:classe,preview:true});
     html+='<h2>📖 Séances</h2>';
     (ch.seances||[]).forEach((session,idx)=>{
       const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3>Séance ${idx+1} — ${sanitizeRichHtml(x.titre)||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${sanitizeRichHtml(x.problematique)}</div>`:''}`;
@@ -2827,7 +2830,6 @@ async function previewStudentChapter(i){
       const bils=x.bilans||[];if(bils.length){html+='<h3>🧠 Bilans</h3>';bils.forEach(e=>{html+=previewEntry(e,'Bilan')})}
       html+='</section>';
     });
-    if(ch.schema||ch.schemaPdf){html+='<h2>🧠 Schéma-bilan</h2><div class="student-preview-section">';if(ch.schema)html+=`<div class="rich-output">${sanitizeRichHtml(ch.schema)}</div>`;html+=previewPdfLink(ch.schemaPdf,'Ouvrir le schéma-bilan PDF')+'</div>'}
     if(ch.memo||ch.memoPdf){html+='<h2>📝 Fiche de mémorisation</h2><div class="student-preview-section">';if(ch.memo)html+=`<div class="rich-output">${sanitizeRichHtml(ch.memo)}</div>`;html+=previewPdfLink(ch.memoPdf,'Ouvrir la fiche de mémorisation')+'</div>'}
     if(ch.evaluationPdf)html+=`<h2>✅ Évaluation</h2><div class="student-preview-section">${previewPdfLink(ch.evaluationPdf,'Ouvrir l’évaluation')}</div>`;
     const modal=document.getElementById('studentPreviewModal');if(!modal)throw new Error('Fenêtre d’aperçu introuvable.');
