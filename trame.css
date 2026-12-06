@@ -4,7 +4,7 @@ body{margin:0;background:#f3f4eb;color:var(--ink);font:14px/1.48 Nunito,Arial,sa
 [hidden]{display:none!important}
 .trame-shell{max-width:1200px;margin:auto;padding:28px clamp(14px,3vw,36px) 64px}
 .trame-top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;margin-bottom:26px}
-.trame-top h1{font:700 clamp(27px,4vw,38px)/1.2 Georgia,serif;color:#345c40;margin:8px 0}
+.trame-top h1{font:700 clamp(27px,4vw,38px)/1.2 Nunito,Arial,sans-serif;color:#345c40;margin:8px 0}
 .trame-top p{margin:0;color:var(--muted)}
 .back-link{color:#395e46;text-decoration:none;font-weight:700}
 .trame-top-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -22,7 +22,7 @@ body{margin:0;background:#f3f4eb;color:var(--ink);font:14px/1.48 Nunito,Arial,sa
 .trame-chapters{display:grid;gap:18px}
 .trame-chapter{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 7px 20px #314f3910;overflow:hidden}
 .trame-chapter-head{padding:16px 18px;background:#e9f0e5;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.trame-chapter-head strong{font:700 18px Georgia,serif}
+.trame-chapter-head strong{font:700 18px Nunito,Arial,sans-serif}
 .trame-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .trame-chapter-body{padding:17px 18px}
 .trame-field{display:block;font-size:12px;font-weight:700;color:#44644c;margin:0 0 12px}
@@ -40,7 +40,7 @@ body{margin:0;background:#f3f4eb;color:var(--ink);font:14px/1.48 Nunito,Arial,sa
 .trame-modal{position:fixed;inset:0;z-index:1200;background:#1c2c218c;display:grid;place-items:center;padding:12px}
 .trame-dialog{width:min(760px,100%);background:#fffdf8;border-radius:15px;padding:20px;max-height:90vh;display:flex;flex-direction:column}
 .trame-dialog-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.trame-dialog-top h2{font:700 21px Georgia,serif;margin:0}
+.trame-dialog-top h2{font:700 21px Nunito,Arial,sans-serif;margin:0}
 #trameBankSearch{width:100%;margin:10px 0}
 .trame-bank-results{overflow:auto;display:flex;flex-direction:column;gap:7px;margin-top:10px;min-height:40px}
 .trame-bank-result{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f4f8f1;padding:10px;border-radius:8px}

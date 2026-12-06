@@ -222,7 +222,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 35px}
  .brand h1{color:#2a402e;font-weight:700;letter-spacing:-.02em}
  .brand p{color:#667057}
  .hero,.card,.editbox,.eval-card{background:#fffef9;border-color:#d9ddce}
- .hero h2{font-family:Georgia,'Times New Roman',serif;font-weight:500;color:#2c432d;letter-spacing:-.025em}
+ .hero h2{font-family:Nunito,Arial,sans-serif;font-weight:500;color:#2c432d;letter-spacing:-.025em}
  button,.btn{border-color:#cfd6c1;background:#fffef9;color:#30452f}
  button.primary{background:#344e37;border-color:#344e37;color:#fff;box-shadow:0 3px 9px #314c3614}
  button.primary:hover{background:#263f2c;border-color:#263f2c}
@@ -241,10 +241,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 35px}
  .natural-welcome .welcome-copy{min-width:0}
  .natural-welcome h2{font-size:31px;line-height:1.13;margin:8px 0 10px;max-width:650px}
  .natural-welcome p{max-width:620px;line-height:1.5}
- .natural-welcome .welcome-caption{margin:10px 0 0;color:#718052;font:italic 13px Georgia,serif}
+ .natural-welcome .welcome-caption{margin:10px 0 0;color:#718052;font:italic 13px Nunito,Arial,sans-serif}
  .welcome-emblem{margin:0;justify-self:end;position:relative;width:144px;height:144px;padding:7px;background:#fff;border:1px solid #d9dfca;border-radius:50%;box-shadow:0 5px 20px #4553350a}
  .welcome-emblem img{display:block;width:100%;height:100%;object-fit:contain;border-radius:50%}
- #content > section[aria-labelledby^="home"] > h2{display:flex;align-items:center;gap:10px;font-family:Georgia,'Times New Roman',serif;font-size:21px;font-weight:500;color:#33472f;margin-bottom:12px}
+ #content > section[aria-labelledby^="home"] > h2{display:flex;align-items:center;gap:10px;font-family:Nunito,Arial,sans-serif;font-size:21px;font-weight:500;color:#33472f;margin-bottom:12px}
  #content > section[aria-labelledby^="home"] > h2::after{content:'';height:1px;background:linear-gradient(90deg,#cdd5bc,transparent);flex:1}
  #content > section[aria-labelledby^="home"] .card{border-radius:16px;box-shadow:0 3px 14px #40503007;padding:17px}
  #content > section[aria-labelledby^="home"] .card::before{width:3px;background:#87975f;opacity:.65}
