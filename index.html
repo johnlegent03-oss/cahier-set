@@ -650,9 +650,10 @@ body>header{display:none!important}main#content{max-width:none!important;padding
 @media print{.vocabulary-card{box-shadow:none!important;background:#fff!important}.vocabulary-actions{display:none}}
 </style>
 <link rel="stylesheet" href="chapter-fold.css?v=2">
+<link rel="stylesheet" href="cahier-charte.css?v=1">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
-<script src="chapter-fold.js?v=2"></script>
+<script src="chapter-fold.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
@@ -896,6 +897,7 @@ function renderShell(activeIndex, inner, chapters){
     </aside>
     <div class="notebook-main"><div class="notebook-banner"><img src="./bandeau-accueil.jpg" alt=""><div class="banner-fallback"><span>Cahier numérique</span><strong>de SVT</strong><small>Chaque observation est le début d’une découverte.</small></div><span class="grade-pill">${esc(classe||'SVT')}</span></div><div class="notebook-content">${inner}</div></div>
   </div>`;
+  ChapterFold.styleTitles(content);
 }
 async function home(){
   try{
@@ -916,7 +918,7 @@ async function home(){
         <div class="chapter-card-content">
           <span class="small">CHAPITRE ${n+1}</span>
           <h3>${esc(texteSansHTML(ch.titre)||'Chapitre sans titre')}</h3>
-          ${description?`<p class="muted">${esc(description.length>145?description.slice(0,142)+'…':description)}</p>`:'<p class="muted">Retrouve les séances, activités et documents de ce chapitre.</p>'}
+          ${description?`<p class="muted cahier-card-question">${esc(description.length>145?description.slice(0,142)+'…':description)}</p>`:'<p class="muted">Retrouve les séances, activités et documents de ce chapitre.</p>'}
           <button class="soft-button chapter-card-link" onclick="chapter(${i})">Découvrir le chapitre <span>→</span></button>
         </div>
       </article>`;
@@ -1041,7 +1043,7 @@ async function openLesson(i,j){
     if(!ch||!lesson){await chapter(i);return;}
     const active=x.chapitres.map((item,index)=>({ch:item,i:index,n:0})).filter(item=>item.ch.archive!==true).map((item,n)=>({...item,n}));
     const body=`<div class="lesson-detail-top"><button class="back-button" onclick="chapter(${i})">← Retour au chapitre</button><span class="eyebrow">CHAPITRE ${active.findIndex(item=>item.i===i)+1} · SÉANCE ${j+1}</span><h1>${lesson.titre||'Séance '+(j+1)}</h1>${lesson.problematique?`<section class="problem-banner"><div><h2>Problème de la séance</h2><div class="rich-output">${lesson.problematique}</div></div></section>`:''}</div>
-    ${renderEntries(lesson.activites,'Activité')}${renderEntries(lesson.corrections,'Correction')}${renderEntries(lesson.bilans,'Bilan')}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<section class="dashboard-card"><h2>Activité</h2><div class="rich-output">${lesson.activite}</div>${pdfButton(lesson.pdfActivite,'Ouvrir le document')}</section>`:''}
+    ${renderEntries(lesson.activites,'Activité')}${renderEntries(lesson.corrections,'Correction')}${renderEntries(lesson.bilans,'Bilan')}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<section class="dashboard-card cahier-legacy-activity"><h2>Activité</h2><div class="rich-output">${lesson.activite}</div>${pdfButton(lesson.pdfActivite,'Ouvrir le document')}</section>`:''}
     ${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&!lesson.activite)?'<p class="muted">Les documents de cette séance seront bientôt disponibles.</p>':''}<div class="chapter-bottom-actions"><button class="soft-button" onclick="chapter(${i})">← Toutes les séances</button><button class="soft-button" onclick="printChapter(${i})">Imprimer le chapitre</button></div>`;
     renderShell(i,body,active); window.scrollTo({top:0,behavior:'instant'});
   }catch(e){errorPage(e.message)}
@@ -1101,6 +1103,7 @@ async function printChapter(i){
     const area=document.getElementById("printArea");
     if(!area)throw new Error("Zone d'impression introuvable.");
     area.innerHTML=chapterPrintHtml(ch,i);
+    ChapterFold.styleTitles(area);
     const original=document.title;
     const titreSimple = document.createElement("div");
 titreSimple.innerHTML = ch.titre || "";

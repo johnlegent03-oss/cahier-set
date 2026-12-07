@@ -25,5 +25,19 @@
   button.setAttribute('aria-expanded',String(!!open));
   button.textContent=open?'Refermer les volets ↔':'Ouvrir les volets ↔';
  }
- g.ChapterFold={normalize,editor,mountEditor,readEditor,render,packs,setEditorSide,updateEditorTitle};
+ /* Classer les anciens intitulés textuels uniquement dans les vues de lecture. */
+ function styleTitles(root){
+  if(!root)return;
+  const blocks=root.querySelectorAll('.block-activity .rich-output,.cahier-legacy-activity .rich-output,.cahier-activity .rich-output,.cahier-activity .rich-content,.print-activity .rich-output');
+  blocks.forEach(block=>{
+   block.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,summary').forEach(el=>{
+    if(el.querySelector('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,img,br'))return;
+    const t=(el.textContent||'').trim();
+    if(t.length>180)return;
+    const m=t.match(/^(?:[^\p{L}\p{N}]+\s*)?(activité|exercice)(?:\s+(?:n[°ºo]\s*)?\d+[a-z]?)?(?:\s*[:.–—-]|\s*$)/iu);
+    if(m)el.classList.add(m[1].toLowerCase()==='exercice'?'cahier-exercise-title':'cahier-activity-title');
+   });
+  });
+ }
+ g.ChapterFold={normalize,editor,mountEditor,readEditor,render,packs,setEditorSide,updateEditorTitle,styleTitles};
 })(window);

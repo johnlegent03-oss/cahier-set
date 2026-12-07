@@ -679,9 +679,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <footer>Éditeur professeur · les modifications sont enregistrées dans Supabase.</footer>
 
 <link rel="stylesheet" href="chapter-fold.css?v=3">
+<link rel="stylesheet" href="cahier-charte.css?v=1">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
-<script src="chapter-fold.js?v=3"></script>
+<script src="chapter-fold.js?v=4"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
 <script>
@@ -2502,7 +2503,7 @@ function openCahierExportTab(title, contentHtml) {
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="${esc(document.baseURI)}">
-    <title>${escapedTitle}</title><style>${css}</style></head>
+    <title>${escapedTitle}</title><style>${css}</style><link rel="stylesheet" href="svt-fonts.css?v=1"><link rel="stylesheet" href="cahier-charte.css?v=1"></head>
     <body>
       <div class="export-toolbar"><strong>${escapedTitle}</strong>
         <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
@@ -2513,6 +2514,7 @@ function openCahierExportTab(title, contentHtml) {
     tab.document.open();
     tab.document.write(html);
     tab.document.close();
+    ChapterFold.styleTitles(tab.document.querySelector(".export-container"));
     tab.opener = null;
     tab.focus();
     return true;
@@ -2535,16 +2537,16 @@ function exportCahierPDF(){
         <div class="cahier-kicker">Cahier numérique de SVT · ${esc(classe||"")}</div>
         <h1>Chapitre ${ci+1} — ${esc(exportCahierText(ch.titre)||"Sans titre")}</h1>
         ${ch.germoir||ch.germoirPdf?`<section><h2>🌱 Germoir à idées</h2>${ch.germoir?`<div class="rich-content">${exportCahierHtml(ch.germoir)}</div>`:""}${exportPdfLink("Germoir à idées",ch.germoirPdf)}</section>`:""}
-        ${ch.problematique?`<section><h2>🎯 Problématique</h2><div class="problem">${exportCahierHtml(ch.problematique)}</div></section>`:""}`;
+        ${ch.problematique?`<section><h2 class="cahier-main-question-heading">🎯 Problématique</h2><div class="problem rich-content cahier-main-question">${exportCahierHtml(ch.problematique)}</div></section>`:""}`;
       (ch.seances||[]).forEach((seance,si)=>{
         const x=normalizeSession(seance);
-        body+=`<section class="session-print"><h2>📖 Séance ${si+1} — ${esc(exportCahierText(x.titre)||"Séance")}</h2>${x.problematique?`<h3>🎯 Problème de la séance</h3><div class="rich-content">${exportCahierHtml(x.problematique)}</div>`:""}`;
+        body+=`<section class="session-print"><h2>📖 Séance ${si+1} — ${esc(exportCahierText(x.titre)||"Séance")}</h2>${x.problematique?`<h3 class="cahier-session-question-heading">🎯 Problème de la séance</h3><div class="rich-content cahier-session-question">${exportCahierHtml(x.problematique)}</div>`:""}`;
         const acts=x.activites||[];
-        if(acts.length){body+=`<h3>🧪 Activité</h3>`;acts.forEach((e)=>{body+=`<div class="entry-print">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF de l'activité",e.pdf)}</div>`})}
+        if(acts.length){body+=`<h3 class="cahier-activity-heading">🧪 Activité</h3>`;acts.forEach((e)=>{body+=`<div class="entry-print cahier-activity">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF de l'activité",e.pdf)}</div>`})}
         const cors=x.corrections||[];
         if(cors.length){body+=`<h3>📄 Correction</h3>`;cors.forEach(e=>{body+=`<div class="entry-print">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${exportPdfLink("PDF de correction",e.pdf)}</div>`})}
         const bils=x.bilans||[];
-        if(bils.length){body+=`<h3>🧠 Bilan</h3>`;bils.forEach(e=>{body+=`<div class="entry-print">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF du bilan",e.pdf)}</div>`})}
+        if(bils.length){body+=`<h3 class="cahier-bilan-heading">🧠 Bilan</h3>`;bils.forEach(e=>{body+=`<div class="entry-print cahier-bilan">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF du bilan",e.pdf)}</div>`})}
         body+=`</section>`;
       });
       if(ch.schema||ch.schemaPdf)body+=`<section><h2>🧠 Schéma-bilan</h2>${ch.schema?`<div class="rich-content">${exportCahierHtml(ch.schema)}</div>`:""}${exportPdfLink("Schéma-bilan",ch.schemaPdf)}</section>`;
@@ -2838,7 +2840,7 @@ function previewPdfLink(url,labelText){
 }
 function previewEntry(entry,type){
   const x=normalizeEntry(entry);if(!x.texte&&!x.pdf&&!x.date)return'';
-  return `<div class="student-preview-section"><h3>${esc(type)}${x.date?` · ${esc(x.date)}`:''}</h3>${x.texte?`<div class="rich-output">${sanitizeRichHtml(x.texte)}</div>`:''}${previewPdfLink(x.pdf,`Ouvrir le PDF — ${type.toLowerCase()}`)}</div>`;
+  return `<div class="student-preview-section ${type==="Activité"?"cahier-activity":type==="Bilan"?"cahier-bilan":""}"><h3>${esc(type)}${x.date?` · ${esc(x.date)}`:''}</h3>${x.texte?`<div class="rich-output">${sanitizeRichHtml(x.texte)}</div>`:''}${previewPdfLink(x.pdf,`Ouvrir le PDF — ${type.toLowerCase()}`)}</div>`;
 }
 async function previewStudentChapter(i){
   try{
@@ -2849,16 +2851,17 @@ async function previewStudentChapter(i){
     let html=ChapterFold.render(ch,{rich:sanitizeRichHtml,pdf:previewPdfLink,level:classe,preview:true,number:i+1});
     html+='<h2>📖 Séances</h2>';
     (ch.seances||[]).forEach((session,idx)=>{
-      const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3>Séance ${idx+1} — ${sanitizeRichHtml(x.titre)||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${sanitizeRichHtml(x.problematique)}</div>`:''}`;
-      const acts=x.activites||[];if(acts.length){html+='<h3>🧪 Activités</h3>';acts.forEach(e=>{html+=previewEntry(e,'Activité')})}
+      const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3 class="cahier-session-heading">Séance ${idx+1} — ${sanitizeRichHtml(x.titre)||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${sanitizeRichHtml(x.problematique)}</div>`:''}`;
+      const acts=x.activites||[];if(acts.length){html+='<h3 class="cahier-activity-heading">🧪 Activités</h3>';acts.forEach(e=>{html+=previewEntry(e,'Activité')})}
       const cors=x.corrections||[];if(cors.length){html+='<h3>📄 Corrections</h3>';cors.forEach(e=>{const en=normalizeEntry(e);html+=`<div>${en.date?`<span>${esc(en.date)} · </span>`:''}${previewPdfLink(en.pdf,'Ouvrir la correction')}</div>`})}
-      const bils=x.bilans||[];if(bils.length){html+='<h3>🧠 Bilans</h3>';bils.forEach(e=>{html+=previewEntry(e,'Bilan')})}
+      const bils=x.bilans||[];if(bils.length){html+='<h3 class="cahier-bilan-heading">🧠 Bilans</h3>';bils.forEach(e=>{html+=previewEntry(e,'Bilan')})}
       html+='</section>';
     });
     if(ch.memo||ch.memoPdf){html+='<h2>📝 Fiche de mémorisation</h2><div class="student-preview-section">';if(ch.memo)html+=`<div class="rich-output">${sanitizeRichHtml(ch.memo)}</div>`;html+=previewPdfLink(ch.memoPdf,'Ouvrir la fiche de mémorisation')+'</div>'}
     if(ch.evaluationPdf)html+=`<h2>✅ Évaluation</h2><div class="student-preview-section">${previewPdfLink(ch.evaluationPdf,'Ouvrir l’évaluation')}</div>`;
     const modal=document.getElementById('studentPreviewModal');if(!modal)throw new Error('Fenêtre d’aperçu introuvable.');
     modal.querySelector('.student-preview-body').innerHTML=html;
+    ChapterFold.styleTitles(modal.querySelector('.student-preview-body'));
     modal.classList.add('open');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';
   }catch(e){alert('Impossible d’afficher l’aperçu élève : '+e.message)}
 }
