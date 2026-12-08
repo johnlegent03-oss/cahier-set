@@ -15,17 +15,19 @@ function catalog(evals){const out=new Map();for(const ev of evals)for(const cr o
  const k=key(ev,cr);if(!out.has(k))out.set(k,{key:k,subject:ev.titre,number:cr.questionNumero,competence:cr.competenceNom,evId:String(ev.id),criteria:[]});out.get(k).criteria.push(cr);
 }return out;}
 function analyze(evals,students,corrections,assignments,cat){
- const em=new Map(evals.map(e=>[String(e.id),e])),sm=new Map(students.map(s=>[String(s.id),s])),aliases=new Map(),assigned=new Map(),latest=new Map();
+ const em=new Map(evals.map(e=>[String(e.id),e])),sm=new Map(students.map(s=>[String(s.id),s])),aliases=new Map(),assigned=new Map(),latest=new Map(),hadCopy=new Set();
  for(const st of students){for(const k of new Set([studentDisplayName(st),st.nom+' '+st.prenom,st.prenom+' '+st.nom].map(indicatorNameKey).filter(Boolean))){if(aliases.has(k)&&aliases.get(k)!==String(st.id))aliases.set(k,null);else if(!aliases.has(k))aliases.set(k,String(st.id));}}
  for(const a of assignments){const id=String(a.eleve_id),ev=String(a.evaluation_id);if(!sm.has(id)||!em.has(ev))continue;if(assigned.has(id)&&assigned.get(id)!==ev)assigned.set(id,null);else if(!assigned.has(id))assigned.set(id,ev);}
  for(const c of [...corrections].sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')))){
-  const id=c.eleve_id?String(c.eleve_id):aliases.get(indicatorNameKey(c.eleve)),eid=String(c.evaluation_id);if(!sm.has(id)||!em.has(eid)||(assigned.has(id)&&assigned.get(id)!==eid))continue;
+  const id=c.eleve_id?String(c.eleve_id):aliases.get(indicatorNameKey(c.eleve)),eid=String(c.evaluation_id);if(!sm.has(id)||!em.has(eid))continue;
+  hadCopy.add(id);if(assigned.has(id)&&assigned.get(id)!==eid)continue;
   latest.set(id,c);
  }
  return students.map(st=>{
   const sid=String(st.id),c=latest.get(sid);
-  if(!c)return {sid,excluded:assigned.has(sid)&&assigned.get(sid)===null?'Attribution ambiguë':'Aucune copie exploitable'};
+  if(!c)return {sid,excluded:assigned.has(sid)&&assigned.get(sid)===null?'Attribution ambiguë':'Aucune copie exploitable',catchupEligible:!hadCopy.has(sid)&&!(assigned.has(sid)&&assigned.get(sid)===null),assignedEvId:assigned.get(sid)||null};
   const ev=em.get(String(c.evaluation_id)),r=c.resultat||{},total=Number(ev.total),raw=r.note;
+  if(r.rattrapageNumerique)return {sid,excluded:'Rattrapage numérique déjà validé'};
   if(!(total>0)||raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw))||Number(raw)<0||Number(raw)>total)return {sid,excluded:'Note ou barème non exploitable'};
   const initial=Number(raw)/total*20,questions=[];
   for(const q of cat.values()){
