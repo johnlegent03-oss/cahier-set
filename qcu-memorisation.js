@@ -38,6 +38,8 @@
   let students = [];
   let permanentStudents = [];
   let subjects = [];
+  let preparedSubjects = [];
+  let qcuView = "management";
   let session = null;
   let qrPromise = null;
   let camera = null;
@@ -481,12 +483,17 @@ async function projectRitual(){
     const card = document.createElement("article");
     card.className = "card"; card.id = "qcuMemoHomeCard";
     card.innerHTML = `<span class="tag">Mémorisation active</span>
-      <h3>QCU — Banque et sessions</h3>
+      <h3>QCU — Gestion</h3>
       <p class="muted">Questions par niveau et chapitre, sujets modulables et suivi individuel.</p>
       <button class="primary" type="button" id="qcuMemoOpen">Ouvrir le module</button> <button type="button" id="qcuSeatOpen">Plans de classe</button>`;
     grid.appendChild(card);
-    $("qcuMemoOpen").onclick = open;
+    $("qcuMemoOpen").onclick = ()=>open();
     $("qcuSeatOpen").onclick = async ()=>{await open();if($("qmSeatManager"))await openSeatEditor();};
+    const daily=document.createElement("article");
+    daily.className="card";daily.id="qcuRitualHomeCard";
+    daily.innerHTML='<span class="tag">Début de cours</span><h3>Rituel QCU / Scanner</h3><p class="muted">Générer le QCU du jour, projeter les sujets et scanner les fiches.</p><button class="primary" type="button" id="qcuRitualOpen">Ouvrir le rituel</button>';
+    grid.appendChild(daily);
+    $("qcuRitualOpen").onclick=()=>open("ritual");
   }
 
 
@@ -601,7 +608,7 @@ async function projectRitual(){
         if(error)throw error;
         exportSubjectsPdf(ritualSnapshot(subjects,data||[]),session.titre,session.niveau,session.chapitres||[],printWindow);
       }else if(!session.ritual){
-        $("qmAdvanced").open=true;$("qmCorrectionMsg").scrollIntoView({block:"center"});
+        $("qmCorrectionMsg").scrollIntoView({block:"center"});
         throw Error("Ancienne session à sujets multiples : choisis le sujet dans la gestion avancée.");
       }else if(action==="project")await projectRitual();
       else if(action==="scan")await startCamera();
@@ -609,7 +616,7 @@ async function projectRitual(){
     }catch(e){if(printWindow&&!printWindow.closed)printWindow.close();msg.textContent=e.message||String(e);}
     finally{quickLock(false);}
   }
-  async function open() {
+  async function open(mode="management") {
     if (typeof correctionAllowLeave === "function" && !correctionAllowLeave()) return;
     const db = client();
     if (!db) return alert("Connexion Supabase introuvable.");
@@ -619,14 +626,22 @@ async function projectRitual(){
     await migrateLocalSeatPlans();
     const host = $("content");
     if (!host) return;
+    session=null;stopCamera();students=[];subjects=[];preparedSubjects=[];editingMemoId=null;assigningMemo=null;qcuImportPreview=null;
+    qcuView=mode==="ritual"?"ritual":"management";
     if (typeof saveEvalNav === "function") saveEvalNav({view:"qcuMemo"});
     host.innerHTML = `
       <button type="button" onclick="home()">← Accueil</button>
       <section class="hero" style="margin-top:14px">
-        <span class="eyebrow">Mémorisation active</span><h2>QCU — Banque de questions</h2>
-        <p>Génère tes sujets, projette les attributions et scanne les fiches.</p>
+        <span class="eyebrow">Mémorisation active</span><h2>${qcuView==="ritual"?"Rituel QCU / Scanner":"QCU — Gestion"}</h2>
+        <p>${qcuView==="ritual"?"Prépare le rituel du jour, projette les attributions et scanne les fiches.":"Prépare les sujets, gère les fiches élèves et consulte les résultats."}</p>
       </section>
       <style>@import url(svt-fonts.css);
+        #content .qmm-module [hidden]{display:none!important}
+        #qmTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+        #qmTabs button{min-height:48px;white-space:normal;border:1px solid #cbd9d0;border-radius:10px;padding:10px;background:var(--card,#fff);color:var(--text,#203c30);font-weight:700;cursor:pointer}
+        #qmTabs button[aria-selected="true"]{background:#285c45;color:white;border-color:#285c45}
+        #qmTabs button:focus-visible{outline:2px solid #497cac;outline-offset:3px}
+        @media(max-width:680px){#qmTabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
         #content .qmm-module label{display:block;min-width:0;margin:0}
         #content .qmm-module input:not([type=checkbox]):not([type=radio]),#content .qmm-module select,#content .qmm-module textarea{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-top:5px}
         #content .qmm-module .qmm-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
@@ -712,7 +727,7 @@ async function projectRitual(){
           <label>Titre<input id="qmTitle" value="Mémorisation active"></label>
            <label>Nombre de sujets (4 à 20)<input id="qmSubjectCount" type="number" min="4" max="20" value="8" step="1"></label>
         </div>
-        <p class="muted" style="margin:8px 0 0">Aucune classe n'est nécessaire à cette étape : tu attribueras les sujets aux classes après leur enregistrement dans la banque. Comme auparavant, chaque élève reçoit une attribution pour chaque sujet (5 questions par sujet).</p>
+        <p class="muted" style="margin:8px 0 0">Aucune classe n'est nécessaire à cette étape : enregistre les sujets, puis attribue-les aux classes selon le mode choisi.</p>
         <div style="margin-top:10px">
           <strong>Chapitres à inclure</strong>
           <p class="muted" style="margin:4px 0 8px">Tu peux cocher plusieurs chapitres. Les questions sont réparties entre les chapitres sélectionnés pour composer des sujets équilibrés.</p>
@@ -823,6 +838,38 @@ async function projectRitual(){
       </section>
       </details>
       </div>`;
+    const module=host.querySelector(".qmm-module"),advanced=$("qmAdvanced");
+    const daily=$("qmQuickFields").closest("section.card");
+    const bank=$("qmBankList").closest("section.card"),generate=$("qmCreate").closest("section.card");
+    const memos=$("qmMemoList").closest("section.card"),qr=$("qmSheets").closest("section.card");
+    const summary=$("qmResultsHost").closest("section.card");
+    const controls=$("qmCorrectionClass").closest("div.qmm-fields").parentElement;
+    const imports=$("qmResultsFile").closest("section");
+    const ritual=qcuView==="ritual";
+    daily.hidden=!ritual;
+    bank.querySelector("h3").textContent="Importer la banque de questions";
+    generate.querySelector("h3").textContent="Générer des sujets";
+    memos.querySelector("h3").textContent="Mémorisations enregistrées";
+    qr.querySelector("h3").textContent="Fiches élèves permanentes";
+    summary.querySelector("h3").textContent="Résultats et bilans";
+    const controlsCard=document.createElement("section");controlsCard.className="card";
+    controlsCard.style.cssText="padding:18px;margin-top:14px;cursor:default";
+    controlsCard.appendChild(controls);controls.style.cssText="";
+    controls.querySelector("h4").textContent=ritual?"Session à corriger":"Gestion des sessions et import de résultats";
+    controls.querySelector("p").textContent=ritual?"Sélectionne la classe et la mémorisation.":"Consulte les attributions, gère les absences ou importe d’anciens résultats.";
+    $("qmScanPanel").hidden=!ritual;$("qmRitualButton").hidden=!ritual;
+    imports.hidden=ritual;$("qmDeleteSession").hidden=ritual;
+    const defs=[["Generate","Générer les sujets",[generate,memos]],["Bank","Banque de questions",[bank]],["Qr","QR codes élèves",[qr]],["Results","Résultats",[summary,controlsCard]]];
+    const tabs=document.createElement("nav");tabs.id="qmTabs";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","Gestion des QCU");tabs.hidden=ritual;
+    module.insertBefore(tabs,daily);
+    for(const [key,label,cards] of defs){
+      const tab=document.createElement("button");tab.type="button";tab.id="qmTab"+key;tab.textContent=label;tab.setAttribute("role","tab");tab.setAttribute("aria-controls","qmPanel"+key);tab.setAttribute("aria-selected","false");tab.tabIndex=-1;tabs.appendChild(tab);
+      const panel=document.createElement("section");panel.id="qmPanel"+key;panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);panel.hidden=true;
+      for(const card of cards)panel.appendChild(card);
+      module.appendChild(panel);
+    }
+    advanced.remove();
+    if(ritual){$("qmPanelResults").hidden=false;summary.hidden=true;}
     $("qmQuickClass").onchange=()=>{try{localStorage.setItem("qcu-quick-last:"+window.qcuMemoUserId,$("qmQuickClass").value);}catch{}quickLoadClass();};
     $("qmQuickChapters").onchange=quickButtons;
     $("qmQuickSession").onchange=()=>{const classe=$("qmQuickClass").value;try{localStorage.setItem("qcu-quick:"+window.qcuMemoUserId+":"+classe,JSON.stringify({...quickPrefs(classe),lastSession:$("qmQuickSession").value}));}catch{}quickButtons();};
@@ -863,16 +910,40 @@ async function projectRitual(){
       await loadBank();
       await loadSessionChapters();
     };
-    await loadCorrectionClasses();
-    await initQuick();
-    let advancedLoaded=false;
-    const loadAdvanced=async()=>{
-      if(advancedLoaded)return;
-      advancedLoaded=true;
-      await Promise.all([loadBank(),loadSessionChapters(),loadMemos(),loadPermanentClasses(),loadResultsClasses()]);
+    const names=defs.map(d=>d[0]),loaded=new Set();
+    const loadTab=async name=>{
+      if(loaded.has(name))return;
+      loaded.add(name);
+      try{
+        if(name==="Generate")await Promise.all([loadSessionChapters(),loadMemos()]);
+        if(name==="Bank")await loadBank();
+        if(name==="Qr")await loadPermanentClasses();
+        if(name==="Results")await loadResultsClasses();
+      }catch(e){loaded.delete(name);console.error(e);}
     };
-    $("qmAdvanced").addEventListener("toggle",()=>{if($("qmAdvanced")?.open)loadAdvanced().catch(e=>{advancedLoaded=false;console.error(e);});});
-    if($("qmAdvanced").open)await loadAdvanced();
+    const activateTab=async(name,focus=false)=>{
+      for(const key of names){
+        const selected=key===name,b=$("qmTab"+key),p=$("qmPanel"+key);
+        b.setAttribute("aria-selected",String(selected));b.tabIndex=selected?0:-1;p.hidden=!selected;
+      }
+      if(focus)$("qmTab"+name).focus();
+      await loadTab(name);
+    };
+    for(const [i,name] of names.entries()){
+      const tab=$("qmTab"+name);
+      tab.onclick=()=>activateTab(name);
+      tab.onkeydown=e=>{
+        let next=null;
+        if(e.key==="ArrowRight")next=names[(i+1)%names.length];
+        if(e.key==="ArrowLeft")next=names[(i+names.length-1)%names.length];
+        if(e.key==="Home")next=names[0];
+        if(e.key==="End")next=names[names.length-1];
+        if(next){e.preventDefault();activateTab(next,true);}
+      };
+    }
+    await loadCorrectionClasses();
+    if(ritual)await initQuick();
+    else await activateTab("Generate");
   }
 
   async function loadBank() {
@@ -1065,9 +1136,9 @@ async function projectRitual(){
 
   function renderPreparedSubjects() {
     const host = $("qmSubjects");
-    $("qmMemoSave").disabled = !validMemoContent(subjects);
+    $("qmMemoSave").disabled = !validMemoContent(preparedSubjects);
     const chapterTotals=new Map();
-    for(const arr of subjects)for(const q of arr)if(q.chapitre!=null){
+    for(const arr of preparedSubjects)for(const q of arr)if(q.chapitre!=null){
       const chapter=Number(q.chapitre);
       chapterTotals.set(chapter,(chapterTotals.get(chapter)||0)+1);
     }
@@ -1075,7 +1146,7 @@ async function projectRitual(){
       <p class="muted" style="margin:12px 0">Déplace une question sur une autre pour la réordonner ou l’échanger entre deux sujets. Chaque sujet conserve cinq questions.</p>
       ${chapterTotals.size?`<p class="muted"><strong>Répartition :</strong> ${[...chapterTotals.entries()].sort((a,b)=>a[0]-b[0]).map(([c,n])=>`Chapitre ${esc(c)} : ${n} question(s)`).join(" · ")}</p>`:""}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
-        ${subjects.map((arr,i)=>`<article data-qm-subject="${i}" style="border:1px solid #bbb;border-radius:10px;padding:10px;margin:0;min-width:0">
+        ${preparedSubjects.map((arr,i)=>`<article data-qm-subject="${i}" style="border:1px solid #bbb;border-radius:10px;padding:10px;margin:0;min-width:0">
           <h4 style="margin:4px 0 10px">Sujet ${i+1}</h4>
            <small class="muted">${[...new Set(arr.map(q=>q.chapitre).filter(Boolean))].sort((a,b)=>a-b).map(c=>`Chap. ${esc(c)}`).join(" · ")}</small>
           <ol style="padding-left:28px;margin:0">${arr.map((q,j)=>`<li draggable="true" data-qm-subject="${i}" data-qm-question="${j}" style="padding:8px 6px;margin:5px 0;border:1px solid #ddd;border-radius:7px;background:var(--card-bg, #fff);cursor:grab;touch-action:pan-y">
@@ -1085,7 +1156,7 @@ async function projectRitual(){
         </article>`).join("")}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px">
-        <button type="button" id="qmExportSubjects">Exporter les ${subjects.length} sujets en PDF</button>
+        <button type="button" id="qmExportSubjects">Exporter les ${preparedSubjects.length} sujets en PDF</button>
       </div>
       <p class="muted">Les sujets sont prêts. Enregistre-les dans la banque, puis utilise « Attribuer aux classes » pour créer les sessions et les fiches élèves.</p>`;
     const exportButton = $("qmExportSubjects");
@@ -1112,28 +1183,28 @@ async function projectRitual(){
         const toSubject = Number(item.dataset.qmSubject);
         const toQuestion = Number(item.dataset.qmQuestion);
         if (![fromSubject,fromQuestion,toSubject,toQuestion].every(Number.isInteger)) return;
-        if (!subjects[fromSubject] || !subjects[toSubject] ||
-            !subjects[fromSubject][fromQuestion] || !subjects[toSubject][toQuestion]) return;
+        if (!preparedSubjects[fromSubject] || !preparedSubjects[toSubject] ||
+            !preparedSubjects[fromSubject][fromQuestion] || !preparedSubjects[toSubject][toQuestion]) return;
         if (fromSubject === toSubject && fromQuestion === toQuestion) return;
 
         if (fromSubject === toSubject) {
-          const [moved] = subjects[fromSubject].splice(fromQuestion,1);
-          subjects[toSubject].splice(toQuestion,0,moved);
+          const [moved] = preparedSubjects[fromSubject].splice(fromQuestion,1);
+          preparedSubjects[toSubject].splice(toQuestion,0,moved);
         } else {
-          const incoming=subjects[toSubject][toQuestion],outgoing=subjects[fromSubject][fromQuestion];
-          if(subjects[fromSubject].some((q,j)=>j!==fromQuestion&&String(q.id)===String(incoming.id)) ||
-             subjects[toSubject].some((q,j)=>j!==toQuestion&&String(q.id)===String(outgoing.id))){
+          const incoming=preparedSubjects[toSubject][toQuestion],outgoing=preparedSubjects[fromSubject][fromQuestion];
+          if(preparedSubjects[fromSubject].some((q,j)=>j!==fromQuestion&&String(q.id)===String(incoming.id)) ||
+             preparedSubjects[toSubject].some((q,j)=>j!==toQuestion&&String(q.id)===String(outgoing.id))){
             alert("Échange refusé : une question ne peut pas figurer deux fois dans un même sujet.");
             return;
           }
-          [subjects[fromSubject][fromQuestion],subjects[toSubject][toQuestion]]=[incoming,outgoing];
+          [preparedSubjects[fromSubject][fromQuestion],preparedSubjects[toSubject][toQuestion]]=[incoming,outgoing];
         }
         renderPreparedSubjects();
       });
     });
   }
 
-  function exportSubjectsPdf(sets=subjects,customTitle=null,customLevel=null,customChapters=null,printWindow=null) {
+  function exportSubjectsPdf(sets=preparedSubjects,customTitle=null,customLevel=null,customChapters=null,printWindow=null) {
     if (!validMemoContent(sets)) {
       return alert("Prépare d'abord des sujets de cinq questions.");
     }
@@ -1160,7 +1231,7 @@ async function projectRitual(){
   }
 
   function memoSnapshot() {
-    return subjects.map((arr,i)=>arr.map((q,j)=>({
+    return preparedSubjects.map((arr,i)=>arr.map((q,j)=>({
       id:q.id ?? null, question_text:q.question_text, options:q.options, chapitre:Number(q.chapitre)||null,
       correct_option:q.correct_option, position:j+1, subject:i+1
     })));
@@ -1190,7 +1261,7 @@ async function projectRitual(){
     host.querySelectorAll("[data-memo-delete]").forEach(b=>b.onclick=()=>deleteMemo(b.dataset.memoDelete));
   }
   async function saveMemo() {
-    if(!validMemoContent(subjects))return alert("Prépare d'abord des sujets de cinq questions.");
+    if(!validMemoContent(preparedSubjects))return alert("Prépare d'abord des sujets de cinq questions.");
     const nom=$("qmMemoName").value.trim(); if(!nom)return alert("Donne un nom à cette mémorisation.");
     const chapters=selectedSessionChapters();
     if(!chapters.length)return alert("Sélectionne au moins un chapitre pour cette mémorisation.");
@@ -1207,14 +1278,14 @@ async function projectRitual(){
   async function openMemo(id) {
     const m=savedMemos.find(x=>x.id===id);if(!m)return;
     if(!validMemoContent(m.contenu))return alert("Le contenu de cette mémorisation est incomplet ou incompatible.");
-    subjects=m.contenu.map(a=>a.map(q=>({...q})));
-     $("qmSubjectCount").value=String(subjects.length);
+    preparedSubjects=m.contenu.map(a=>a.map(q=>({...q})));
+     $("qmSubjectCount").value=String(preparedSubjects.length);
     $("qmSessionLevel").value=m.niveau;$("qmLevel").value=m.niveau;
     if(m.chapitres?.length)$("qmChapter").value=m.chapitres[0];
     await loadSessionChapters(m.chapitres || [Number($("qmChapter").value)]);
     $("qmMemoName").value=m.nom;editingMemoId=m.id;
     $("qmMemoCancel").style.display="inline-block";$("qmMemoSave").textContent="Enregistrer les modifications";
-    students=[];$("qmCustomPicker").innerHTML="";renderPreparedSubjects();
+    $("qmCustomPicker").innerHTML="";renderPreparedSubjects();
     $("qmSessionMsg").textContent="Mémorisation chargée. Tu peux déplacer les questions puis enregistrer les modifications ou l'attribuer aux classes.";
     $("qmMemoMsg").textContent="Tu modifies une copie de travail : l'original ne change qu'après avoir cliqué sur Enregistrer les modifications.";
   }
@@ -1285,7 +1356,7 @@ async function projectRitual(){
     btn.disabled=false;
     if(done.length){
       await loadCorrectionClasses();
-      if(created.length===1){$("qmCorrectionClass").value=created[0].classe;await loadCorrectionSessions();$("qmCorrectionMemo").value=created[0].id;await loadCorrectionSubjects();$("qmCorrectionMsg").scrollIntoView({block:"center"});}
+      if(created.length===1){$("qmCorrectionClass").value=created[0].classe;await loadCorrectionSessions();$("qmCorrectionMemo").value=created[0].id;await loadCorrectionSubjects();}
       alert("Sessions créées pour : "+done.join(", ")+". Les cartes individuelles permanentes restent utilisables.");
     }
   }
@@ -1328,7 +1399,7 @@ async function projectRitual(){
     });
     const tooMany=fixed.findIndex(a=>a.length>5);
     if(tooMany>=0){$("qmCustomStatus").textContent=`Le sujet ${tooMany+1} comporte plus de cinq questions imposées.`;return;}
-    try{subjects=balancedSubjects(sessionQuestionPool,count,fixed);}
+    try{preparedSubjects=balancedSubjects(sessionQuestionPool,count,fixed);}
     catch(error){$("qmCustomStatus").textContent=error.message;return;}
     host.innerHTML='<p class="muted">Sujets personnalisés générés. Tu peux réorganiser les questions ci-dessous.</p>';
     renderPreparedSubjects();
@@ -1347,10 +1418,7 @@ async function projectRitual(){
     sessionQuestionPool=qs||[];
     if(!enoughDifferentSubjects(new Set(sessionQuestionPool.map(q=>String(q.id))).size,qcuCount()))
       return alert("Impossible de composer autant de sujets différents. Ajoute des questions à la banque ou diminue le nombre de sujets.");
-    subjects=[];$("qmMemoSave").disabled=true;
-    students=[];
-    session=null;
-    $("qmPrint").disabled=true;$("qmCameraStart").disabled=true;
+    preparedSubjects=[];$("qmMemoSave").disabled=true;
     const mode=document.querySelector('input[name="qmGenerationMode"]:checked')?.value||"auto";
     $("qmSubjects").innerHTML="";
     if(mode==="custom"){
@@ -1360,7 +1428,7 @@ async function projectRitual(){
     }
     $("qmCustomPicker").innerHTML="";
     const pool=shuffle(sessionQuestionPool);
-    try{subjects=balancedSubjects(pool,qcuCount());}
+    try{preparedSubjects=balancedSubjects(pool,qcuCount());}
     catch(error){$("qmSessionMsg").textContent=error.message;return;}
     renderPreparedSubjects();
     $("qmSessionMsg").textContent=`Chapitres ${chapters.join(", ")} · ${sessionQuestionPool.length} questions disponibles. Réorganise les questions si nécessaire, puis enregistre les sujets dans la banque.`;
@@ -2075,10 +2143,10 @@ async function projectRitual(){
     if(session.ritual){
       sel.innerHTML='<option value="auto">Automatique (QR élève)</option>';sel.value="auto";session.selectedSubjectCode="auto";
       $("qmRitualButton").disabled=false;$("qmCameraStart").disabled=!students.length;$("qmResultsFile").disabled=true;
-      $("qmCorrectionMsg").textContent=students.length+" élève(s) · un sujet par élève. Lance la projection ou active le scanner.";
+      $("qmCorrectionMsg").textContent=students.length+" élève(s) · un sujet par élève."+(qcuView==="ritual"?" Lance la projection ou active le scanner.":" Consulte les attributions ci-dessous.");
       await renderRitualRoster();return;
     }
-    $("qmCorrectionMsg").textContent=`${students.length} élève(s) chargés pour ${session.classe}. Session à sujets multiples : « Lancer le rituel » permet de créer une session à sujet unique. Pour corriger l’ancienne session, choisis le sujet.`;
+    $("qmCorrectionMsg").textContent=`${students.length} élève(s) chargés pour ${session.classe}. Session à sujets multiples : choisis le sujet pour afficher les attributions.`;
     await loadSubjectRoster();
   }
   function normalizeImportName(value){
