@@ -633,7 +633,7 @@ async function projectRitual(){
       <button type="button" onclick="home()">← Accueil</button>
       <section class="hero" style="margin-top:14px">
         <span class="eyebrow">Mémorisation active</span><h2>${qcuView==="ritual"?"Rituel QCU / Scanner":"QCU — Gestion"}</h2>
-        <p>${qcuView==="ritual"?"Prépare le rituel du jour, projette les attributions et scanne les fiches.":"Prépare les sujets, gère les fiches élèves et consulte les résultats."}</p>
+        <p>${qcuView==="ritual"?"Prépare le rituel du jour, projette les attributions et scanne les fiches.":"Prépare les sujets, gère les fiches élèves et consulte les résultats."}</p><small class="muted">Interface QCU · v2</small>
       </section>
       <style>@import url(svt-fonts.css);
         #content .qmm-module [hidden]{display:none!important}
@@ -685,8 +685,14 @@ async function projectRitual(){
         #qmScanPanel p{margin:6px 0}
         #qmScanLast{font-weight:600;color:#17643a;min-height:1.5em}
       </style>
-      <div class="qmm-module">
-       <section class="card" style="padding:16px;margin-top:14px;cursor:default">
+      <div class="qmm-module" id="qmModule">
+       <div id="qmTabs" role="tablist" aria-label="Gestion des QCU" ${qcuView==="ritual"?'hidden style="display:none!important"':''}>
+         <button type="button" id="qmTabGenerate" role="tab" aria-controls="qmPanelGenerate" aria-selected="true">Générer les sujets</button>
+         <button type="button" id="qmTabBank" role="tab" aria-controls="qmPanelBank" aria-selected="false" tabindex="-1">Banque de questions</button>
+         <button type="button" id="qmTabQr" role="tab" aria-controls="qmPanelQr" aria-selected="false" tabindex="-1">QR codes élèves</button>
+         <button type="button" id="qmTabResults" role="tab" aria-controls="qmPanelResults" aria-selected="false" tabindex="-1">Résultats</button>
+       </div>
+       <section id="qmDailyPanel" class="card" style="padding:16px;margin-top:14px;cursor:default;${qcuView==="ritual"?'':'display:none!important'}" ${qcuView==="ritual"?'':'hidden'}>
          <h3 style="margin-top:0">Rituel du jour</h3>
          <fieldset id="qmQuickFields">
            <label>Classe<select id="qmQuickClass"><option value="">Chargement…</option></select></label>
@@ -705,10 +711,9 @@ async function projectRitual(){
          </fieldset>
 
        </section>
-       <details id="qmAdvanced" style="margin-top:18px">
-       <summary style="cursor:pointer;font-weight:700;padding:12px;border:1px solid #d5e4de;border-radius:10px;background:white">Gestion avancée · Banque, fiches, sessions et résultats</summary>
+      <section id="qmPanelBank" role="tabpanel" aria-labelledby="qmTabBank" hidden style="display:none!important">
       <section class="card" style="padding:18px;margin-top:14px">
-        <h3>1. Importer la banque de questions</h3>
+        <h3>Importer la banque de questions</h3>
         <p class="muted">Prépare tes questions dans Excel, puis importe le fichier CSV. La saisie manuelle des questions n'est pas nécessaire.</p>
         <div class="qmm-fields" style="grid-template-columns:repeat(2,minmax(0,1fr))">
           <label>Niveau<select id="qmLevel">${levels.map(x=>`<option>${x}</option>`).join("")}</select></label>
@@ -720,8 +725,10 @@ async function projectRitual(){
         <p id="qmBankMsg" class="muted" aria-live="polite"></p>
         <div id="qmBankList"></div>
       </section>
+      </section>
+      <section id="qmPanelGenerate" role="tabpanel" aria-labelledby="qmTabGenerate" ${qcuView==="ritual"?'hidden style="display:none!important"':''}>
       <section class="card" style="padding:18px;margin-top:14px">
-        <h3>2. Créer une session</h3>
+        <h3>Générer des sujets</h3>
         <div class="qmm-fields">
           <label>Niveau<select id="qmSessionLevel">${levels.map(x=>`<option>${x}</option>`).join("")}</select></label>
           <label>Titre<input id="qmTitle" value="Mémorisation active"></label>
@@ -745,7 +752,7 @@ async function projectRitual(){
         <div id="qmSubjects"></div>
       </section>
       <section class="card" style="padding:18px;margin-top:14px">
-        <h3>3. Banque de mémorisations enregistrées</h3>
+        <h3>Mémorisations enregistrées</h3>
         <p class="muted">Enregistre les sujets préparés pour les réutiliser, les modifier ou les attribuer à plusieurs classes. Une attribution crée une session indépendante par classe.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input id="qmMemoName" placeholder="Nom de la mémorisation (ex. Mémo 1 – 6e)" style="flex:1;min-width:220px">
@@ -767,8 +774,10 @@ async function projectRitual(){
           <p id="qmAssignMsg" class="muted" aria-live="polite"></p>
         </div>
       </section>
+      </section>
+      <section id="qmPanelQr" role="tabpanel" aria-labelledby="qmTabQr" hidden style="display:none!important">
       <section class="card" style="padding:18px;margin-top:14px">
-        <h3>4. Fiches élèves permanentes</h3><button id="qmSeatManager" type="button">Plans de classe</button>
+        <h3>Fiches élèves permanentes</h3><button id="qmSeatManager" type="button">Plans de classe</button>
         <p class="muted">Génère une seule fois les fiches de tous les élèves d'une classe. Le QR code identifie définitivement l'élève et ne dépend d'aucune mémorisation : conserve et plastifie sa fiche pour toute l'année.</p>
         <div class="qmm-fields" style="grid-template-columns:minmax(180px,1fr) auto;align-items:end">
           <label>Classe<select id="qmPermanentClass"><option value="">Chargement des classes…</option></select></label>
@@ -776,18 +785,21 @@ async function projectRitual(){
         </div>
         <p id="qmPermanentMsg" class="muted" aria-live="polite"></p>
         <div id="qmSheets"></div>
-        <div style="border-top:1px solid #ddd;margin-top:16px;padding-top:12px">
-          <h4>Correction des mémorisations</h4>
-          <p class="muted">Sélectionne la classe et la mémorisation. En mode rituel, le sujet est reconnu automatiquement.</p>
+      </section>
+      </section>
+      <section id="qmPanelResults" role="tabpanel" aria-labelledby="qmTabResults" ${qcuView==="ritual"?'':'hidden style="display:none!important"'}>
+        <section id="qmSessionControls" class="card" style="padding:18px;margin-top:14px">
+          <h3>${qcuView==="ritual"?"Session à corriger":"Gestion des sessions et import de résultats"}</h3>
+          <p class="muted">${qcuView==="ritual"?"Sélectionne la classe et la mémorisation.":"Consulte les attributions, gère les absences ou importe d’anciens résultats."}</p>
           <div class="qmm-fields" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
             <label>Classe<select id="qmCorrectionClass"><option value="">Choisir une classe</option></select></label>
             <label>Mémorisation<select id="qmCorrectionMemo" disabled><option value="">Choisir une mémorisation</option></select></label>
-            <button id="qmDeleteSession" type="button" disabled style="align-self:end;color:#a12622;border:1px solid #c66">Supprimer la session sélectionnée</button>
+            <button id="qmDeleteSession" type="button" disabled ${qcuView==="ritual"?"hidden":""} style="align-self:end;color:#a12622;border:1px solid #c66">Supprimer la session sélectionnée</button>
             <label>Sujet<select id="qmCorrectionSubject" disabled><option value="">Choisir un sujet</option></select></label>
           </div>
-          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p><button class="primary" id="qmRitualButton" type="button" title="Sélectionne une classe puis une mémorisation." disabled>Lancer le rituel / projeter les sujets</button>
+          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p><button class="primary" id="qmRitualButton" type="button" ${qcuView==="ritual"?"":"hidden"} title="Sélectionne une classe puis une mémorisation." disabled>Lancer le rituel / projeter les sujets</button>
           <div id="qmSubjectRoster" style="margin:10px 0"></div>
-          <section style="margin:12px 0;padding:14px;border:1px solid #c8d2df;border-radius:10px;background:#f8fafc">
+          <section id="qmOldImport" ${qcuView==="ritual"?"hidden":""} style="margin:12px 0;padding:14px;border:1px solid #c8d2df;border-radius:10px;background:#f8fafc">
             <h4 style="margin-top:0">Importer les résultats d'un ancien questionnaire</h4>
             <p class="muted">L'import des anciens fichiers concerne les sujets 1 à 4 uniquement (Nom, Sujet 1, Sujet 2, Sujet 3, Sujet 4). Les autres sujets utilisent la correction par scanner.</p>
             <label>Fichier de résultats (.xlsx ou .csv)<input id="qmResultsFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label>
@@ -806,7 +818,7 @@ async function projectRitual(){
             <p id="qmImportMsg" class="muted" aria-live="polite"></p>
             <div id="qmImportPreviewHost"></div>
           </section>
-          <div id="qmScanPanel"><div id="qmScanTop"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <div id="qmScanPanel" ${qcuView==="ritual"?"":"hidden"}><div id="qmScanTop"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <strong id="qmScanCount">Scanner QCU</strong><button id="qmCameraStart" type="button" disabled>Activer la caméra</button>
             <button id="qmCameraStop" type="button" disabled>Terminer</button>
           </div>
@@ -817,10 +829,9 @@ async function projectRitual(){
           <p id="qmScanStatus" class="muted" aria-live="polite">Après activation, place une fiche entière dans le cadre : la lecture se déclenchera automatiquement.</p>
           <div id="qmReview"></div>
           <button id="qmCapture" type="button" disabled>Scanner manuellement</button></div></div>
-        </div>
       </section>
-      <section class="card" style="padding:18px;margin-top:14px">
-        <h3>5. Résultats et bilans</h3>
+      <section id="qmResultsSummary" class="card" style="padding:18px;margin-top:14px" ${qcuView==="ritual"?"hidden":""}>
+        <h3>Résultats et bilans</h3>
         <p class="muted">Consulte les résultats de tous les sujets, puis le bilan cumulatif des connaissances par chapitre sur l'année.</p>
         <div class="qmm-fields" style="grid-template-columns:minmax(180px,1fr) auto;align-items:end">
           <label>Classe<select id="qmResultsClass"><option value="">Choisir une classe</option></select></label>
@@ -836,40 +847,10 @@ async function projectRitual(){
           <div id="qmQuestionStatsHost"></div>
         </div>
       </section>
-      </details>
+      </section>
       </div>`;
-    const module=host.querySelector(".qmm-module"),advanced=$("qmAdvanced");
-    const daily=$("qmQuickFields").closest("section.card");
-    const bank=$("qmBankList").closest("section.card"),generate=$("qmCreate").closest("section.card");
-    const memos=$("qmMemoList").closest("section.card"),qr=$("qmSheets").closest("section.card");
-    const summary=$("qmResultsHost").closest("section.card");
-    const controls=$("qmCorrectionClass").closest("div.qmm-fields").parentElement;
-    const imports=$("qmResultsFile").closest("section");
     const ritual=qcuView==="ritual";
-    daily.hidden=!ritual;
-    bank.querySelector("h3").textContent="Importer la banque de questions";
-    generate.querySelector("h3").textContent="Générer des sujets";
-    memos.querySelector("h3").textContent="Mémorisations enregistrées";
-    qr.querySelector("h3").textContent="Fiches élèves permanentes";
-    summary.querySelector("h3").textContent="Résultats et bilans";
-    const controlsCard=document.createElement("section");controlsCard.className="card";
-    controlsCard.style.cssText="padding:18px;margin-top:14px;cursor:default";
-    controlsCard.appendChild(controls);controls.style.cssText="";
-    controls.querySelector("h4").textContent=ritual?"Session à corriger":"Gestion des sessions et import de résultats";
-    controls.querySelector("p").textContent=ritual?"Sélectionne la classe et la mémorisation.":"Consulte les attributions, gère les absences ou importe d’anciens résultats.";
-    $("qmScanPanel").hidden=!ritual;$("qmRitualButton").hidden=!ritual;
-    imports.hidden=ritual;$("qmDeleteSession").hidden=ritual;
-    const defs=[["Generate","Générer les sujets",[generate,memos]],["Bank","Banque de questions",[bank]],["Qr","QR codes élèves",[qr]],["Results","Résultats",[summary,controlsCard]]];
-    const tabs=document.createElement("nav");tabs.id="qmTabs";tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label","Gestion des QCU");tabs.hidden=ritual;
-    module.insertBefore(tabs,daily);
-    for(const [key,label,cards] of defs){
-      const tab=document.createElement("button");tab.type="button";tab.id="qmTab"+key;tab.textContent=label;tab.setAttribute("role","tab");tab.setAttribute("aria-controls","qmPanel"+key);tab.setAttribute("aria-selected","false");tab.tabIndex=-1;tabs.appendChild(tab);
-      const panel=document.createElement("section");panel.id="qmPanel"+key;panel.setAttribute("role","tabpanel");panel.setAttribute("aria-labelledby",tab.id);panel.hidden=true;
-      for(const card of cards)panel.appendChild(card);
-      module.appendChild(panel);
-    }
-    advanced.remove();
-    if(ritual){$("qmPanelResults").hidden=false;summary.hidden=true;}
+    if(!ritual)$("qmPanelResults").prepend($("qmResultsSummary"));
     $("qmQuickClass").onchange=()=>{try{localStorage.setItem("qcu-quick-last:"+window.qcuMemoUserId,$("qmQuickClass").value);}catch{}quickLoadClass();};
     $("qmQuickChapters").onchange=quickButtons;
     $("qmQuickSession").onchange=()=>{const classe=$("qmQuickClass").value;try{localStorage.setItem("qcu-quick:"+window.qcuMemoUserId+":"+classe,JSON.stringify({...quickPrefs(classe),lastSession:$("qmQuickSession").value}));}catch{}quickButtons();};
@@ -910,7 +891,7 @@ async function projectRitual(){
       await loadBank();
       await loadSessionChapters();
     };
-    const names=defs.map(d=>d[0]),loaded=new Set();
+    const names=["Generate","Bank","Qr","Results"],loaded=new Set();
     const loadTab=async name=>{
       if(loaded.has(name))return;
       loaded.add(name);
@@ -925,6 +906,7 @@ async function projectRitual(){
       for(const key of names){
         const selected=key===name,b=$("qmTab"+key),p=$("qmPanel"+key);
         b.setAttribute("aria-selected",String(selected));b.tabIndex=selected?0:-1;p.hidden=!selected;
+        if(selected)p.style.removeProperty("display");else p.style.setProperty("display","none","important");
       }
       if(focus)$("qmTab"+name).focus();
       await loadTab(name);
@@ -941,9 +923,8 @@ async function projectRitual(){
         if(next){e.preventDefault();activateTab(next,true);}
       };
     }
-    await loadCorrectionClasses();
-    if(ritual)await initQuick();
-    else await activateTab("Generate");
+    if(ritual){await loadCorrectionClasses();await initQuick();}
+    else {await Promise.all([activateTab("Generate"),loadCorrectionClasses()]);}
   }
 
   async function loadBank() {
