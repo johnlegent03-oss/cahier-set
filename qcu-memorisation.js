@@ -453,7 +453,7 @@ async function projectRitual(){
     d.innerHTML=`<header style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><h2 style="margin:0;font-size:clamp(24px,3vw,44px)">Rituel QCU · ${esc(session.classe)}</h2><p style="font-size:clamp(16px,2vw,26px)">Prenez votre sujet et préparez votre carte individuelle.</p></div><div style="text-align:center"><div id="qmRitualClock" style="font-size:clamp(32px,5vw,70px);font-weight:bold;font-variant-numeric:tabular-nums">03:00</div><button id="qmRitualStart">Démarrer</button> <button id="qmRitualReset">Réinitialiser</button></div></header><div id="qmProjectionGroups" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(${subjects.length>8?130:190}px,1fr));gap:10px;margin:14px 0">${subjects.map((sub,i)=>{
       const list=rows.filter(a=>a.statut!=="absent"&&String(a.sujet_id)===String(sub.id)).map(a=>map.get(String(a.eleve_id))).filter(Boolean).sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),"fr")||String(a.nom).localeCompare(String(b.nom),"fr"));
       return `<section style="background:${colors[i%colors.length]};padding:10px;border-radius:10px;text-align:center;color:#172033"><h3 style="font-size:clamp(22px,3vw,40px);margin:0 0 5px">Sujet ${esc(sub.code)}</h3>${list.map(st=>`<div style="font-size:clamp(16px,2vw,26px);line-height:1.25">${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")||"—"}</section>`;
-    }).join("")}</div><div id="qmProjectionSeats" hidden></div><button id="qmProjectionToggle" type="button" hidden>Afficher le plan de classe</button> <button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Passer au scan</button> <button id="qmRitualClose">Fermer</button>`;
+    }).join("")}</div><div id="qmProjectionSeats" hidden></div><button id="qmProjectionToggle" type="button" hidden>Afficher le plan de classe</button> <button id="qmRitualFull">Plein écran</button> <button id="qmRitualScan">Scanner sur cet ordinateur</button> <button id="qmRitualMobile" type="button">Autoriser le scanner iPhone</button> <button id="qmRitualClose">Fermer</button><p id="qmRitualMobileMsg" class="muted" aria-live="polite"></p>`;
     document.body.appendChild(d);
     const plan=seatResult.plan;
     if(!seatResult.synced&&plan){const warning=document.createElement("p");warning.textContent=seatResult.message;d.insertBefore(warning,$("qmProjectionSeats"));}
@@ -468,8 +468,37 @@ async function projectRitual(){
     $("qmRitualFull").onclick=()=>{if(document.fullscreenElement===d)document.exitFullscreen?.();else d.requestFullscreen?.().catch(()=>{});};
     $("qmRitualClose").onclick=()=>d.close();
     $("qmRitualScan").onclick=async()=>{if(document.fullscreenElement===d)await document.exitFullscreen?.().catch(()=>{});d.close();await startCamera();};
-    d.addEventListener("close",()=>{pause();if(document.fullscreenElement===d)document.exitFullscreen?.().catch(()=>{});d.remove();},{once:true});
+    const mobile=$("qmRitualMobile"),mobileMsg=$("qmRitualMobileMsg");
+    let mobileBusy=false,mobileImportBusy=false,mobileImportTimer=null,mobileEnabled=false,mobileImported=0;
+    const drainMobile=async()=>{
+      if(!mobileEnabled||mobileImportBusy||session?.id!==sourceId||!d.isConnected)return;
+      mobileImportBusy=true;
+      try{
+        const {data,error}=await client().rpc("qcu_mobile_drain",{p_session:String(sourceId)});
+        if(error)throw error;
+        mobileImported+=Number(data?.imported||0);
+        mobileMsg.textContent="Scanner iPhone autorisé · "+mobileImported+" fiche(s) intégrée(s)"+(data?.remaining?" · "+data.remaining+" en attente":"")+(data?.blocked?" · Vérification requise sur ordinateur":"");
+        if(data?.imported)await renderRitualRoster();
+      }catch(e){mobileMsg.textContent="Synchronisation mobile interrompue : "+(e.message||e);}
+      finally{mobileImportBusy=false;}
+    };
+    const activateMobile=async()=>{
+      if(session?.id!==sourceId||!d.isConnected||mobileBusy)return;
+      mobileBusy=true;mobile.disabled=true;mobileMsg.textContent="Autorisation du scanner…";
+      try{
+        const {data,error}=await client().rpc("qcu_mobile_activate",{p_session:String(sourceId)});
+        if(error)throw error;
+        if(!d.isConnected||session?.id!==sourceId)return;
+        mobileEnabled=data?.status==="ready";
+        mobileMsg.textContent=mobileEnabled?"Scanner iPhone autorisé pour ce rituel (2 h). Garde cette projection ouverte pendant le scan.":"Aucun compte scanner associé.";
+        if(mobileEnabled&&mobileImportTimer===null){mobileImportTimer=setInterval(drainMobile,2500);void drainMobile();}
+      }catch(e){mobileEnabled=false;mobileMsg.textContent="Scanner mobile indisponible : "+(e.message||e);}
+      finally{mobileBusy=false;mobile.disabled=false;}
+    };
+    mobile.onclick=activateMobile;
+    d.addEventListener("close",()=>{pause();clearInterval(mobileImportTimer);mobileEnabled=false;if(document.fullscreenElement===d)document.exitFullscreen?.().catch(()=>{});d.remove();},{once:true});
     d.showModal();
+    void activateMobile();
   }catch(e){alert("Projection impossible : "+e.message);}
 }
 
@@ -797,7 +826,7 @@ async function projectRitual(){
             <button id="qmDeleteSession" type="button" disabled ${qcuView==="ritual"?"hidden":""} style="align-self:end;color:#a12622;border:1px solid #c66">Supprimer la session sélectionnée</button>
             <label>Sujet<select id="qmCorrectionSubject" disabled><option value="">Choisir un sujet</option></select></label>
           </div>
-          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p><button class="primary" id="qmRitualButton" type="button" ${qcuView==="ritual"?"":"hidden"} title="Sélectionne une classe puis une mémorisation." disabled>Lancer le rituel / projeter les sujets</button>
+          <p id="qmCorrectionMsg" class="muted" aria-live="polite"></p><button id="qmMobileSync" type="button">Synchroniser les fiches iPhone</button> <button class="primary" id="qmRitualButton" type="button" ${qcuView==="ritual"?"":"hidden"} title="Sélectionne une classe puis une mémorisation." disabled>Lancer le rituel / projeter les sujets</button>
           <div id="qmSubjectRoster" style="margin:10px 0"></div>
           <section id="qmOldImport" ${qcuView==="ritual"?"hidden":""} style="margin:12px 0;padding:14px;border:1px solid #c8d2df;border-radius:10px;background:#f8fafc">
             <h4 style="margin-top:0">Importer les résultats d'un ancien questionnaire</h4>
@@ -866,6 +895,19 @@ async function projectRitual(){
     $("qmQcuDate").onchange = updateQcuDateTerm;
     $("qmMemoAssignGo").onclick = assignMemoToClasses;
     $("qmRitualButton").onclick = launchRitual;
+    $("qmMobileSync").onclick = async()=>{
+      const sid=session?.id,button=$("qmMobileSync"),msg=$("qmCorrectionMsg");
+      if(!sid){msg.textContent="Sélectionne d'abord la session QCU à synchroniser.";return;}
+      button.disabled=true;
+      try{
+        const {data,error}=await client().rpc("qcu_mobile_drain",{p_session:String(sid)});
+        if(error)throw error;
+        if(session?.id!==sid)return;
+        if(session.ritual)await renderRitualRoster();
+        msg.textContent=(data?.imported||0)+" fiche(s) intégrée(s) · "+(data?.remaining||0)+" en attente."+(data?.blocked?" Des fiches nécessitent une vérification.":"");
+      }catch(e){msg.textContent="Synchronisation impossible : "+(e.message||e);}
+      finally{button.disabled=false;}
+    };
     $("qmSeatManager").onclick = openSeatEditor;
     $("qmSeatFromAssign").onclick = openSeatEditor;
     $("qmPrint").onclick = printSheets;
