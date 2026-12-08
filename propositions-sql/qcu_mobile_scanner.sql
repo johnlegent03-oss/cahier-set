@@ -182,7 +182,7 @@ create or replace function public.qcu_mobile_finish(p_session text)
 returns jsonb language sql security invoker set search_path='' as $$select qcu_mobile_private.finish(p_session)$$;
 
 create or replace function public.qcu_mobile_drain(p_session text)
-returns jsonb language sql security invoker set search_path='' as $select qcu_mobile_private.drain(p_session)$;
+returns jsonb language sql security invoker set search_path='' as $function$ SELECT qcu_mobile_private.drain(p_session); $function$;
 
 revoke all on function qcu_mobile_private.drain(text),public.qcu_mobile_drain(text) from public, anon, authenticated;
 grant execute on function qcu_mobile_private.drain(text),public.qcu_mobile_drain(text) to authenticated;
