@@ -457,13 +457,31 @@ async function projectRitual(){
       try{
         const {data,error}=await client().rpc("qcu_mobile_activate",{p_session:String(sourceId)});
         if(error)throw error;
+        mobileEnabled=data?.status==="ready";
         mobileMsg.textContent=data?.status==="ready"?"Scanner iPhone autorisé pour ce rituel (2 h).": "Aucun compte scanner associé.";
-      }catch(e){mobileMsg.textContent="Scanner mobile indisponible : "+(e.message||e);}
+      }catch(e){mobileEnabled=false;mobileMsg.textContent="Scanner mobile indisponible : "+(e.message||e);}
       finally{mobile.disabled=false;}
     };
-    mobile.onclick=activateMobile;
+    let mobileImportBusy=false,mobileImportTimer=null,mobileEnabled=false,mobileImported=0;
+    const drainMobile=async()=>{
+      if(!mobileEnabled||mobileImportBusy||session?.id!==sourceId||!d.isConnected)return;
+      mobileImportBusy=true;
+      try{
+        const {data,error}=await client().rpc("qcu_mobile_drain",{p_session:String(sourceId)});
+        if(error)throw error;
+        mobileImported+=Number(data?.imported||0);
+        mobileMsg.textContent="Scanner iPhone · "+mobileImported+" fiche(s) intégrée(s)"+(data?.remaining?" · "+data.remaining+" en attente":"")+(data?.blocked?" · Vérification requise sur ordinateur":"");
+      }catch(e){mobileMsg.textContent="Synchronisation mobile interrompue : "+(e.message||e);}
+      finally{mobileImportBusy=false;}
+    };
+    mobile.onclick=async()=>{await activateMobile();};
+    d.addEventListener("close",()=>{clearInterval(mobileImportTimer);mobileEnabled=false;},{once:true});
     d.showModal();
-    void activateMobile();
+    await activateMobile();
+    if(d.isConnected&&session?.id===sourceId){
+      mobileImportTimer=setInterval(drainMobile,2500);
+      void drainMobile();
+    }
   }catch(e){alert("Projection impossible : "+e.message);}
 }
 
