@@ -795,6 +795,7 @@ function normalizeTrackingStudentName(value){
 function trackingCompetencyRows(rows){
   const out=[];
   rows.forEach(c=>{
+    if(c.resultat?.rattrapageNumerique)return;
     const ev=c.evaluation, stats=c.resultat?.criteriaStats||{};
     if(isHistoricalEvaluation(ev)){
       const meta=historicalMeta(ev);
@@ -1600,6 +1601,7 @@ function classTrackingRows(){
     const studentKey=c.eleveId?String(c.eleveId):name;
     if(!byStudent[studentKey])byStudent[studentKey]={id:c.eleveId?String(c.eleveId):"",name,sortKey:c.sortKey||name.toLocaleLowerCase("fr"),evaluations:[],competencies:[]};
     byStudent[studentKey].evaluations.push(c);
+    if(c.resultat?.rattrapageNumerique)return;
     const stats=c.resultat?.criteriaStats||{};
     if(isHistoricalEvaluation(c.evaluation)){
       const meta=historicalMeta(c.evaluation);
@@ -2673,6 +2675,8 @@ function evaluationRubricSignature(ev){
 }
 function recalculateStoredCorrection(ev,resultat){
   const previous=resultat&&typeof resultat==="object"?resultat:{};
+  // La copie numérique de rattrapage possède son propre barème : ne pas recalculer une grille papier inexistante.
+  if(previous.rattrapageNumerique)return previous;
   const manual=previous.manualPoints||previous.points||{};
   const selected=depResolve(manual,depRules(ev));
   const points={...selected};
@@ -2965,6 +2969,7 @@ async function loadEvaluationStatistics(evaluations, classe){
     Object.entries(groups).forEach(([gid,comp]) => {
       const values = [];
       corrections.forEach(c => {
+        if(c.resultat?.rattrapageNumerique)return;
         const stats =
           c.resultat?.criteriaStats || {};
         const r = masteryForCompetencyQuestions(
@@ -3503,6 +3508,7 @@ async function generateChapterBilanPDF(chapitre, classe){
           corrections
             .filter(c=>String(c.evaluation_id)===String(ev.id))
             .forEach(c=>{
+              if(c.resultat?.rattrapageNumerique)return;
               const m=masteryForCompetencyQuestions(
                 comp.criteres,
                 c.resultat?.criteriaStats||{}
@@ -6248,7 +6254,7 @@ function copiesBoardRenderRows(){
     const raw=r.corr?.resultat?.note??r.corr?.resultat?.score;
     const note=r.corr&&raw!==''&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw).toLocaleString('fr-FR')+' / '+Number(source?.total||0).toLocaleString('fr-FR'):'—';
     const sc=trackingSecondChance20(r.corr?.resultat),meta=r.corr?.resultat?.secondeChance;
-    const scHtml=sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
+    const scHtml=r.corr?.resultat?.rattrapageNumerique?`<div><strong>Rattrapage numérique : ${esc(note)}</strong></div>`:sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
     const sameSubject=source?String(source.id)===String(ctx.ev.id):true;
     return `<tr data-copies-student="${esc(st.id)}"><td><strong>${esc(studentDisplayName(st))}</strong></td>
       <td><span class="copies-state ${r.closed?'copies-closed':r.corr?'copies-done':r.draft?'copies-draft':'copies-todo'}">${esc(state)}</span>${r.conflict?'<p class="small-note copies-warning">Une copie existe : ancien statut à vérifier.</p>':''}${r.drafts.length>1?`<p class="small-note">${r.drafts.length} brouillons locaux ; le plus récent sera proposé.</p>`:''}</td>
@@ -6925,6 +6931,7 @@ async function questionRunAdvance(run){
 }
 
 async function renderCorrectionEditor(evalId,correctionId,corr,groupIds=[],questionRun=null){
+  if(corr?.resultat?.rattrapageNumerique){alert("Cette note provient du rattrapage numérique. Pour relire ou modifier les réponses, utilise Seconde chance — Rattrapage.");return;}
   if(!correctionAllowLeave())return;
   currentCorrectionGroupIds=groupIds||[];
   const {data,error}=await sb.from("Evaluations").select("*").eq("id",evalId).maybeSingle();
@@ -8106,6 +8113,13 @@ function studentProgressGridHtml(questions,r,masteryForQuestion,escPrint,total){
 
 function correctionGridHtml(ev,c,selectedClass=""){
   const r=c?.resultat||{};
+  if(r.rattrapageNumerique){
+    const safe=v=>String(v??"").replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]));
+    const meta=r.rattrapageNumerique,details=meta.details||[],groups=new Map();
+    for(const d of details){const g=groups.get(d.group)||{earned:0,max:0};g.earned+=Number(d.earned||0);g.max+=Number(d.max||0);groups.set(d.group,g);}
+    const fmt=n=>Number(n.toFixed(2)).toLocaleString('fr-FR');
+    return '<div class="print-page svt-a4-grid"><div class="svt-a4-content"><h1>'+safe(ev.titre)+'</h1><p>'+safe(c.eleve)+' — '+safe(selectedClass||ev.classe)+'</p><h2>Rattrapage numérique — '+safe(r.note)+' / 20</h2><p>Première évaluation. Note intégrale, sans récupération de points. Les indicateurs de la grille papier ne sont pas évalués par équivalence.</p><table><thead><tr><th>Question</th><th>Points obtenus</th><th>Barème</th></tr></thead><tbody>'+[...groups].sort(([a],[b])=>Number(a)-Number(b)).map(([n,g])=>'<tr><td>Q'+safe(n)+'</td><td>'+fmt(g.earned)+'</td><td>'+fmt(g.max)+'</td></tr>').join('')+'</tbody></table></div></div>';
+  }
   const crits=criteriaFromLegacy(ev);
   const escPrint=v=>String(v??"").replace(
     /[&<>]/g,
