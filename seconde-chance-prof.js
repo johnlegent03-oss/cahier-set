@@ -123,12 +123,14 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(!tokens.length){copies=new Map();originals=new Map();return;}
   const r=await sb.from('svt_sc_submissions').select('token,answers,submitted_at').in('token',tokens);
   if(r.error)throw Error(r.error.message);copies=new Map((r.data||[]).map(x=>[x.token,x]));
-  const initial=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').in('id',session.plans.map(p=>p.correctionId));
+  const correctionIds=session.plans.map(p=>p.correctionId).filter(Boolean);
+  if(!correctionIds.length){originals=new Map();return;}
+  const initial=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').in('id',correctionIds);
   if(initial.error)throw Error(initial.error.message);originals=new Map((initial.data||[]).map(c=>[String(c.id),c]));
  }
- async function generateMissing(){
-  const existing=session?.plans||[],plans=[...existing],excluded=[],already=new Set(existing.map(p=>String(p.sid)));
-  for(const r of rows){
+ async function generateMissing(catchup=null){
+  const existing=session?.plans||[],plans=[...existing],excluded=catchup?(session?.excluded||[]).filter(x=>String(x.sid)!==String(catchup.sid)):[],already=new Set(existing.map(p=>String(p.sid)));
+  for(const r of catchup?[catchup]:rows){
    if(already.has(String(r.sid)))continue;
    if(r.excluded){excluded.push({sid:r.sid,reason:r.excluded});continue;}
    const ev=evals.find(e=>String(e.id)===String(r.evId));
@@ -137,7 +139,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
     const g=window.secondeChanceBank.generate(r);
     const bars=actualBars(criteriaFromLegacy(ev),window.secondeChanceBank.bars[g.variant]);
     const adapted=adaptWeights(g,bars);
-    plans.push({...adapted,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId,token:crypto.randomUUID(),accessCode:createCode()});
+    plans.push({...adapted,sid:r.sid,evId:r.evId,subject:r.subject,correctionId:r.correctionId||null,...(r.catchup?{catchup:true,initial:null}:{}),token:crypto.randomUUID(),accessCode:createCode()});
    }catch(e){excluded.push({sid:r.sid,reason:e.message});}
   }
   const added=plans.length-existing.length;
@@ -151,7 +153,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   if(session?.plans?.length)throw Error('Une série existe déjà. Utilise « Compléter les sujets manquants ».');
   await generateMissing();
  });
- btn(toolbar,'Compléter les sujets manquants',generateMissing);
+ btn(toolbar,'Compléter les sujets manquants',()=>generateMissing());
  async function publish(){
   if(!session?.plans?.length)throw Error('Génère les sujets.');
   if(session.plans.some(p=>!p.accessCode)){const next={...session,plans:session.plans.map(p=>({...p,accessCode:p.accessCode||createCode()})),published:false};await store(next);session=next;}
@@ -177,10 +179,18 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   session=await load();copies=new Map();originals=new Map();render();
  });
  function decisionsFor(p,c=originals.get(String(p.correctionId))){
+  if(p.catchup)return p.reviewDecisions||{};
   return c?.resultat?.secondeChanceReviews?.[p.token]?.decisions||{};
  }
  const resultFor=p=>copies.has(p.token)?reviewedResult(p.tasks,copies.get(p.token).answers,decisionsFor(p)):null;
  async function saveReview(p,decisions,baseline){
+  if(p.catchup){
+   const current=await load(),fresh=current?.plans?.find(x=>x.token===p.token);
+   if(!fresh||JSON.stringify(fresh.reviewDecisions||{})!==JSON.stringify(baseline))throw Error('La relecture a changé. Actualise les copies.');
+   const clean={};for(const it of p.tasks){if(['accept','reject'].includes(decisions[it.id]))clean[it.id]=decisions[it.id];}
+   const next={...current,plans:current.plans.map(x=>x.token===p.token?{...x,reviewDecisions:clean}:x)};
+   await store(next);session=next;await reload();return;
+  }
   const read=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').eq('id',p.correctionId).single();
   if(read.error||!read.data)throw Error(read.error?.message||'Correction initiale introuvable.');
   const c=read.data,r=c.resultat||{};
@@ -247,6 +257,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   check.onchange=()=>{onlyWrong=check.checked;draw();};document.body.append(modal);draw();
  }
  function proposal(p,result,c=originals.get(String(p.correctionId))){
+  if(p.catchup){if(!Number.isFinite(result.note)||result.note<0||result.note>20)throw Error('Note numérique invalide.');return {retained:result.note,rawRetained:result.note,gain:null,catchup:true};}
   if(!c)throw Error('Correction initiale introuvable.');
   const r=c.resultat||{};
   if(String(c.evaluation_id)!==String(p.evId)||String(c.eleve_id)!==String(p.sid)||r.note===null||r.note===undefined||r.note===''||Math.abs(Number(r.note)-p.initial)>1e-7)throw Error('La correction initiale a changé ou n’est pas identifiée.');
@@ -261,6 +272,40 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  }
  function safeProposal(p,result){try{return {calc:proposal(p,result)};}catch(e){return {error:e.message};}}
  async function apply(p,result,expected){
+  if(p.catchup){
+   const current=await load(),fresh=current?.plans?.find(x=>x.token===p.token);
+   if(!fresh||JSON.stringify(fresh.reviewDecisions||{})!==JSON.stringify(p.reviewDecisions||{}))throw Error('Relecture modifiée : actualise les copies.');
+   const copy=await sb.from('svt_sc_submissions').select('answers').eq('token',p.token).single();
+   if(copy.error||!copy.data)throw Error(copy.error?.message||'Copie numérique introuvable.');
+   const actual=reviewedResult(p.tasks,copy.data.answers||{},fresh.reviewDecisions||{});
+   if(JSON.stringify(actual)!==JSON.stringify(result)||actual.note!==expected.retained)throw Error('La copie a changé : actualise les copies.');
+   const ev=evals.find(e=>String(e.id)===String(p.evId));
+   if(!ev||Number(ev.total)!==20||actualBars(criteriaFromLegacy(ev),window.secondeChanceBank.bars[p.variant]).some((v,i)=>Math.abs(v-p.bars[i])>1e-7))throw Error('Barème modifié : contrôle nécessaire.');
+   const ids=evals.map(e=>e.id);
+   const assignment=await sb.from('EvaluationSubjectAssignments').select('evaluation_id').eq('classe',cl).eq('eleve_id',p.sid).in('evaluation_id',ids);
+   if(assignment.error)throw Error(assignment.error.message);
+   if((assignment.data||[]).some(a=>String(a.evaluation_id)!==String(p.evId)))throw Error('Attribution du sujet modifiée : contrôle nécessaire.');
+   const read=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,eleve,resultat').in('evaluation_id',ids);
+   if(read.error)throw Error(read.error.message);
+   const studentName=names.get(p.sid);
+   const existing=(read.data||[]).filter(x=>String(x.eleve_id)===String(p.sid)||(!x.eleve_id&&indicatorNameKey(x.eleve)===indicatorNameKey(studentName)));
+   if(existing.length>1||existing.some(x=>x.resultat?.rattrapageNumerique?.token!==p.token||String(x.evaluation_id)!==String(p.evId)))throw Error('Une autre correction existe déjà : aucune note remplacée.');
+   const absence=await sb.from('EvaluationAbsences').select('*').eq('classe',cl).eq('eleve_id',p.sid);
+   if(absence.error)throw Error(absence.error.message);
+   const matches=(absence.data||[]).filter(a=>absenceMatches(a,ev,evals,cl));
+   if(matches.some(a=>a.statut==='non_evalue'))throw Error('Élève marqué Non évalué : annule ce statut avant validation.');
+   const meta={token:p.token,validatedAt:new Date().toISOString(),note:actual.note,automatic20:actual.automaticNote,teacherDecisions:fresh.reviewDecisions||{},details:actual.details};
+   const payload={evaluation_id:p.evId,eleve_id:p.sid,eleve:studentName,resultat:{note:actual.note,rattrapageNumerique:meta}};
+   const old=existing[0];
+   const query=old?sb.from('EvaluationCorrections').update(payload).eq('id',old.id).eq('resultat->rattrapageNumerique->>validatedAt',old.resultat.rattrapageNumerique.validatedAt):sb.from('EvaluationCorrections').insert(payload);
+   const saved=await query.select('id,resultat').single();
+   if(saved.error||saved.data?.resultat?.rattrapageNumerique?.validatedAt!==meta.validatedAt)throw Error(saved.error?.message||'Note de rattrapage non confirmée.');
+   studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
+   const next={...current,plans:current.plans.map(x=>x.token===p.token?{...x,validatedCatchup:meta.note,validatedCatchupAt:meta.validatedAt}:x)};
+   await store(next);session=next;
+   if(matches.length){const clean=await sb.from('EvaluationAbsences').delete().in('id',matches.map(a=>a.id));if(clean.error)throw Error('Note enregistrée, mais ancien statut à annuler manuellement : '+clean.error.message);}
+   return actual.note;
+  }
   const read=await sb.from('EvaluationCorrections').select('id,evaluation_id,eleve_id,resultat').eq('id',p.correctionId).single();
   if(read.error||!read.data)throw Error(read.error?.message||'Correction initiale introuvable.');
   const c=read.data,r=c.resultat||{};
@@ -288,12 +333,23 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   originals.set(String(c.id),{...c,resultat:update.data.resultat});
   return retained;
  }
+ function renderCatchupControls(){
+  const missing=rows.filter(r=>r.catchupEligible&&!session?.plans?.some(p=>String(p.sid)===String(r.sid)));
+  if(!missing.length)return;
+  const box=node('details');box.open=true;box.append(node('summary','Rattrapage — élèves sans copie initiale'),node('p','Génère uniquement les sujets des élèves qui passent leur première évaluation. Note intégrale sur 20, sans récupération de points. Vérifie le sujet si aucune attribution n’existe.'));
+  const eligible=evals.filter(e=>Number(e.chapitre)===3&&String(e.titre||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes('maree noire'));
+  for(const r of missing){const line=node('div');line.className='row';line.append(node('strong',names.get(r.sid)||r.sid));const select=node('select');const choices=r.assignedEvId?eligible.filter(e=>String(e.id)===String(r.assignedEvId)):eligible;
+   if(choices.length!==1){const o=node('option','Choisir le sujet');o.value='';select.append(o);}
+   for(const ev of choices){const o=node('option',ev.titre);o.value=String(ev.id);select.append(o);}line.append(select);
+   btn(line,'Générer le rattrapage',async()=>{const ev=choices.find(e=>String(e.id)===select.value);if(!ev)throw Error('Sélectionne le sujet adapté.');if(!confirm('Générer une première évaluation pour '+(names.get(r.sid)||r.sid)+' ?'))return;await generateMissing({sid:r.sid,evId:String(ev.id),subject:ev.titre,initial:0,questions:[],catchup:true});});box.append(line);
+  }view.append(box);
+ }
  function render(){
-  view.replaceChildren();if(!session?.plans?.length){view.append(node('p','Aucune série active. Génère les sujets complets.'));if(session?.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));return;}
+  view.replaceChildren();renderCatchupControls();if(!session?.plans?.length){view.append(node('p','Aucune série active. Génère les sujets complets.'));if(session?.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));return;}
   const counts={standard:0,amenage:0,ulis:0};session.plans.forEach(p=>{if(p.variant in counts)counts[p.variant]++;});view.append(node('p','Sujets générés : '+counts.standard+' standard · '+counts.amenage+' aménagé(s) · '+counts.ulis+' ULIS · '+(session.excluded?.length||0)+' non inclus.'));
   const sent=session.plans.filter(p=>copies.has(p.token));
   const results=sent.map(p=>{const r=resultFor(p);return {p,r,...safeProposal(p,r)};});
-  const valid=results.filter(x=>x.calc);
+  const valid=results.filter(x=>x.calc&&!x.p.catchup),catchupValid=results.filter(x=>x.calc&&x.p.catchup);
   const atRate=sent.filter(p=>{const m=originals.get(String(p.correctionId))?.resultat?.secondeChance;return m?.approved&&m.token===p.token&&Number(m.rate)===recoveryRate;}).length;
   const initialMean=valid.length?valid.reduce((a,x)=>a+x.p.initial,0)/valid.length:0;
   const retainedMean=valid.length?valid.reduce((a,x)=>a+x.calc.retained,0)/valid.length:0;
@@ -315,7 +371,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    });
   }
   view.append(common);
-  if(results.length){
+  if(results.some(x=>!x.p.catchup)){
    const controls=node('div');controls.style.cssText='padding:12px;border:1px solid #9ab19a;border-radius:8px;margin:12px 0';
    const label=node('label','Simuler la récupération des progrès : '),select=node('select');
    for(const rate of [0.5,0.75,1]){const opt=node('option',Math.round(rate*100)+' %'+(rate===RATE?' (par défaut)':''));opt.value=String(rate);select.append(opt);}
@@ -323,18 +379,18 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    controls.append(node('p','Simulation uniquement : les notes déjà validées ne changent pas avant confirmation. Applique une règle commune à tous les élèves concernés.'));
    view.append(controls);
   }
-  if(sent.length)view.append(node('p','Taux '+Math.round(recoveryRate*100)+' % effectivement enregistré : '+atRate+'/'+sent.length+' copies rendues. Les autres notes restent à valider.'));
+  if(sent.some(p=>!p.catchup))view.append(node('p','Taux '+Math.round(recoveryRate*100)+' % effectivement enregistré : '+atRate+'/'+sent.filter(p=>!p.catchup).length+' copies rendues. Les autres notes restent à valider.'));
   if(validationStatus){const message=node('p',validationStatus);message.style.cssText='font-weight:bold;white-space:pre-wrap';view.append(message);}
   if(valid.length)view.append(node('p','Moyennes des mêmes '+valid.length+' élèves : '+fmt(initialMean)+' → '+fmt(retainedMean)+' / 20 (notes proposées).'));
-  if(results.length!==valid.length)view.append(node('p',(results.length-valid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
+  if(results.length!==valid.length+catchupValid.length)view.append(node('p',(results.length-valid.length-catchupValid.length)+' copie(s) à vérifier : aucun remplacement global de note en cas de grille incompatible.'));
   view.append(node('p','Règle : pour chaque question, note initiale + '+Math.round(recoveryRate*100)+' % de la différence positive. Note finale arrondie au demi-point supérieur, sans arrondir les points par question. Les validations anciennes ne changent qu’après une nouvelle validation explicite.'));
   const table=node('table');table.className='mastery-table';const head=node('tr');['Élève','Code individuel','Note initiale','Seconde chance','Points récupérés','Note proposée','Accès / actions'].forEach(t=>head.append(node('th',t)));table.append(head);
   for(const p of session.plans){
    const tr=node('tr'),entry=results.find(x=>x.p.token===p.token),r=entry?.r,calc=entry?.calc;
    const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;
-   textCell(tr,(names.get(p.sid)||p.sid)+' · '+p.subject);
+   textCell(tr,(names.get(p.sid)||p.sid)+' · '+p.subject+(p.catchup?' · Rattrapage':''));
    textCell(tr,session.published?displayCode(p.accessCode):'—');
-   textCell(tr,fmt(p.initial));textCell(tr,r?fmt(r.note):'Non rendu');textCell(tr,calc?'+'+fmt(calc.gain):'—');textCell(tr,calc?fmt(calc.retained):'—');
+   textCell(tr,p.catchup?'Absent / première note':fmt(p.initial));textCell(tr,r?fmt(r.note):'Non rendu');textCell(tr,calc&&!p.catchup?'+'+fmt(calc.gain):'—');textCell(tr,calc?fmt(calc.retained):'—');
    const cell=textCell(tr,'');
    if(session.published&&!r){
     const link=node('a','Lien élève');link.href=studentLink(p.token);link.target='_blank';link.rel='noopener noreferrer';cell.append(link);
@@ -345,7 +401,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
     if(Object.keys(decisionsFor(p)).length)cell.append(node('p','Relecture professeur : '+Object.keys(decisionsFor(p)).length+' décision(s) · automatique '+fmt(r.automaticNote)+'/20'));
     if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
     if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20 · taux enregistré : '+Math.round(Number(old.rate)*100)+' %'+(Number(old.rate)!==recoveryRate?' (à recalculer)':'')));
-    if(calc){
+    if(calc&&!p.catchup){
      const compare=node('details');compare.append(node('summary','Progression question par question'));
      const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
      for(const q of calc.questions){const row=node('tr');['Q'+q.number,fmt(q.max),fmt(q.initial),fmt(q.second),'+'+fmt(q.gain),fmt(q.retained)].forEach(x=>textCell(row,x));t.append(row);}
@@ -358,7 +414,8 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
       details.append(node('p',(d.ok?'✓ ':d.earned>0?'◐ ':'✗ ')+it.question+' — réponse : '+pretty(response[it.id])+' — attendu : '+pretty(it.answer)+' · '+fmt(d.earned)+'/'+fmt(d.max)));
     });
     cell.append(details);
-    if(calc)btn(cell,'Valider la note recalculée',async()=>{if(old?.approved&&Number(old.retained20)>calc.retained&&!confirm('Remplacer la note déjà validée ('+fmt(Number(old.retained20))+') par '+fmt(calc.retained)+' ?'))return;const n=await apply(p,r,calc);render();alert('Note retenue : '+fmt(n)+'/20. La grille initiale est inchangée.');});
+    if(p.catchup&&p.validatedCatchupAt)cell.append(node('p','Rattrapage validé : '+fmt(p.validatedCatchup)+'/20'));
+    if(calc)btn(cell,p.catchup?'Valider la note de rattrapage':'Valider la note recalculée',async()=>{if(old?.approved&&Number(old.retained20)>calc.retained&&!confirm('Remplacer la note déjà validée ('+fmt(Number(old.retained20))+') par '+fmt(calc.retained)+' ?'))return;const n=await apply(p,r,calc);render();alert('Note retenue : '+fmt(n)+'/20. '+(p.catchup?'Note initiale de rattrapage enregistrée.':'La grille initiale est inchangée.'));});
    }
    table.append(tr);
   }
@@ -372,6 +429,7 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    try{await reload();}catch(e){validationStatus+=' Relecture impossible : '+e.message;}
    render();alert(validationStatus);
   });
+  if(catchupValid.length)view.append(node('p','Rattrapages : valider individuellement les notes intégrales, sans calcul de progression.'));
   if(session.published)btn(view,'Copier la liste des liens élèves',async()=>{await navigator.clipboard.writeText(session.plans.map(p=>(names.get(p.sid)||p.sid)+' : '+studentLink(p.token)).join('\n'));alert('Liste copiée. Transmettre chaque lien uniquement à son élève.');});
  }
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
