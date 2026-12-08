@@ -43,3 +43,19 @@
  #printArea .print-summary .rich-output,#printArea .print-summary .rich-output *,.cahier-page .cahier-bilan .rich-content,.cahier-page .cahier-bilan .rich-content *{font-size:11pt!important}
  #printArea .print-notebook,.cahier-page{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* V2 : carnet individuel et anciennes mises en forme. */
+.cahier-portal,.cahier-portal *:not(svg):not(path){font-family:Nunito,Arial,sans-serif!important}
+.cahier-portal .fold-title>h2,.cahier-portal .fold-open-title{color:var(--cahier-red)!important;font-size:var(--cahier-title-size)!important;font-weight:800!important}
+.cahier-portal .fold-title>h3,.cahier-portal .fold-title>.rich-output,.cahier-portal .fold-title>.rich-output *:not(img){color:var(--cahier-green)!important;font-size:var(--cahier-large-size)!important;font-weight:700!important}
+.cahier-portal .cahier-portal-session{color:var(--cahier-red)!important;font-size:var(--cahier-large-size)!important;font-weight:800!important}
+.cahier-portal .cahier-portal-question,.cahier-portal .cahier-portal-question *:not(img){color:var(--cahier-violet)!important;font-size:16px!important;font-weight:700!important}
+.cahier-portal .cahier-portal-activity>strong,.cahier-portal .cahier-portal-activity :is(h1,h2,h3,h4,h5,h6,summary){color:var(--cahier-blue)!important;font-size:20px!important;font-weight:750!important}
+.cahier-portal .cahier-portal-bilan,.cahier-portal .cahier-portal-bilan *:not(img){color:var(--cahier-red)!important;font-size:16px!important}
+:is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-activity-title,
+:is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-activity-title :is(span,font,b,strong,em,i,u){color:var(--cahier-blue)!important;font-size:20px!important;font-weight:750!important}
+:is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-exercise-title,
+:is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-exercise-title :is(span,font,b,strong,em,i,u){color:var(--cahier-blue)!important;font-size:18px!important;font-weight:750!important}
+#content .entry[data-entry-type="activite"] .entry-label{color:var(--cahier-blue)!important}
+#content .entry[data-entry-type="bilan"] .entry-label{color:var(--cahier-red)!important}
+#content .chapter-card-content h3{font-size:clamp(20px,2.4vw,27px)!important;font-weight:800!important}

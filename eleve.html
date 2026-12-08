@@ -31,8 +31,9 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 <button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Réviser</button>
 </nav>
 <link rel="stylesheet" href="chapter-fold.css?v=2">
+<link rel="stylesheet" href="cahier-charte.css?v=2">
 <script src="config.js"></script>
-<script src="chapter-fold.js?v=2"></script>
+<script src="chapter-fold.js?v=5"></script>
 <script src="remediation-bank.js"></script>
 <script>
 const $=id=>document.getElementById(id), app=$('app');
@@ -43,12 +44,12 @@ function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+Stri
 async function api(token){const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'access',token})});const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Accès refusé');return j.data;}
 function chapterHtml(ch){
  const pdf=(url,label)=>{try{const u=new URL(url,location.href);return url&&/^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':'';}catch{return '';}};
- let out='<article class="panel">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,personal:true,progress:progressionData(portal.corrections)});
+ let out='<article class="panel cahier-portal">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,personal:true,progress:progressionData(portal.corrections)});
  const sessions=Array.isArray(ch.seances)?ch.seances:(ch.sessions||[]);
- sessions.forEach((s,i)=>{out+='<div class="lesson"><h3>'+cleanRich(s.titre||s.title||('Séance '+(i+1)))+'</h3>';
-  if(s.problematique||s.probleme)out+='<p><strong>Problématique :</strong> '+cleanRich(s.problematique||s.probleme)+'</p>';
+ sessions.forEach((s,i)=>{out+='<div class="lesson"><h3 class="cahier-portal-session">'+ChapterFold.titleText(cleanRich(s.titre||s.title||('Séance '+(i+1))))+'</h3>';
+  if(s.problematique||s.probleme||s.problem)out+='<div class="cahier-portal-question"><strong>Problème de la séance :</strong><div class="rich-output">'+ChapterFold.roleHtml(cleanRich(s.problematique||s.probleme||s.problem))+'</div></div>';
   const entries=[['Activité',s.activites||null,s.activite||s.activity,s.pdfActivite||s.pdf_activite||s.pdf],['Correction',s.corrections||null,s.correction,s.pdfCorrection||s.pdf_correction],['Bilan',s.bilans||null,s.bilan,'']];
-  entries.forEach(([label,list,legacy,pdf])=>{if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte)out+='<div class="rich"><strong>'+label+'</strong><div>'+cleanRich(e.texte)+'</div></div>';if(e.pdf)out+='<a class="resource" href="'+esc(e.pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});}else if(legacy)out+='<div class="rich"><strong>'+label+'</strong><div>'+cleanRich(legacy)+'</div></div>';if(pdf)out+='<a class="resource" href="'+esc(pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});
+  entries.forEach(([label,list,legacy,pdf])=>{const kind=label==='Activité'?'activity':label==='Bilan'?'bilan':'correction';const entry=value=>'<div class="rich cahier-portal-'+kind+'"><strong>'+label+'</strong><div class="rich-output">'+(kind==='bilan'?ChapterFold.roleHtml(cleanRich(value)):cleanRich(value))+'</div></div>';if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte||e.text||e.contenu||e.html)out+=entry(e.texte||e.text||e.contenu||e.html);if(e.pdf)out+='<a class="resource" href="'+esc(e.pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});}else if(legacy)out+=entry(legacy);if(pdf)out+='<a class="resource" href="'+esc(pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});
   out+='</div>';});
  if(ch.memo)out+='<div class="lesson"><h3>Fiche de mémorisation</h3><div class="rich">'+cleanRich(ch.memo)+'</div></div>';
  if(ch.memoPdf)out+='<a class="resource" href="'+esc(ch.memoPdf)+'" target="_blank" rel="noopener">📄 Fiche de mémorisation PDF</a>';
@@ -308,7 +309,7 @@ function render(){
   const active=chapters.filter(c=>c.archive!==true);
   html+=active.length?active.map(chapterHtml).join(''):'<section class="panel"><h2>Mon cahier de classe</h2><p class="muted">Aucun chapitre n’est publié pour le moment.</p></section>';
  }else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
- app.innerHTML=html;app.querySelectorAll('[data-rem-filter]').forEach(s=>s.addEventListener('change',()=>{remFilters[s.dataset.remFilter]=s.value;render();const next=app.querySelector('[data-rem-filter="'+s.dataset.remFilter+'"]');next?.focus({preventScroll:true});}));app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+ app.innerHTML=html;if(activeTab==='cahier')ChapterFold.styleTitles(app);app.querySelectorAll('[data-rem-filter]').forEach(s=>s.addEventListener('change',()=>{remFilters[s.dataset.remFilter]=s.value;render();const next=app.querySelector('[data-rem-filter="'+s.dataset.remFilter+'"]');next?.focus({preventScroll:true});}));app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{

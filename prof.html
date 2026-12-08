@@ -679,10 +679,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <footer>Éditeur professeur · les modifications sont enregistrées dans Supabase.</footer>
 
 <link rel="stylesheet" href="chapter-fold.css?v=3">
-<link rel="stylesheet" href="cahier-charte.css?v=1">
+<link rel="stylesheet" href="cahier-charte.css?v=2">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
-<script src="chapter-fold.js?v=4"></script>
+<script src="chapter-fold.js?v=5"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
 <script>
@@ -1674,7 +1674,7 @@ function entryEditor(type,entry,sessionIndex,entryIndex){
     <div class="entry-head"><span class="entry-type">${labelText}</span><div class="entry-actions"><label style="margin:0;font-size:12px;font-weight:700">📅 <input class="entry-date" type="date" value="${esc(x.date)}" aria-label="Date"></label><button type="button" onclick="moveEntry(this,-1)" title="Monter ce bloc" aria-label="Monter ce bloc">↑</button><button type="button" onclick="moveEntry(this,1)" title="Descendre ce bloc" aria-label="Descendre ce bloc">↓</button><button type="button" onclick="duplicateEntry(this)">Dupliquer</button><button type="button" class="danger" onclick="removeEntry(this)">Supprimer</button></div></div>
     ${isCorrection
   ?`<div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,"PDF de correction"):""}<label>${x.pdf?"Remplacer le PDF de correction":"PDF de correction (facultatif)"}</label><input class="entry-pdf" type="file" accept="application/pdf" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`
-      :`<div class="entry-label">${type==="activite"?"Contenu de l'activité":"Contenu du bilan"}</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris le contenu…" data-svt-original-texte="${esc(x.texte||"")}">${x.texte}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,type==="activite"?"PDF de l'activité":"PDF du bilan"):""}<label>${type==="activite"?(x.pdf?"Remplacer le document (PDF ou HTML)":"Document PDF ou activité HTML (facultatif)"):(x.pdf?"Remplacer le PDF":"PDF (facultatif)")}</label><input class="entry-pdf" type="file" accept="${type==="activite"?"application/pdf,.pdf,text/html,.html,.htm":"application/pdf"}" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`}
+      :`<div class="entry-label">${type==="activite"?"Contenu de l'activité":"Contenu du bilan"}</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris le contenu…" data-svt-original-texte="${esc(x.texte||"")}">${type==="bilan"?ChapterFold.roleHtml(x.texte):ChapterFold.activityHtml(x.texte)}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,type==="activite"?"PDF de l'activité":"PDF du bilan"):""}<label>${type==="activite"?(x.pdf?"Remplacer le document (PDF ou HTML)":"Document PDF ou activité HTML (facultatif)"):(x.pdf?"Remplacer le PDF":"PDF (facultatif)")}</label><input class="entry-pdf" type="file" accept="${type==="activite"?"application/pdf,.pdf,text/html,.html,.htm":"application/pdf"}" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`}
   </div>`;
 }
 
@@ -1683,8 +1683,8 @@ function sessionEditor(s,n){
   const all=[...acts.map(e=>({type:"activite",entry:e})),...cors.map(e=>({type:"correction",entry:e})),...bils.map(e=>({type:"bilan",entry:e}))].sort((a,b)=>(a.entry.ordre??0)-(b.entry.ordre??0));
   return`<div class="session-box">
     <div class="row" style="justify-content:space-between;align-items:center"><strong>Séance ${n+1}</strong><button type="button" onclick="moveSession(${n},-1)" ${n===0?'disabled':''}>↑ Monter</button><button type="button" onclick="moveSession(${n},1)" ${n>=((currentClassData?.contenu?.chapitres?.[currentChapterIndex]?.seances?.length||1)-1)?'disabled':''}>↓ Descendre</button><button type="button" onclick="duplicateSession(${n})">Dupliquer</button><button class="danger" type="button" onclick="removeSession(${n})">Supprimer</button></div>
-    <label>Titre de la séance</label>${richToolbar(`st-${n}`)}<div id="st-${n}" class="rich-editor session-title" contenteditable="true" data-placeholder="Titre de la séance">${x.titre}</div>
-    <label>🎯 Problème de la séance</label>${richToolbar(`sp-${n}`)}<div id="sp-${n}" class="rich-editor session-problem" contenteditable="true" data-placeholder="Quel problème scientifique cherche-t-on à résoudre ?">${x.problematique}</div>
+    <label>Titre de la séance</label>${richToolbar(`st-${n}`)}<div id="st-${n}" class="rich-editor session-title" contenteditable="true" data-placeholder="Titre de la séance">${ChapterFold.roleHtml(x.titre)}</div>
+    <label>🎯 Problème de la séance</label>${richToolbar(`sp-${n}`)}<div id="sp-${n}" class="rich-editor session-problem" contenteditable="true" data-placeholder="Quel problème scientifique cherche-t-on à résoudre ?">${ChapterFold.roleHtml(x.problematique)}</div>
     <div class="entry-section"><label>🧩 Blocs de la séance — utilise ↑ et ↓ pour choisir leur ordre</label><div class="entries entries-all">${all.map((item,j)=>entryEditor(item.type,item.entry,n,j)).join("")}</div>
       <button type="button" class="entry-add" onclick="addEntry(this,'activite')">＋ Ajouter une activité</button>
       <button type="button" class="entry-add" onclick="addEntry(this,'correction')">＋ Ajouter un PDF de correction</button>
@@ -2503,7 +2503,7 @@ function openCahierExportTab(title, contentHtml) {
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="${esc(document.baseURI)}">
-    <title>${escapedTitle}</title><style>${css}</style><link rel="stylesheet" href="svt-fonts.css?v=1"><link rel="stylesheet" href="cahier-charte.css?v=1"></head>
+    <title>${escapedTitle}</title><style>${css}</style><link rel="stylesheet" href="svt-fonts.css?v=1"><link rel="stylesheet" href="cahier-charte.css?v=2"></head>
     <body>
       <div class="export-toolbar"><strong>${escapedTitle}</strong>
         <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
@@ -2668,8 +2668,8 @@ function editChapter(i,skipLocalRecovery=false){
         <div class="fold-top"><span>MON CARNET DE SCIENTIFIQUE · CHAPITRE ${i+1}</span><button type="button" id="profFoldToggle" class="prof-fold-toggle" aria-expanded="false" aria-controls="profFoldCover profFoldInside" onclick="setProfChapterFold(this.getAttribute('aria-expanded')!=='true')">Ouvrir les volets ↔</button></div>
         <div id="profFoldCover" class="fold-cover">
       <section class="fold-panel fold-germ editbox"><h2>🌱 Germoir à idées</h2>${richToolbar("chGermoir")}<div id="chGermoir" class="rich-editor" contenteditable="true" data-placeholder="Écris ici les idées à faire émerger…">${ch.germoir||""}</div>${pdfField("le Germoir à idées","germoirPdf",i,ch.germoirPdf)}</section>
-      <section class="fold-panel fold-title editbox"><h2>Titre et problématique</h2><label>Titre du chapitre</label>${richToolbar("chTitre")}<div id="chTitre" class="rich-editor" contenteditable="true" data-placeholder="Titre du chapitre">${ch.titre||""}</div>
-      <label>Problématique du chapitre</label>${richToolbar("chProb")}<div id="chProb" class="rich-editor" contenteditable="true" data-placeholder="Problématique du chapitre…">${ch.problematique||""}</div></section>
+      <section class="fold-panel fold-title editbox"><h2>Titre et problématique</h2><label>Titre du chapitre</label>${richToolbar("chTitre")}<div id="chTitre" class="rich-editor" contenteditable="true" data-placeholder="Titre du chapitre">${ChapterFold.roleHtml(ch.titre)}</div>
+      <label>Problématique du chapitre</label>${richToolbar("chProb")}<div id="chProb" class="rich-editor" contenteditable="true" data-placeholder="Problématique du chapitre…">${ChapterFold.roleHtml(ch.problematique)}</div></section>
         </div>
         <div id="profFoldInside" class="fold-inside" hidden>
       <div id="profFoldOpenTitle" class="fold-open-title"></div>
@@ -2851,7 +2851,7 @@ async function previewStudentChapter(i){
     let html=ChapterFold.render(ch,{rich:sanitizeRichHtml,pdf:previewPdfLink,level:classe,preview:true,number:i+1});
     html+='<h2>📖 Séances</h2>';
     (ch.seances||[]).forEach((session,idx)=>{
-      const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3 class="cahier-session-heading">Séance ${idx+1} — ${sanitizeRichHtml(x.titre)||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${sanitizeRichHtml(x.problematique)}</div>`:''}`;
+      const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3 class="cahier-session-heading">Séance ${idx+1} — ${ChapterFold.titleText(sanitizeRichHtml(x.titre))||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${ChapterFold.roleHtml(sanitizeRichHtml(x.problematique))}</div>`:''}`;
       const acts=x.activites||[];if(acts.length){html+='<h3 class="cahier-activity-heading">🧪 Activités</h3>';acts.forEach(e=>{html+=previewEntry(e,'Activité')})}
       const cors=x.corrections||[];if(cors.length){html+='<h3>📄 Corrections</h3>';cors.forEach(e=>{const en=normalizeEntry(e);html+=`<div>${en.date?`<span>${esc(en.date)} · </span>`:''}${previewPdfLink(en.pdf,'Ouvrir la correction')}</div>`})}
       const bils=x.bilans||[];if(bils.length){html+='<h3 class="cahier-bilan-heading">🧠 Bilans</h3>';bils.forEach(e=>{html+=previewEntry(e,'Bilan')})}
