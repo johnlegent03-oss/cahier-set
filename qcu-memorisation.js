@@ -161,51 +161,7 @@ function seatEdges(p){
 
 function seatRitualPicks(roster,sets,plan,history=new Map()){
   if(!completePlan(plan,roster))throw Error("Le plan de classe doit contenir tous les élèves.");
-  const edges=seatEdges(plan),ids=roster.map(st=>String(st.id)),n=sets.length;
-  const neighbors=new Map(ids.map(id=>[id,[]]));
-  for(const [a,b] of edges){neighbors.get(a).push(b);neighbors.get(b).push(a);}
-  const scores=new Map(ids.map(id=>[id,sets.map(set=>set.reduce((total,q)=>total+(history.get(id)?.get(String(q.id))||0),0))]));
-  const conflicts=p=>edges.reduce((sum,[a,b])=>sum+Number(p.get(a)===p.get(b)),0);
-  const cost=p=>ids.reduce((sum,id)=>sum+scores.get(id)[p.get(id)],0);
-  let best=null,bestCost=Infinity;
-  for(let attempt=0;attempt<48;attempt++){
-    const p=ritualPicks(roster,sets,history);
-    let bad=conflicts(p);
-    for(let step=0;bad&&step<ids.length*3;step++){
-      const pairs=shuffle(edges.filter(([a,b])=>p.get(a)===p.get(b)));
-      let improved=false;
-      for(const [a,b] of pairs){
-        for(const x of shuffle([a,b])){
-          const cx=p.get(x);
-          for(const y of shuffle(ids)){
-            const cy=p.get(y);if(cx===cy)continue;
-            p.set(x,cy);p.set(y,cx);const next=conflicts(p);
-            if(next<bad){bad=next;improved=true;break;}
-            p.set(x,cx);p.set(y,cy);
-          }
-          if(improved)break;
-        }
-        if(improved)break;
-      }
-      if(!improved)break;
-    }
-    if(!bad){
-      // Swaps preserve the exact balanced quotas while reducing repeat exposure.
-      for(let pass=0;pass<3;pass++){
-        let improved=false;
-        for(const x of shuffle(ids))for(const y of shuffle(ids)){
-          const a=p.get(x),b=p.get(y);if(a===b||scores.get(x)[b]+scores.get(y)[a]>=scores.get(x)[a]+scores.get(y)[b])continue;
-          p.set(x,b);p.set(y,a);
-          if(neighbors.get(x).some(z=>p.get(z)===b)||neighbors.get(y).some(z=>p.get(z)===a)){p.set(x,a);p.set(y,b);}else improved=true;
-        }
-        if(!improved)break;
-      }
-      const c=cost(p);if(c<bestCost){best=p;bestCost=c;}
-      if(c===0||attempt>=7)break;
-    }
-  }
-  if(!best)throw Error("Aucune répartition équilibrée sans voisins identiques trouvée. Relance le tirage ou augmente le nombre de sujets.");
-  return best;
+  return solveRitualPicks(roster,sets,history,seatEdges(plan));
 }
 
 async function openSeatEditor(){
@@ -303,30 +259,91 @@ function seatProjection(plan,rows,students,subjects,colors){
   }).join("")}</div></div>`;
 }
 
+// A subject is identified by its five questions, not its session-specific ID/code/order.
+function ritualSubjectKeys(set){
+  if(set.length!==5)return [];
+  const keys=[];
+  if(set.every(q=>q.id!=null&&String(q.id)!==""))
+    keys.push("ids:"+JSON.stringify(set.map(q=>String(q.id)).sort()));
+  const texts=set.map(q=>String(q.question_text||"").normalize("NFC").trim().replace(/\s+/g," ").toLowerCase());
+  if(texts.every(Boolean))keys.push("texts:"+JSON.stringify(texts.sort()));
+  return keys;
+}
 function ritualPicks(roster,sets,history=new Map()){
-  const n=sets.length,base=Math.floor(roster.length/n),extra=roster.length%n;
-  const extraSlots=new Set(shuffle(Array.from({length:n},(_,i)=>i)).slice(0,extra));
-  const slots=Array.from({length:n},(_,i)=>base+Number(extraSlots.has(i))),out=new Map();
-  for(const st of shuffle(roster)){
-    const seen=history.get(String(st.id))||new Map();
-    const ranked=shuffle(Array.from({length:n},(_,i)=>i).filter(i=>slots[i]>0)).map(i=>({i,score:sets[i].reduce((sum,q)=>sum+(seen.get(String(q.id))||0),0)})).sort((a,b)=>a.score-b.score||slots[b.i]-slots[a.i]);
-    const i=ranked[0].i;slots[i]--;out.set(String(st.id),i);
+  return solveRitualPicks(roster,sets,history,[]);
+}
+function solveRitualPicks(roster,sets,history,edges){
+  const ids=roster.map(st=>String(st.id)),n=sets.length;
+  if(!n)throw Error("Aucun sujet disponible.");
+  const keys=sets.map(ritualSubjectKeys);
+  const neighbors=new Map(ids.map(id=>[id,[]]));
+  for(const [a,b] of edges){if(neighbors.has(a)&&neighbors.has(b)){neighbors.get(a).push(b);neighbors.get(b).push(a);}}
+  const same=keys.map((k,i)=>keys.map((other,j)=>i===j||k.some(x=>other.includes(x))));
+  const choices=new Map(ids.map(id=>{
+    const seen=history.get(id)||new Map();
+    return [id,shuffle(Array.from({length:n},(_,i)=>i)).filter(i=>!keys[i].some(k=>seen.subjectKeys?.has(k))).map(i=>({i,score:sets[i].reduce((sum,q)=>sum+(seen.get(String(q.id))||0),0)}))];
+  }));
+  const exhausted=ids.filter(id=>!choices.get(id).length).length;
+  if(exhausted)throw Error(exhausted+" élève(s) ont déjà rencontré tous les sujets proposés. Génère d’autres sujets ou enrichis la banque.");
+  const min=Math.floor(ids.length/n),max=Math.ceil(ids.length/n);
+  // First try balanced quotas; relax only balance, never novelty or adjacency.
+  function search(balanced){
+    const out=new Map(),used=Array(n).fill(0);
+    let nodes=0;
+    const available=id=>choices.get(id).filter(({i})=>(!balanced||used[i]<max)&&!neighbors.get(id).some(z=>out.has(z)&&same[i][out.get(z)]));
+    function visit(){
+      if(++nodes>25000)return false;
+      const left=ids.length-out.size;
+      if(balanced&&used.reduce((sum,c)=>sum+Math.max(0,min-c),0)>left)return false;
+      if(!left)return true;
+      let id=null,options=null;
+      for(const x of ids)if(!out.has(x)){
+        const list=available(x);
+        if(!list.length)return false;
+        if(!options||list.length<options.length||(list.length===options.length&&neighbors.get(x).length>neighbors.get(id).length)){id=x;options=list;}
+      }
+      options.sort((a,b)=>a.score-b.score||used[a.i]-used[b.i]);
+      for(const {i} of options){
+        out.set(id,i);used[i]++;
+        if(visit())return true;
+        out.delete(id);used[i]--;
+        if(nodes>25000)break;
+      }
+      return false;
+    }
+    return visit()?out:null;
   }
-  return out;
+  const picks=search(true)||search(false);
+  if(!picks)throw Error("Aucune répartition sans sujet déjà rencontré ni voisin identique trouvée. Génère d’autres sujets ou augmente leur nombre.");
+  return picks;
 }
 
 async function ritualHistory(classe,date){
   const db=client(),user=window.qcuMemoUserId,history=new Map();
-  const {data:ses,error:se}=await db.from("qcu_sessions").select("id").eq("created_by",user).eq("classe",classe).lte("date_qcu",date);
-  if(se)throw se;
-  for(const x of ses||[]){
-    const {data:attrs,error:ae}=await db.from("qcu_attributions").select("eleve_id,sujet_id").eq("session_id",x.id).eq("statut","corrige");
-    if(ae)throw ae;if(!attrs?.length)continue;
-    const {data:qs,error:qe}=await db.from("qcu_sujet_questions").select("sujet_id,question_id").in("sujet_id",[...new Set(attrs.map(a=>a.sujet_id))]);
+  const sessions=[];
+  for(let offset=0;;offset+=500){
+    const {data:ses,error:se}=await db.from("qcu_sessions").select("id").eq("created_by",user).eq("classe",classe).lte("date_qcu",date).order("id").range(offset,offset+499);
+    if(se)throw se;sessions.push(...(ses||[]));if(!ses||ses.length<500)break;
+  }
+  for(const x of sessions){
+    const {data:all,error:ae}=await db.from("qcu_attributions").select("eleve_id,sujet_id,statut").eq("session_id",x.id);
+    if(ae)throw ae;if(!all?.length)continue;
+    const counts=new Map();
+    for(const a of all){const k=String(a.eleve_id);counts.set(k,(counts.get(k)||0)+1);}
+    // A single assigned subject also counts if its paper has not yet been scanned.
+    // Old multi-subject sessions only count corrected work, never absences.
+    const attrs=all.filter(a=>a.statut==="corrige"||(a.statut==="attribue"&&counts.get(String(a.eleve_id))===1));
+    if(!attrs.length)continue;
+    const {data:qs,error:qe}=await db.from("qcu_sujet_questions").select("sujet_id,question_id,question_text_snapshot").in("sujet_id",[...new Set(attrs.map(a=>a.sujet_id))]);
     if(qe)throw qe;
+    const bySubject=new Map();
+    for(const q of qs||[]){const k=String(q.sujet_id);if(!bySubject.has(k))bySubject.set(k,[]);bySubject.get(k).push({id:q.question_id,question_text:q.question_text_snapshot});}
     for(const a of attrs){
-      const k=String(a.eleve_id);if(!history.has(k))history.set(k,new Map());const seen=history.get(k);
-      for(const q of qs||[])if(q.question_id&&String(q.sujet_id)===String(a.sujet_id)){const id=String(q.question_id);seen.set(id,(seen.get(id)||0)+1);}
+      const k=String(a.eleve_id);
+      if(!history.has(k)){const seen=new Map();seen.subjectKeys=new Set();history.set(k,seen);}
+      const seen=history.get(k),set=bySubject.get(String(a.sujet_id))||[];
+      for(const key of ritualSubjectKeys(set))seen.subjectKeys.add(key);
+      for(const q of set)if(q.id!=null){const id=String(q.id);seen.set(id,(seen.get(id)||0)+1);}
     }
   }
   return history;
@@ -537,7 +554,7 @@ async function projectRitual(){
       ]);
       if(bank.error||roster.error)throw bank.error||roster.error;
       if(!roster.data?.length)throw Error("Aucun élève dans cette classe.");
-      const sets=balancedSubjects(shuffle(bank.data||[]),count);
+      let sets,picks;
       let plan=null,actualMode=mode,notice="";
       if(mode==="seating"){
         const result=await readSeatPlan(classe,roster.data);
@@ -545,7 +562,14 @@ async function projectRitual(){
         else {actualMode="history";notice=" · Plan synchronisé indisponible : répartition selon l’historique.";}
       }
       const history=actualMode==="balanced"?new Map():await ritualHistory(classe,date);
-      const picks=plan?seatRitualPicks(roster.data,sets,plan,history):ritualPicks(roster.data,sets,history);
+      // Fresh subjects can be regenerated before any database write if a draw is impossible.
+      let lastError;
+      for(let attempt=0;attempt<10;attempt++){
+        sets=balancedSubjects(shuffle(bank.data||[]),count);
+        try{picks=plan?seatRitualPicks(roster.data,sets,plan,history):ritualPicks(roster.data,sets,history);break;}
+        catch(e){lastError=e;}
+      }
+      if(!picks)throw lastError||Error("Aucune attribution possible.");
       if(roster.data.some(st=>!Number.isInteger(picks.get(String(st.id)))))throw Error("Attribution incomplète.");
       const title="QCU · "+date.split("-").reverse().join("/")+" · Chap. "+chapters.join(", ");
       const result=await createSessionForClass(classe,roster.data,sets,level,chapters,date,term,title,picks);
@@ -660,7 +684,7 @@ async function projectRitual(){
            <div style="margin:12px 0"><strong>Chapitres à réviser</strong><div id="qmQuickChapters" class="qmm-chapter-grid" style="margin-top:6px"></div></div>
            <div class="qmm-fields" style="grid-template-columns:minmax(85px,1fr) minmax(0,2fr)">
              <label>Sujets<input id="qmQuickCount" type="number" min="4" max="20" value="4"></label>
-             <label>Répartition<select id="qmQuickMode"><option value="seating">Plan de classe si disponible</option><option value="history">Historique des questions</option><option value="balanced">Équilibrée</option></select></label>
+             <label>Répartition<select id="qmQuickMode"><option value="seating">Plan de classe + sujets inédits si disponible</option><option value="history">Historique · sujets inédits</option><option value="balanced">Équilibrée</option></select></label>
            </div>
            <button class="primary" id="qmQuickCreate" type="button" disabled style="width:100%;margin-top:12px;min-height:48px">Générer un nouveau QCU</button>
          </fieldset>
