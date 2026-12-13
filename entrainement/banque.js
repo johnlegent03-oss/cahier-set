@@ -1,0 +1,198 @@
+window.Entrainement=(()=>{
+ const initial=window.ExercicesInitiaux
+ const labels=['','Guidé','Application','Défi']
+ const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
+ const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+ const family=s=>{
+  const n=norm(s)
+  if(/echiquier|croisement/.test(n))return 'C'
+  if(/texte explicatif|texte scientifique|rediger.*expli/.test(n))return 'T'
+  if(/recherch|prelev|extraire|selectionn/.test(n))return 'R'
+  if(/interpret|conclu/.test(n)&&!/graphique|tableau/.test(n))return 'I'
+  return n
+ }
+ function matches(x,level,title,name){
+  if(x.level!==String(level).trim()[0]||family(name)!==family(x.skill))return false
+  if(!x.chapter)return true
+  const n=norm(title).replace(/^chapitre \d+ /,'')
+  return norm(x.chapter)===n||(x.chapter==='Génétique'&&/\b(genetique|heredite|chromosomes?|meiose|alleles?|genotypes?|phenotypes?)\b/.test(n))
+ }
+ const path='carnet/entrainements-v1.txt'
+ let cache
+ async function read(){
+  const r=await fetch(SUPABASE_URL+'/storage/v1/object/public/documents/'+path+'?v='+Date.now(),{cache:'no-store'})
+  if(!r.ok){
+   if(r.status===404||/object not found|not_found|NoSuchKey|ObjectNotFound/i.test(await r.text()))return null
+   throw Error('Lecture des ajouts impossible.')
+  }
+  const a=await r.json()
+  if(!Array.isArray(a))throw Error('Catalogue illisible.')
+  return a
+ }
+ const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
+ const link=(u,t)=>/^(https:\/\/|entrainement\/[RICT][123](-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ function card(x){
+  return `<section class="training-card"><small>${labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
+ }
+ function render(node,items){
+  const {level,title,name,choice}=node.dataset
+  const list=items.filter(x=>!x.hidden&&(choice&&x.chapter==="Génétique"&&x.level==="3"?String(level).startsWith("3")&&family(x.skill)===choice:matches(x,level,title,name))).sort((a,b)=>a.rank-b.rank)
+  for(const slot of node.querySelectorAll('[data-training]')){
+   const rows=list.filter(x=>!!x.chapter===(slot.dataset.training==='chapter'))
+   slot.innerHTML=rows.map(card).join('')
+   if(rows.length&&slot.dataset.training==='chapter'){
+    const msg=node.nextElementSibling
+    if(msg?.matches('.fold-muted'))msg.hidden=true
+   }
+  }
+ }
+ function attach(node){
+  render(node,initial)
+  cache??=read().then(merge).catch(()=>{cache=null;return initial})
+  cache.then(rows=>render(node,rows))
+ }
+ const opts=(values,selected)=>[...new Set(values)].map(v=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(v)}</option>`).join('')
+ async function split(file,double){
+  if(!file?.size)return []
+  if(!double)return [file]
+  if(!window.PDFLib){
+   await new Promise((ok,no)=>{
+    const s=document.createElement('script')
+    s.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+    s.onload=ok;s.onerror=()=>no(Error('Chargement du découpage PDF impossible.'));document.head.append(s)
+   })
+  }
+  const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer())
+  const files=[]
+  for(const p of pdf.getPages()){
+   const {width:w,height:h}=p.getSize()
+   if(p.getRotation().angle||w>=h)throw Error('Utilise un PDF portrait non pivoté avec deux exercices superposés.')
+   for(const bottom of [h/2,0]){
+    const doc=await PDFLib.PDFDocument.create()
+    const block=await doc.embedPage(p,{left:0,right:w,bottom,top:bottom+h/2})
+    doc.addPage([w,h/2]).drawPage(block)
+    files.push(new Blob([await doc.save()],{type:'application/pdf'}))
+   }
+  }
+  return files
+ }
+ async function upload(file,current){
+  if(!file)return current
+  const bucket=sb.storage.from('documents'),key='carnet/'+crypto.randomUUID()+'.pdf'
+  const {error}=await bucket.upload(key,file,{contentType:'application/pdf'})
+  if(error)throw error
+  return bucket.getPublicUrl(key).data.publicUrl
+ }
+ async function open(){
+  const d=document.createElement('dialog')
+  d.className='carnet-dialog training-bank'
+  document.body.append(d)
+  d.innerHTML='<button class="close" type="button">Fermer</button><h2>Banque d’exercices</h2><main></main><p role="status">Chargement…</p>'
+  const main=d.querySelector('main'),status=d.querySelector('[role=status]'),q=s=>main.querySelector(s)
+  let busy=false,original,rows=initial,urls=[],canWrite=false
+  const release=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
+  d.onclose=()=>{release();d.remove()}
+  d.oncancel=e=>{if(busy)e.preventDefault()}
+  d.querySelector('.close').onclick=()=>{if(!busy)d.close()}
+  d.showModal()
+  const filters={}
+  const skills=initial.map(x=>x.skill),chapters=['Génétique']
+  function list(){
+   release()
+   main.innerHTML='<button class="new" type="button">＋ Ajouter ou importer</button> <a href="atelier.html" target="_blank" rel="noopener">Atelier pédagogique ↗</a><div class="training-grid">'+
+    Object.entries({level:'Niveau',chapter:'Chapitre',skill:'Compétence',rank:'Difficulté'}).map(([k,t])=>`<label>${t}<select data-key="${k}"><option value="">Tous</option>${opts(rows.map(x=>value(x,k)),filters[k])}</select></label>`).join('')+'</div><p class="count"></p><div class="training-grid results"></div>'
+   function value(x,k){return k==='rank'?labels[x.rank]:k==='level'?x.level+'e':x[k]||'Général'}
+   function draw(){
+    const visible=rows.filter(x=>Object.entries(filters).every(([k,v])=>!v||value(x,k)===v))
+    q('.count').textContent=visible.length+' exercice(s)'
+    q('.results').innerHTML=visible.map(x=>`<div><small>${esc(x.level)}e · ${esc(x.chapter||'Général')} · ${esc(x.skill)}</small>${card(x)}<button type="button" ${canWrite?'':'disabled'}>${x.hidden?'Masqué · ':''}Modifier</button></div>`).join('')
+    q('.results').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>editor(visible[i]))
+   }
+   main.querySelectorAll('[data-key]').forEach(s=>s.onchange=()=>{filters[s.dataset.key]=s.value;draw()})
+   q('.new').disabled=!canWrite
+   q('.new').onclick=()=>editor()
+   draw()
+  }
+  function editor(old){
+   status.textContent=''
+   main.innerHTML=`<button class="back">← Retour</button><form>
+   <datalist id="training-skills">${opts([...skills,...rows.map(x=>x.skill)])}</datalist>
+   <datalist id="training-chapters">${opts([...chapters,...rows.map(x=>x.chapter).filter(Boolean)])}</datalist>
+   <div class="training-grid"><label>Niveau<select name="level">${opts(['6','5','4','3'],old?.level||'3')}</select></label>
+   <label>Chapitre (vide pour un exercice général)<input name="chapter" list="training-chapters" value="${esc(old?.chapter)}" placeholder="Titre du chapitre"></label>
+   <label>Énoncé PDF<input name="subject" type="file" accept=".pdf" ${old?'':'required'}></label>
+   <label>Corrigé PDF facultatif<input name="solution" type="file" accept=".pdf"></label></div>
+   ${old?'Les PDF existants sont conservés si aucun fichier ne les remplace.':'<label><select name="layout"><option value="one">Un exercice par fichier</option><option value="two">Deux exercices par page, haut puis bas</option></select></label><p>Le corrigé doit suivre le même ordre. Vérifie les paires avant publication.</p>'}
+   <button type="button" class="prepare">Préparer les fiches</button><div class="draft"></div></form>`
+   q('.back').onclick=list
+   const form=q('form'),f=form.elements
+   let subjects=[],solutions=[]
+   function preview(blob,url){
+    if(!blob)return link(url,'Consulter')
+    const u=URL.createObjectURL(blob);urls.push(u)
+    return '<a target="_blank" rel="noopener" href="'+u+'">Aperçu ↗</a>'
+   }
+   async function prepare(){
+    if(!old&&!f.subject.files.length)return form.reportValidity()
+    busy=main.inert=true
+    try{
+     release();q('.draft').innerHTML='';status.textContent='Préparation…'
+     const dual=f.layout?.value==='two'
+     subjects=await split(f.subject.files[0],dual)
+     solutions=await split(f.solution.files[0],dual)
+     if(solutions.length&&solutions.length!==(subjects.length||1))throw Error('Les deux fichiers doivent contenir autant de fiches.')
+     q('.draft').innerHTML=Array.from({length:subjects.length||1},(_,i)=>`<fieldset><legend>Exercice ${i+1}</legend>Énoncé ${preview(subjects[i],old?.url)} · Corrigé ${preview(solutions[i],old?.answer)||'absent'}
+      <label>Titre<input required name="title" value="${esc(old?.title)}"></label>
+      <label>Compétence<input required name="skill" list="training-skills" value="${esc(old?.skill)}"></label>
+      <label>Difficulté<select name="rank">${opts(labels.slice(1),labels[old?.rank])}</select></label>
+      <label>Durée<input name="minutes" value="${esc(old?.minutes)}" placeholder="10 min"></label>
+      <label>Visibilité<select name="visibility">${opts(['Visible','Masqué'],old?.hidden?'Masqué':'Visible')}</select></label></fieldset>`).join('')+'<p>Les documents sont publics. Masquer retire la fiche du cahier sans supprimer le fichier.</p><button>Enregistrer la sélection</button>'
+     status.textContent=''
+    }catch(e){status.textContent=e.message}
+    finally{busy=main.inert=false}
+   }
+   q('.prepare').onclick=prepare
+   for(const field of [f.subject,f.solution,f.layout])if(field)field.onchange=()=>{q('.draft').innerHTML=''}
+   if(old)prepare()
+   form.onsubmit=async e=>{
+    e.preventDefault()
+    if(busy||!q('fieldset'))return
+    const level=f.level.value,chapter=f.chapter.value.trim()
+    busy=main.inert=true
+    try{
+     const updates=new Map((original||[]).map(x=>[x.id,x]))
+     const blocks=[...form.querySelectorAll('fieldset')]
+     for(const [i,b] of blocks.entries()){
+      const v=k=>b.querySelector('[name="'+k+'"]').value.trim()
+      if(!v('title')||!v('skill'))throw Error('Titre et compétence obligatoires.')
+      status.textContent='Envoi '+(i+1)+' / '+blocks.length
+      const id=old?.id||crypto.randomUUID()
+      updates.set(id,{id,level,chapter,title:v('title'),skill:v('skill'),minutes:v('minutes'),rank:labels.indexOf(v('rank')),hidden:v('visibility')==='Masqué',url:await upload(subjects[i],old?.url),answer:await upload(solutions[i],old?.answer)})
+     }
+     if(JSON.stringify(await read())!==JSON.stringify(original))throw Error('La banque a changé. Rouvre-la avant de modifier.')
+     const next=[...updates.values()]
+     const {error}=await sb.storage.from('documents').upload(path,new Blob([JSON.stringify(next)],{type:'text/plain'}),{upsert:original!==null,contentType:'text/plain',cacheControl:'0'})
+     if(error)throw error
+     original=next;rows=merge(next);cache=null
+     for(const k in filters)delete filters[k]
+     list();status.textContent='Enregistrement effectué.'
+    }catch(err){status.textContent=err.message}
+    finally{busy=main.inert=false}
+   }
+  }
+  list()
+  try{
+   original=await read();rows=merge(original);canWrite=true;status.textContent=''
+   list()
+  }catch{status.textContent='Banque initiale en lecture seule. Vérifie la connexion puis rouvre la banque.'}
+  Promise.all([sb.from('ProfessorCompetencies').select('nom'),sb.from('Cahier').select('contenu')]).then(([a,b])=>{
+   skills.push(...(a.data||[]).map(s=>s.nom))
+   for(const c of b.data||[]){
+    const data=typeof c.contenu==='string'?JSON.parse(c.contenu):c.contenu
+    for(const ch of Array.isArray(data)?data:data?.chapitres||[])chapters.push(plain(ch.titre))
+   }
+  }).catch(()=>{})
+ }
+ function plain(html){const t=document.createElement('template');t.innerHTML=html||'';return t.content.textContent.trim()}
+ return {attach,open,plain,matches}
+})()

@@ -1,0 +1,10 @@
+dialog.training-bank{width:min(920px,94vw);max-width:94vw;background:#fffcf4}
+.training-bank .training-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+.training-bank .results>div,.training-card{padding:14px;background:white;border:1px solid #d5dfd0;border-radius:12px;min-width:0}
+.training-bank .results .training-card{border:0;padding:6px 0}
+.training-bank a,.training-card a{color:#15583e;text-decoration:underline;font-weight:700}
+.training-card strong,.training-card a{display:block;margin:6px 0}
+.training-card small{color:#734616}
+.training-bank summary,.training-card summary{cursor:pointer}
+.training-bank [role=status]{position:sticky;bottom:0;background:#fffcf4}
+.training-bank button:disabled{opacity:.55}
