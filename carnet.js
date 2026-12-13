@@ -17,12 +17,42 @@ function starter(n){
  [/programm|numerique/,'Définis les données et le résultat attendu. Décompose le traitement en étapes et teste avec des valeurs connues.','Calcule la moyenne de 4 et 8 dans un tableur.','Saisir 4 en A1 et 8 en A2. En B1 saisir =(A1+A2)/2. Vérifier que le résultat est 6.']
  ]
  const r=rows.find(x=>x[0].test(key(n)))
- return r?[{body:r[1]},{title:'Application guidée',body:r[2],answer:r[3]}]:[{}]
+ return r?[{body:automatic(n)?'':r[1]},{title:'Application guidée',body:r[2],answer:r[3]}]:[{}]
 }
  const key=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')
  const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
+ const sheets=[
+  ['A5','Le graphique',/graphiqu|courbe/],
+  ['A4','Le tableau',/tableau/],
+  ['A6','Le dessin d’observation',/dessin/],
+  ['A3','Le schéma scientifique',/schema/],
+  ['A7','La communication orale',/\boral|expose/],
+  ['B2','Le problème et l’hypothèse',/hypoth|formuler.*proble|problemat/],
+  ['B3','L’expérimentation',/protocole|experiment|manipul|mise en [oœ]u?vre|mettre en [oœ]u?vre/],
+  ['C2','Observer avec un instrument',/microscop|loupe|instrument.*observ|observ.*instrument/],
+  ['C1','Mesurer et calculer',/mesur|calcul|conver|instrument/],
+  ['C3','Classer et établir des parentés',/classer|classification|parente/],
+  ['C4','Exploiter et critiquer un modèle',/model/],
+  ['C5','Les outils numériques',/numerique|programm|algorith|logiciel|tableur/],
+  ['B1','La démarche scientifique',/demarche|investigation/],
+  ['A2','Le texte scientifique',/texte|explicatif|redig|langue francaise|ecrit/],
+  ['A1','Le raisonnement scientifique',/interpret|conclu|lien|raisonn|argument|justifi|prelev|recherch|selectionn|extraire|exploiter|decri|informations|analys/]
+ ]
+ function automatic(n){return sheets.find(s=>s[2].test(key(n)))?.[0]||''}
+ function sheet(code){
+  const item=sheets.find(s=>s[0]===code)
+  if(!item)return ''
+  const url='fiches/'+code+'.pdf'
+  return `<div class="sheet-card"><a href="${url}" target="_blank" rel="noopener"><img src="fiches/${code}.webp" alt="${code} · ${item[1]}"><span>Ouvrir la fiche ${code} ↗</span></a><a href="${url}" download>Télécharger le PDF${code==='A1'?' · 2 pages':''}</a></div>`
+ }
+ function picker(x,n){
+  const current=x.sheet||(x.url?'':automatic(n))
+  return '<label>Fiche du carnet<select name="sheet"><option value="none">Document personnel uniquement</option>'+
+   [...sheets].sort().map(([code,title])=>`<option value="${code}" ${current===code?'selected':''}>${code} · ${title}</option>`).join('')+
+   '</select></label><div class="sheet-preview">'+sheet(current)+'</div>'
+ }
  const valid=u=>/^https?:\/\//i.test(u||'')
- const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==='object').map(x=>({body:String(x.body||''),title:String(x.title||''),answer:String(x.answer||''),url:valid(x.url)?String(x.url):''})):[]
+ const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==='object').map(x=>({sheet:sheets.some(s=>s[0]===x.sheet)||x.sheet==='none'?x.sheet:'',body:String(x.body||''),title:String(x.title||''),answer:String(x.answer||''),url:valid(x.url)?String(x.url):''})):[]
  async function path(n){
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key(n)))
   return 'carnet/'+Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')+'.txt'
@@ -46,14 +76,17 @@ function starter(n){
   const node=e.target.querySelector('.carnet')
   if(!node)return
   const n=node.dataset.name
+  node.innerHTML='<h4>1 · Je découvre la méthode</h4>'+sheet(automatic(n))+'<p>Chargement des exercices…</p>'
   let data,warning=''
   try{data=await load(n)}catch{warning='Banque inaccessible · contenu de base'}
   const [method,...items]=data||starter(n)
-  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(method.body||method.url?material(method):'Fiche à venir.')+'<h4>2 · Je m’entraîne</h4>'+(items.map(material).join('')||'Exercices à venir.')+'<h4>3 · J’applique dans ce chapitre</h4>'+clean(JSON.parse(node.dataset.items)).map(material).join('')
+  const card=sheet(method.sheet||(method.url?'':automatic(n)))
+  const extra=method.body||method.url?material(method):''
+  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Je m’entraîne</h4>'+(items.map(material).join('')||'Exercices à venir.')+'<h4>3 · J’applique dans ce chapitre</h4>'+clean(JSON.parse(node.dataset.items)).map(material).join('')
  },true)
- function fields(x={},method=false){
-  return `<fieldset>${method?'':`<label>Titre<input name="title" value="${esc(x.title)}"></label>`}
-   <label>${method?'Méthode':'Consigne'}<textarea rows="4" name="body">${esc(x.body)}</textarea></label>
+ function fields(x={},method=false,n=""){
+  return `<fieldset>${method?picker(x,n):`<label>Titre<input name="title" value="${esc(x.title)}"></label>`}
+   <label>${method?'Complément de méthode (facultatif)':'Consigne'}<textarea rows="4" name="body">${esc(x.body)}</textarea></label>
    <label>Lien du document<input type="url" name="url" placeholder="https://" value="${esc(x.url)}"></label>
    <label>Ou importer un PDF ou une image<input type="file" accept="application/pdf,image/png,image/jpeg,image/webp"></label>
    ${method?'':`<label>Correction facultative<textarea name="answer">${esc(x.answer)}</textarea></label><button type="button" class="remove">Retirer</button>`}</fieldset>`
@@ -76,7 +109,7 @@ function starter(n){
     input.value=''
    }
    if(x.url&&!valid(x.url))throw Error('Lien HTTP ou HTTPS attendu.')
-   if(!x.body&&!x.url)throw Error('Ajoute du texte ou un document à chaque ressource.')
+   if(!x.body&&!x.url&&!sheets.some(s=>s[0]===x.sheet))throw Error('Ajoute du texte ou un document à chaque ressource.')
    values.push(x)
   }
   return clean(values)
@@ -111,12 +144,13 @@ function starter(n){
     try{
      previous=shared?await load(n):null
      const items=shared?previous||starter(n):clean(JSON.parse(row.dataset.items))
-     q('.resources').innerHTML=(shared?'<h3>Fiche méthode</h3>'+fields(items[0],true):'')+'<h3>Exercices '+(shared?'généraux':'spécifiques')+'</h3>'+items.slice(shared?1:0).map(x=>fields(x)).join('')
+     q('.resources').innerHTML=(shared?'<h3>Fiche méthode</h3>'+fields(items[0],true,n):'')+'<h3>Exercices '+(shared?'généraux':'spécifiques')+'</h3>'+items.slice(shared?1:0).map(x=>fields(x)).join('')
      status.textContent=shared&&!previous?'Proposition automatique à vérifier et personnaliser.':''
      submit.hidden=q('.add').hidden=false
     }catch(err){status.textContent=err.message}
     finally{q('select').disabled=!!row}
    }
+   q('.resources').onchange=e=>{if(e.target.name==='sheet')q('.sheet-preview').innerHTML=sheet(e.target.value)}
    q('select').onchange=fill
    q('.add').onclick=()=>{q('.resources').insertAdjacentHTML('beforeend',fields());q('fieldset:last-child input').focus()}
    d.onclick=e=>{if(e.target.matches('.remove'))e.target.closest('fieldset').remove()}

@@ -10,4 +10,7 @@
 .carnet-dialog button,.fold-edit-row :is(.common,.specific){background:#205942;color:white;border:0;border-radius:9px;padding:9px 12px;cursor:pointer;margin:4px 0;white-space:normal}
 .carnet-dialog :is(.remove,.close){background:#e8efe7;color:#234833}
 .carnet-dialog .close{float:right}
-.carnet-dialog [role=status]{color:#894526}
+.carnet-dialog [role=status]{color:#894526}.sheet-card{margin:.65rem auto;text-align:center;max-width:550px}
+.sheet-card img{display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 2px 8px #183d2422;margin:0 auto 8px;cursor:zoom-in}
+.sheet-card a{display:block;color:#205942;font-weight:700;font-size:.95rem;line-height:1.5;padding:4px}
+.sheet-card a span{display:block;background:#235d47;color:white;border-radius:8px;padding:8px}
