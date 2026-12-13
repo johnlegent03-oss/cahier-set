@@ -4,9 +4,55 @@
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function normalize(value){return (Array.isArray(value)?value:[]).filter(x=>x&&typeof x==='object').map(x=>({nom:String(x.nom||'').trim().slice(0,200),exercices:[...new Set((Array.isArray(x.exercices)?x.exercices:[]).filter(id=>typeof id==='string'&&/^[a-z0-9-]+$/.test(id)))]})).filter(x=>x.nom);}
  function packs(level){const n=String(level||'').match(/^[653]/)?.[0];return (g.REMEDIATION_BANK||[]).filter(p=>n?p.levels.includes(n):String(level)==='TEST');}
- function editorRow(item,level){const options=packs(level),ids=new Set(item.exercices||[]),missing=[...ids].filter(id=>!options.some(p=>p.id===id));return '<div class="fold-edit-row"><label>Compétence <input type="text" class="fold-skill" list="foldSkillNames" value="'+esc(item.nom)+'" placeholder="Ex. Formuler une hypothèse"></label><details><summary>Choisir les exercices associés ('+ids.size+')</summary>'+options.map(p=>'<label class="fold-option"><input type="checkbox" class="fold-pack" value="'+esc(p.id)+'" '+(ids.has(p.id)?'checked':'')+'> <span>'+esc(p.title)+'<small>'+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.skill||'')+'</small></span></label>').join('')+missing.map(id=>'<label class="fold-option"><input class="fold-pack" type="checkbox" value="'+esc(id)+'" checked> '+esc(id)+' (indisponible)</label>').join('')+'</details><button type="button" class="fold-remove">Retirer cette compétence</button></div>';}
- function editor(items,level){return '<div class="editbox fold-editor" id="chapterSkills"><label>🎯 Compétences et remédiation</label><p class="muted">Ajoute les compétences au fil du chapitre, puis sélectionne les exercices de la banque existante. Les choix sont enregistrés avec le chapitre.</p><datalist id="foldSkillNames">'+[...new Set(packs(level).map(p=>p.skill).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).map(n=>'<option value="'+esc(n)+'"></option>').join('')+'</datalist><div class="fold-rows">'+normalize(items).map(x=>editorRow(x,level)).join('')+'</div><button type="button" class="fold-add">＋ Ajouter une compétence</button></div>';}
- function mountEditor(root,level,save){if(!root)return;root.addEventListener('click',e=>{if(e.target.closest('.fold-add')){root.querySelector('.fold-rows').insertAdjacentHTML('beforeend',editorRow({nom:'',exercices:[]},level));root.querySelector('.fold-edit-row:last-child .fold-skill')?.focus();}else if(e.target.closest('.fold-remove')){e.target.closest('.fold-edit-row').remove();save();}});root.addEventListener('change',e=>{if(e.target.matches('.fold-pack')){const d=e.target.closest('details');d.querySelector('summary').textContent='Choisir les exercices associés ('+d.querySelectorAll('.fold-pack:checked').length+')';save();}});}
+ function skillOptions(bank,level,current){
+  const wanted=String(level||'').match(/^[0-9]+/)?.[0]||'';
+  const name=x=>String(x?.nom||'').trim();
+  const group=x=>String(x?.niveau||'Tous niveaux').trim()||'Tous niveaux';
+  const priority=x=>{const n=group(x);return wanted&&n.match(/^[0-9]+/)?.[0]===wanted?0:/^tous niveaux$/i.test(n)?1:2;};
+  const ordered=[...bank].filter(x=>name(x)).sort((a,b)=>priority(a)-priority(b)||group(a).localeCompare(group(b),'fr',{numeric:true})||name(a).localeCompare(name(b),'fr'));
+  const groups=new Map(),seen=new Set();
+  for(const x of ordered){const n=name(x);if(seen.has(n))continue;seen.add(n);const g=group(x);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(n);}
+  const chosen=String(current||'').trim();
+  let html='<option value="">Choisir une compétence dans la banque…</option>';
+  if(chosen&&!seen.has(chosen))html+='<option value="'+esc(chosen)+'" selected>'+esc(chosen)+' (déjà enregistrée)</option>';
+  for(const [g,names] of groups)html+='<optgroup label="'+esc(g)+'">'+names.map(n=>'<option value="'+esc(n)+'"'+(n===chosen?' selected':'')+'>'+esc(n)+'</option>').join('')+'</optgroup>';
+  return html;
+ }
+ function editorRow(item,level,bank=[]){const options=packs(level),ids=new Set(item.exercices||[]),missing=[...ids].filter(id=>!options.some(p=>p.id===id));return '<div class="fold-edit-row"><label>Compétence <select class="fold-skill">'+skillOptions(bank,level,item.nom)+'</select></label><details><summary>Choisir les exercices associés ('+ids.size+')</summary>'+options.map(p=>'<label class="fold-option"><input type="checkbox" class="fold-pack" value="'+esc(p.id)+'" '+(ids.has(p.id)?'checked':'')+'> <span>'+esc(p.title)+'<small>'+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.skill||'')+'</small></span></label>').join('')+missing.map(id=>'<label class="fold-option"><input class="fold-pack" type="checkbox" value="'+esc(id)+'" checked> '+esc(id)+' (indisponible)</label>').join('')+'</details><button type="button" class="fold-remove">Retirer cette compétence</button></div>';}
+ function editor(items,level){return '<div class="editbox fold-editor" id="chapterSkills"><label>🎯 Compétences et remédiation</label><p class="muted">Choisis les compétences dans la banque officielle des évaluations, puis associe les exercices de remédiation. Les choix sont enregistrés avec le chapitre.</p><p class="muted fold-bank-status" role="status" aria-live="polite">Chargement de la banque de compétences…</p><div class="fold-rows">'+normalize(items).map(x=>editorRow(x,level)).join('')+'</div><button type="button" class="fold-add" disabled>＋ Ajouter une compétence</button> <button type="button" class="fold-bank-retry" hidden>↻ Recharger la banque</button></div>';}
+ function mountEditor(root,level,save,loadBank){
+  if(!root)return;
+  let bank=[],loading=false;
+  const status=root.querySelector('.fold-bank-status'),add=root.querySelector('.fold-add'),retry=root.querySelector('.fold-bank-retry');
+  async function refresh(){
+   if(loading)return;loading=true;add.disabled=true;retry.hidden=true;status.textContent='Chargement de la banque de compétences…';
+   try{
+    if(typeof loadBank!=='function')throw new Error('Banque non configurée.');
+    const data=await loadBank();
+    if(!Array.isArray(data))throw new Error('Réponse de la banque invalide.');
+    if(!root.isConnected)return;
+    bank=data.filter(x=>String(x?.nom||'').trim());
+    root.querySelectorAll('.fold-skill').forEach(sel=>{const value=sel.value;sel.innerHTML=skillOptions(bank,level,value);sel.value=value;});
+    add.disabled=!bank.length;
+    status.textContent=bank.length?'Banque des évaluations chargée · '+bank.length+' compétence(s). Les niveaux de la classe sont proposés en premier.':'Aucune compétence accessible dans la banque des évaluations. Vérifie la banque et ta connexion professeur.';
+    retry.hidden=!!bank.length;
+   }catch(error){
+    if(!root.isConnected)return;
+    status.textContent='Impossible de charger la banque des évaluations. Les compétences déjà enregistrées sont conservées. Vérifie ta connexion puis réessaie.';
+    retry.hidden=false;console.warn('Banque de compétences du cahier :',error);
+   }finally{loading=false;}
+  }
+  root.addEventListener('click',e=>{
+   if(e.target.closest('.fold-bank-retry')){refresh();}
+   else if(e.target.closest('.fold-add')&&!add.disabled){root.querySelector('.fold-rows').insertAdjacentHTML('beforeend',editorRow({nom:'',exercices:[]},level,bank));root.querySelector('.fold-edit-row:last-child .fold-skill')?.focus();}
+   else if(e.target.closest('.fold-remove')){e.target.closest('.fold-edit-row').remove();save();}
+  });
+  root.addEventListener('change',e=>{
+   if(e.target.matches('.fold-pack')){const d=e.target.closest('details');d.querySelector('summary').textContent='Choisir les exercices associés ('+d.querySelectorAll('.fold-pack:checked').length+')';save();}
+   else if(e.target.matches('.fold-skill'))save();
+  });
+  refresh();
+ }
  function readEditor(root,fallback){if(!root)return normalize(fallback);return normalize([...root.querySelectorAll('.fold-edit-row')].map(r=>({nom:r.querySelector('.fold-skill').value,exercices:[...r.querySelectorAll('.fold-pack:checked')].map(x=>x.value)})));}
  /* Titres anciens : extraire le texte sans réinjecter un h1/h2 dans un autre titre. */
  function titleText(value){
