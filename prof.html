@@ -682,7 +682,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <link rel="stylesheet" href="cahier-charte.css?v=2">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
-<script src="chapter-fold.js?v=5"></script>
+<script src="chapter-fold.js?v=6"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
 <script>
@@ -2682,7 +2682,11 @@ function editChapter(i,skipLocalRecovery=false){
       <div id="sessions">${ch.seances.map((s,n)=>sessionEditor(s,n)).join("")}</div><button type="button" class="entry-add" onclick="addSession(${i})">＋ Ajouter une séance</button><button type="button" class="entry-add" onclick="importTrameSession(${i})">📚 Ajouter depuis la trame</button>
       <div class="editbox"><label>📝 Fiche de mémorisation</label>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
       <div class="row"><button class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><button type="button" onclick="duplicateChapter(${i})">Dupliquer le chapitre</button><button class="danger" onclick="deleteChapter(${i})">🗑️ Supprimer le chapitre</button></div></section>`;
-    ChapterFold.mountEditor(document.getElementById('chapterSkills'),classe,scheduleAutosave);
+    ChapterFold.mountEditor(document.getElementById('chapterSkills'),classe,scheduleAutosave,async()=>{
+      const {data,error}=await sb.from("ProfessorCompetencies").select("nom,niveau").order("niveau").order("nom");
+      if(error)throw new Error(error.message);
+      return data||[];
+    });
     setProfChapterFold(profFoldState.key===classe+':'+i&&profFoldState.open);
     document.getElementById('chTitre')?.addEventListener('input',()=>ChapterFold.updateEditorTitle(document.getElementById('profChapterFold')));
     if(!skipLocalRecovery)recoverLocalChapterBackup(i);
