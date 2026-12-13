@@ -437,6 +437,244 @@ function ritualSnapshot(subs,questions){
   });
 }
 
+
+// Préparer une rotation complète avant d'écrire la première séance.
+function planRotation(roster,n,seen,edges,count){
+  const ids=roster.map(s=>String(s.id)),codes=Array.from({length:n},(_,i)=>i);
+  const neighbors=new Map(ids.map(id=>[id,[]]));
+  for(const [a,b] of edges)if(neighbors.has(a)&&neighbors.has(b)){neighbors.get(a).push(b);neighbors.get(b).push(a);}
+  const left=id=>codes.filter(i=>!seen.get(id)?.has(i));
+  if(!count)return [];
+  if(ids.every(id=>left(id).length===n)){
+    const first=solveRitualPicks(roster,codes.map(()=>[]),new Map(),edges);
+    return Array.from({length:count},(_,d)=>new Map(ids.map(id=>[id,(first.get(id)+d)%n])));
+  }
+  // Couplage entre sujets et dates pour chaque élève, avec plusieurs ordres de placement.
+  let best=null,loss=Infinity;
+  for(let trial=0;trial<32;trial++){
+    const days=Array.from({length:count},()=>new Map()),loads=days.map(()=>codes.map(()=>0));
+    const order=shuffle(ids).sort((a,b)=>left(a).length-left(b).length||neighbors.get(b).length-neighbors.get(a).length);
+    let ok=true;
+    for(const id of order){
+      const available=shuffle(left(id)),placed=new Map();
+      const options=days.map((day,d)=>available.filter(i=>!neighbors.get(id).some(z=>day.get(z)===i)).sort((a,b)=>loads[d][a]-loads[d][b]));
+      function match(d,visited){
+        for(const i of [...options[d]].sort((a,b)=>Number(placed.has(a))-Number(placed.has(b)))){
+          if(visited.has(i))continue;
+          visited.add(i);
+          if(!placed.has(i)||match(placed.get(i),visited)){placed.set(i,d);return true;}
+        }
+        return false;
+      }
+      for(let d=0;d<count&&placed.size<available.length;d++)match(d,new Set());
+      if(placed.size<Math.min(count,available.length)){ok=false;break;}
+      for(const [i,d] of placed){days[d].set(id,i);loads[d][i]++;}
+    }
+    if(!ok||days.some(day=>!day.size))continue;
+    // Échanger deux dates d'un même élève seulement si cela améliore les effectifs.
+    for(const id of order)for(let a=0;a<count;a++)for(let b=a+1;b<count;b++){
+      const i=days[a].get(id),j=days[b].get(id);
+      if(i==null||j==null||loads[a][i]+loads[b][j]<=loads[a][j]+loads[b][i]+2)continue;
+      if(neighbors.get(id).some(z=>days[a].get(z)===j||days[b].get(z)===i))continue;
+      days[a].set(id,j);days[b].set(id,i);
+      loads[a][i]--;loads[b][j]--;loads[a][j]++;loads[b][i]++;
+    }
+    const cost=loads.flat().reduce((s,k)=>s+k*k,0);
+    if(cost<loss){best=days;loss=cost;}
+    if(loads.every(row=>Math.max(...row)-Math.min(...row)<=1))break;
+  }
+  if(!best)throw Error("Aucune rotation complète trouvée avec cette répartition. Modifie le plan ou décoche la séparation des voisins.");
+  return best;
+}
+const planDate=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+function distributionHtml(model,days){
+  const {roster,classe,title,n}=model,cols=n<=8?2:n<=15?3:4;
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Distribution · ${esc(classe)} · ${esc(title)}</title>
+  <style>@page{size:A4 portrait;margin:11mm}*{box-sizing:border-box}body{margin:0;color:#163d34;font:12pt Arial,sans-serif}
+  article{break-after:page}article:last-child{break-after:auto}header,footer,h2{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  header{border-top:5px solid #185342;padding-top:4mm;font-weight:bold}h1{font-size:23pt;margin:5mm 0 2mm}h1:first-letter{text-transform:uppercase}
+  p{margin:2mm 0 6mm}main{display:grid;grid-template-columns:repeat(${cols},1fr);gap:3mm}
+  section{border:1px solid #8aaba0;border-radius:3mm;overflow:hidden;break-inside:avoid}
+  h2{margin:0;padding:2mm 3mm;font-size:13pt;background:#e8f3ec;border-bottom:1px solid #8aaba0}small{font-size:10pt}
+  div{display:flex;gap:2mm;align-items:center;padding:1.55mm 3mm;color:#162721;font-size:${n>8?10:12}pt;overflow-wrap:anywhere}
+  i{border:1px solid #52675d;flex:0 0 3.5mm;height:3.5mm}footer{margin-top:5mm;border-top:1px solid;padding-top:3mm;font-size:10pt}
+  @media screen{body{max-width:188mm;margin:10mm auto}article{margin-bottom:20mm}}</style><body>`+days.map(day=>{
+    const groups=Array.from({length:n},(_,i)=>roster.filter(st=>day.picks.get(String(st.id))===i));
+    return `<article><header><span>RITUEL QCU · ${esc(classe)}</span><span>${esc(title)} · ${day.number>n?"Rattrapage "+(day.number-n):"Séance "+day.number+"/"+n}</span></header>
+    <h1>${esc(planDate(day.date))}</h1><p>Coche chaque élève servi. Rends au professeur les sujets non distribués.</p>
+    <main>${groups.map((list,i)=>`<section><h2>Sujet ${i+1}<small>× ${list.length}</small></h2>${list.map(st=>`<div><i></i>${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")}</section>`).join("")}</main>
+    <footer><b>${groups.flat().length} exemplaires à distribuer</b><span>Référent(e) _______________________</span></footer></article>`;
+  }).join("")+"</body></html>";
+}
+function printDistribution(model,days){
+  const w=window.open("","_blank");
+  if(!w)throw Error("Autorise les fenêtres pour imprimer les listes.");
+  w.document.write(distributionHtml(model,days));w.document.close();
+  for(const page of w.document.querySelectorAll("article")){
+    page.style.width="187mm";
+    if(page.offsetHeight>1020)page.style.zoom=String(1010/page.offsetHeight);
+  }
+  w.focus();w.print();
+}
+async function planData(query){
+  const {data,error}=await query;if(error)throw error;return data||[];
+}
+async function planSnapshot(classe,source){
+  const db=client(),owner=window.qcuMemoUserId,today=localDateISO();
+  const [roster,sessions,calendar]=await Promise.all([
+    planData(db.from("Eleves").select("id,nom,prenom").eq("classe",classe).order("nom").order("prenom")),
+    planData(db.from("qcu_sessions").select("id,titre,niveau,date_qcu,chapitres").eq("created_by",owner).eq("classe",classe).order("date_qcu")),
+    db.from("planning_session_occurrences").select("session_date,status").eq("owner_id",owner).eq("class_name",classe).gte("session_date",today).eq("status","planned").order("session_date")
+  ]);
+  if(!roster.length)throw Error("Classe vide.");
+  const seat=await readSeatPlan(classe,roster),title=memoTitle(source),days=[],seen=new Map(),occupied=new Set();
+  let sets=source.contenu,signature;
+  if(sets){
+    if(!validMemoContent(sets))throw Error("Sujets incomplets.");
+    signature=JSON.stringify(sets.map((set,i)=>[String(i+1),set.map(q=>q.id||q.question_text)]));
+  }
+  const candidates=sessions.filter(s=>memoScope(s)===memoScope(source));
+  const records=[];
+  for(const s of candidates){
+    const subs=(await planData(db.from("qcu_sujets").select("id,code").eq("session_id",s.id))).sort((a,b)=>a.code-b.code);
+    if(!subs.length)continue;
+    const qs=await planData(db.from("qcu_sujet_questions").select("sujet_id,question_id,chapitre_snapshot,position,question_text_snapshot,options_snapshot,correct_option_snapshot").in("sujet_id",subs.map(x=>x.id)));
+    const sig=memoSignature(subs,qs);
+    if(s.id===source.id&&!sets){sets=ritualSnapshot(subs,qs);signature=sig;}
+    records.push({s,subs,sig});
+  }
+  if(!signature||!validMemoContent(sets))throw Error("Mémo introuvable ou incomplet.");
+  const n=sets.length;
+  const keys=new Set();
+  for(const set of sets)for(const key of ritualSubjectKeys(set)){
+    if(keys.has(key))throw Error("Deux sujets reprennent les mêmes cinq questions. Vérifie le mémo avant de le programmer.");
+    keys.add(key);
+  }
+  for(const {s,subs,sig} of records){
+    if(sig!==signature)continue;
+    const attrs=await planData(db.from("qcu_attributions").select("eleve_id,sujet_id,statut").eq("session_id",s.id));
+    const single=uniqueRitual(attrs,roster,subs),picks=new Map();
+    for(const a of attrs){
+      const id=String(a.eleve_id),i=subs.findIndex(sub=>sub.id===a.sujet_id);
+      if(i<0)throw Error("Sujet inconnu dans les attributions.");
+      if(single)picks.set(id,i);
+      if(a.statut==="corrige"||single&&a.statut==="attribue"){
+        if(!seen.has(id))seen.set(id,new Set());
+        seen.get(id).add(i);
+      }
+    }
+    if(single){
+      occupied.add(s.date_qcu);
+      days.push({date:s.date_qcu,id:s.id,picks,number:days.length+1,done:attrs.filter(a=>a.statut==="corrige").length,abs:attrs.filter(a=>a.statut==="absent").length});
+    }
+  }
+  const remaining=Math.max(...roster.map(st=>n-(seen.get(String(st.id))?.size||0)));
+  const count=Math.min(remaining,Math.max(1,n-days.length));
+  const last=days.at(-1)?.date||"";
+  const dates=[...new Set((calendar.data||[]).map(o=>o.session_date).filter(d=>d>last&&termForDate(d)&&memoScope({...source,date_qcu:d})===memoScope(source)))];
+  const stamp=JSON.stringify([dates,roster,days.map(d=>[d.id,d.date,[...d.picks].sort(),d.done,d.abs]),[...seen].map(([id,v])=>[id,[...v].sort()]).sort(),seat.plan,signature]);
+  return {source,title,classe,roster,n,sets,days,seen,seat,dates,count,remaining,occupied,stamp};
+}
+
+function initPlanner(){
+  const classes=$("qmPlanClass"),select=$("qmPlanMemo"),host=$("qmPlanBody"),msg=$("qmPlanMsg"),field=$("qmPlanField");
+  const owner=window.qcuMemoUserId,db=client();
+  let sources=[],model,preview=[];
+  classes.innerHTML=$("qmCorrectionClass").innerHTML;
+  async function busy(fn){
+    if(field.disabled)return;
+    field.disabled=true;msg.textContent="Chargement…";
+    try{await fn();if(msg.textContent==="Chargement…")msg.textContent="";}
+    catch(e){msg.textContent=e.message||String(e);}
+    finally{field.disabled=false;}
+  }
+  classes.onchange=()=>busy(async()=>{
+    const c=classes.value;host.innerHTML="";model=null;select.innerHTML='<option value="">Choisir un mémo</option>';
+    if(!c)return;
+    const rows=await planData(db.from("qcu_sessions").select("id,titre,niveau,date_qcu,chapitres").eq("created_by",owner).eq("classe",c).order("date_qcu",{ascending:false}));
+    const bank=await planData(db.from("qcu_memos").select("id,nom,niveau,chapitres,contenu").eq("created_by",owner).eq("niveau",quickLevel(c)).order("updated_at",{ascending:false}));
+    sources=[...rows,...bank.map(m=>({...m,titre:m.nom,date_qcu:localDateISO()}))];
+    select.innerHTML+=sources.map((s,i)=>`<option value="${i}">${esc(s.titre)} · ${s.contenu?"Banque":esc(s.date_qcu)}</option>`).join("");
+    msg.textContent="Choisis le mémo d’origine ou l’une de ses séances. Les dates déjà attribuées seront conservées.";
+  });
+  async function reload(){
+    preview=[];host.innerHTML="";model=null;
+    if(!select.value){msg.textContent="Sélectionne un mémo.";return;}
+    model=await planSnapshot(classes.value,sources[Number(select.value)]);
+    render();
+  }
+  select.onchange=()=>busy(reload);
+  $("qmPlanRefresh").onclick=()=>busy(reload);
+  function render(){
+    const {title,days,n,seat,roster,count,remaining,dates}=model;
+    const hasPlan=completePlan(seat.plan,roster);
+    host.innerHTML=`<h3>${esc(title)} · ${n} sujets · ${roster.length} élèves</h3>
+      ${days.length?`<button type="button" data-print="all">Imprimer toutes les listes enregistrées</button>
+      ${days.map((d,i)=>`<div class="qmpLine"><b>${d.number>n?"Rattrapage":d.number+"/"+n} · ${esc(planDate(d.date))}</b>
+      <span>${d.done||d.abs?d.done+" corrigé(s) · "+d.abs+" absent(s)":d.date<localDateISO()?"À vérifier":"Programmée"}</span>
+      <button type="button" data-print="${i}">Imprimer</button>
+      ${!d.done&&!d.abs&&d.date>=localDateISO()?`<button type="button" data-edit="${i}">Modifier la date</button>`:""}</div>`).join("")}`:""}
+      ${!count?"<p>Tous les sujets sont attribués. Signale les absences dans les résultats puis actualise pour préparer le rattrapage.</p>":`
+      <h3>${days.length>=n?"Rattrapage facultatif":"Séances à préparer"}</h3>
+      <p>${dates.length?"Dates proposées d’après les cours du planning. Vérifie les vacances, sorties et changements de cours.":"Aucun cours disponible dans le planning. Indique les dates ci-dessous."} ${remaining>count?"Les sujets restant à faire pourront être repris en rattrapage.":""}</p>
+      <label><input style="width:auto" type="checkbox" id="qmPlanSeats" ${hasPlan?"checked":"disabled"}> Séparer les voisins · ${hasPlan?(seat.synced?"plan synchronisé":"copie locale à vérifier"):"plan absent ou incomplet"}</label>
+      ${Array.from({length:count},(_,i)=>`<div class="qmpLine"><label>${days.length>=n?"Rattrapage":"Séance "+(days.length+i+1)+"/"+n} <input type="date" data-day="${i}" value="${dates[i]||""}" min="${localDateISO()}"></label><span>${dates[i]?"Planning":"Date à préciser"}</span></div>`).join("")}
+      <button type="button" data-generate>Préparer les attributions</button><div id="qmPlanPreview"></div>`}`;
+  }
+  function checkDate(date){
+    if(!date||!termForDate(date)||date<localDateISO()||memoScope({...model.source,date_qcu:date})!==memoScope(model.source))throw Error("Choisis des dates valides de cette année scolaire, à partir d’aujourd’hui.");
+    if(model.occupied.has(date))throw Error("Cette date est déjà prise pour ce mémo.");
+  }
+  host.oninput=()=>{preview=[];if($("qmPlanPreview"))$("qmPlanPreview").innerHTML="";};
+  host.onclick=ev=>{
+    const button=ev.target.closest("button");if(!button||!model)return;
+    const a=button.dataset,{days,n,roster,classe,sets,source,seat,seen,count}=model;
+    busy(async()=>{
+      if(a.print!=null)return printDistribution(model,a.print==="all"?days:[days[Number(a.print)]]);
+      if(a.edit!=null){
+        const d=days[Number(a.edit)];
+        button.parentNode.insertAdjacentHTML("beforeend",`<label>Nouvelle date <input type="date" value="${d.date}"></label><button type="button" data-move="${a.edit}">Enregistrer la date</button>`);
+        button.remove();msg.textContent="Après modification, réimprime les listes concernées.";return;
+      }
+      if(a.move!=null){
+        const d=days[Number(a.move)],date=button.parentNode.querySelector("input").value;
+        if(date===d.date)return render();
+        checkDate(date);
+        if((await planSnapshot(classe,source)).stamp!==model.stamp)throw Error("Les données ont changé. Actualise avant de continuer.");
+        const changed=await planData(db.from("qcu_sessions").update({date_qcu:date,trimestre:termForDate(date)}).eq("id",d.id).eq("created_by",owner).eq("date_qcu",d.date).select("id"));
+        if(!changed.length)throw Error("Date non modifiée. Actualise les séances.");
+        for(const [i,s] of sources.entries())if(s.id===d.id){
+          s.date_qcu=date;select.options[i+1].textContent=s.titre+" · "+date;
+        }
+        await reload();msg.textContent="Date modifiée. Réimprime les listes concernées.";return;
+      }
+      if(a.generate!=null){
+        const input=[...host.querySelectorAll("[data-day]")].map(el=>el.value);
+        let last=days.at(-1)?.date||"";
+        for(const date of input){checkDate(date);if(date<=last)throw Error("Indique des dates différentes dans l’ordre, après la dernière séance.");last=date;}
+        const edges=$("qmPlanSeats").checked?seatEdges(seat.plan):[];
+        const rotation=planRotation(roster,n,seen,edges,count);
+        preview=rotation.map((picks,i)=>({picks,date:input[i],number:days.length+i+1}));
+        $("qmPlanPreview").innerHTML=preview.map(day=>`<details style="margin:12px 0"><summary>${esc(planDate(day.date))} · ${day.picks.size} sujets à distribuer</summary>${sets.map((_,j)=>`<p><b>Sujet ${j+1}</b> · ${roster.filter(st=>day.picks.get(String(st.id))===j).map(st=>esc(st.prenom+" "+st.nom)).join(", ")||"—"}</p>`).join("")}</details>`).join("")+`<button class="primary" type="button" data-save>Enregistrer ${count} séance(s)</button>`;
+        msg.textContent="Vérifie les répartitions puis enregistre pour activer le scanner et l’impression.";return;
+      }
+      if(a.save!=null&&preview.length){
+        if((await planSnapshot(classe,source)).stamp!==model.stamp)throw Error("Attributions, classe ou plan modifiés. Actualise avant d’enregistrer.");
+        let saved=0;
+        try{
+          for(const d of preview){
+            msg.textContent="Enregistrement de la séance "+(saved+1)+" sur "+count+"…";
+            const result=await createSessionForClass(classe,roster.filter(st=>d.picks.has(String(st.id))),sets,source.niveau,source.chapitres,d.date,termForDate(d.date),model.title+" – rituel",d.picks);
+            if(result.error)throw Error(result.error);
+            saved++;
+          }
+        }finally{preview=[];await reload();}
+        msg.textContent=saved+" séance(s) enregistrée(s). Tu peux imprimer les listes.";
+      }
+    });
+  };
+}
+
 async function prepareExistingRitual(){
   if(!session||!subjects.length||!students.length||$("qmRitualSetup"))return;
   if(camera||currentScan)return alert("Termine le scan en cours et arrête la caméra avant de lancer un nouveau rituel.");
@@ -561,10 +799,13 @@ async function projectRitual(){
     const db=client();
     const [bank,recent]=await Promise.all([
       db.from("qcu_questions").select("chapitre").eq("created_by",window.qcuMemoUserId).eq("niveau",level).eq("active",true).order("chapitre"),
-      db.from("qcu_sessions").select("id,titre,date_qcu,chapitres").eq("created_by",window.qcuMemoUserId).eq("classe",classe).order("date_qcu",{ascending:false}).limit(30)
+      db.from("qcu_sessions").select("id,titre,date_qcu,chapitres").eq("created_by",window.qcuMemoUserId).eq("classe",classe).order("date_qcu",{ascending:false})
     ]);
     if(revision!==quickRevision||!host.isConnected)return;
-    const prefs=quickPrefs(classe),latest=recent.data?.[0];
+    const today=localDateISO(),prefs=quickPrefs(classe),latest=recent.data?.find(s=>s.date_qcu<=today);
+    const current=(recent.data||[]).filter(s=>s.date_qcu===today);
+    const rituals=current.filter(s=>memoTitle(s)!==s.titre);
+    const matches=rituals.length?rituals:current;
     const chapters=[...new Set((bank.data||[]).map(q=>Number(q.chapitre)).filter(Number.isInteger))].sort((a,b)=>a-b);
     const chosen=new Set((prefs.chapters||latest?.chapitres||[]).map(Number));
     if(!chosen.size&&chapters.length)chosen.add(chapters[chapters.length-1]);
@@ -578,9 +819,9 @@ async function projectRitual(){
       if(data)rows.unshift(data);
     }
     sel.innerHTML='<option value="">Choisir une session</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.date_qcu||"")+' · '+esc(x.titre||"QCU")+'</option>').join("");
-    if(preferId&&[...sel.options].some(o=>o.value===String(preferId)))sel.value=String(preferId);else if(prefs.lastSession&&rows.some(x=>String(x.id)===String(prefs.lastSession)))sel.value=String(prefs.lastSession);else if(latest)sel.value=String(latest.id);
+    if(preferId&&[...sel.options].some(o=>o.value===String(preferId)))sel.value=String(preferId);else if(matches.length===1)sel.value=String(matches[0].id);else if(matches.length>1)sel.value="";else if(prefs.lastSession&&rows.some(x=>x.date_qcu<=today&&String(x.id)===String(prefs.lastSession)))sel.value=String(prefs.lastSession);else if(latest)sel.value=String(latest.id);
     sel.disabled=quickBusy||!rows.length;
-    msg.textContent=bank.error||recent.error?"Chargement incomplet : "+(bank.error?.message||recent.error?.message):"Prêt · "+classe;
+    msg.textContent=bank.error||recent.error?"Chargement incomplet : "+(bank.error?.message||recent.error?.message):!preferId&&matches.length>1?"Plusieurs séances aujourd’hui. Choisis celle à scanner.":!preferId&&matches.length===1?"Séance du jour · "+classe:"Prêt · "+classe;
     quickButtons();
   }
   async function initQuick(){
@@ -681,7 +922,7 @@ async function projectRitual(){
       </section>
       <style>@import url(svt-fonts.css);
         #content .qmm-module [hidden]{display:none!important}
-        #qmTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+        .qmpLine{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #dfe9e3}.qmpLine b,.qmpLine label{margin-right:auto}#qmPlanField{border:0;min-width:0;padding:0}#qmPlanField button{margin:6px 0}#qmPlanMsg{font-weight:bold}#qmTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0}
         #qmTabs button{min-height:48px;white-space:normal;border:1px solid #cbd9d0;border-radius:10px;padding:10px;background:var(--card,#fff);color:var(--text,#203c30);font-weight:700;cursor:pointer}
         #qmTabs button[aria-selected="true"]{background:#285c45;color:white;border-color:#285c45}
         #qmTabs button:focus-visible{outline:2px solid #497cac;outline-offset:3px}
@@ -734,9 +975,16 @@ async function projectRitual(){
          <button type="button" id="qmTabGenerate" role="tab" aria-controls="qmPanelGenerate" aria-selected="true">Générer les sujets</button>
          <button type="button" id="qmTabBank" role="tab" aria-controls="qmPanelBank" aria-selected="false" tabindex="-1">Banque de questions</button>
          <button type="button" id="qmTabQr" role="tab" aria-controls="qmPanelQr" aria-selected="false" tabindex="-1">QR codes élèves</button>
+         <button type="button" id="qmTabPlan" role="tab" aria-controls="qmPanelPlan" aria-selected="false" tabindex="-1">Planification des rituels</button>
          <button type="button" id="qmTabResults" role="tab" aria-controls="qmPanelResults" aria-selected="false" tabindex="-1">Résultats</button>
        </div>
-       <section id="qmDailyPanel" class="card" style="padding:16px;margin-top:14px;cursor:default;${qcuView==="ritual"?'':'display:none!important'}" ${qcuView==="ritual"?'':'hidden'}>
+       <section id="qmPanelPlan" role="tabpanel" aria-labelledby="qmTabPlan" hidden style="display:none!important">
+        <h3>Planification des rituels</h3><p>Prépare les séances du mémo puis imprime une liste datée par séance pour le référent.</p>
+        <fieldset id="qmPlanField"><div class="qmpLine"><label>Classe<select id="qmPlanClass"></select></label>
+        <label>Mémo ou séance de départ<select id="qmPlanMemo"><option value="">Choisir une classe</option></select></label>
+        <button type="button" id="qmPlanRefresh">Actualiser</button></div><div id="qmPlanBody"></div></fieldset><p role="status" id="qmPlanMsg"></p>
+      </section>
+      <section id="qmDailyPanel" class="card" style="padding:16px;margin-top:14px;cursor:default;${qcuView==="ritual"?'':'display:none!important'}" ${qcuView==="ritual"?'':'hidden'}>
          <h3 style="margin-top:0">Rituel du jour</h3>
          <fieldset id="qmQuickFields">
            <label>Classe<select id="qmQuickClass"><option value="">Chargement…</option></select></label>
@@ -937,7 +1185,7 @@ async function projectRitual(){
       await loadBank();
       await loadSessionChapters();
     };
-    const names=["Generate","Bank","Qr","Results"],loaded=new Set();
+    const names=["Generate","Bank","Qr","Plan","Results"],loaded=new Set();
     const loadTab=async name=>{
       if(loaded.has(name))return;
       loaded.add(name);
@@ -970,7 +1218,7 @@ async function projectRitual(){
       };
     }
     if(ritual){await loadCorrectionClasses();await initQuick();}
-    else {await Promise.all([activateTab("Generate"),loadCorrectionClasses()]);}
+    else {await Promise.all([activateTab("Generate"),loadCorrectionClasses()]);initPlanner();}
   }
 
   async function loadBank() {
@@ -1968,7 +2216,7 @@ async function projectRitual(){
           if(ans?.is_correct==null)continue;
           rows.push({studentId:String(a.eleve_id),chapter:Number(q.chapitre_snapshot)||chapterByQuestion.get(String(q.question_id))||null,correct:Number(ans.is_correct===true),total:1});
         }
-        const rank=rows.length?4:a.statut==="absent"?3:single?2:1;
+        const rank=rows.length?4:a.statut==="absent"?3:single?(ses.date_qcu>localDateISO()?1.5:2):1;
         const old=group.cells.get(slot);
         if(old?.rows.length&&rows.length)group.duplicates++;
         if(!old||rank>=old.rank)group.cells.set(slot,{rank,rows});
@@ -1980,7 +2228,7 @@ async function projectRitual(){
         const labels=orderedSubjects.map(sub=>{
           const cell=cells.get(st.id+"|"+sub.code);
           if(!cell)return "—";
-          if(!cell.rows.length)return cell.rank===3?"ABS":cell.rank===2?"À corriger":"—";
+          if(!cell.rows.length)return cell.rank===3?"ABS":cell.rank===2?"À corriger":cell.rank===1.5?"Prévu":"—";
           const sc=cell.rows.reduce((n,r)=>n+r.correct,0);
           allChapterRows.push(...cell.rows);
           c+=sc;t+=cell.rows.length;done++;
