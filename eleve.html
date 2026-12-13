@@ -34,10 +34,10 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 <link rel="stylesheet" href="cahier-charte.css?v=2">
 <script src="config.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
-<script src="entrainement/catalogue.js?v=1"></script>
-<script src="entrainement/banque.js?v=1"></script>
-<script src="carnet.js?v=3"></script>
-<script src="chapter-fold.js?v=8"></script>
+<script src="entrainement/catalogue.js?v=2"></script>
+<script src="entrainement/banque.js?v=2"></script>
+<script src="carnet.js?v=4"></script>
+<script src="chapter-fold.js?v=9"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
 <script src="remediation-bank.js"></script>
 <script>
@@ -47,9 +47,9 @@ const fn=SUPABASE_URL+'/functions/v1/student-portal';
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+String(value||'')+'</div>','text/html'),root=doc.body.firstElementChild;if(!root)return '';root.querySelectorAll('script,style,iframe,object,embed,form,input,button').forEach(x=>x.remove());root.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==='href'||a.name==='src')&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name);}));return root.innerHTML;}
 async function api(token){const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'access',token})});const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Accès refusé');return j.data;}
-function chapterHtml(ch){
+function chapterHtml(ch,index){
  const pdf=(url,label)=>{try{const u=new URL(url,location.href);return url&&/^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':'';}catch{return '';}};
- let out='<article class="panel cahier-portal">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,personal:true,progress:progressionData(portal.corrections)});
+ let out='<article class="panel cahier-portal">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,number:index+1,personal:true,progress:progressionData(portal.corrections)});
  const sessions=Array.isArray(ch.seances)?ch.seances:(ch.sessions||[]);
  sessions.forEach((s,i)=>{out+='<div class="lesson"><h3 class="cahier-portal-session">'+ChapterFold.titleText(cleanRich(s.titre||s.title||('Séance '+(i+1))))+'</h3>';
   if(s.problematique||s.probleme||s.problem)out+='<div class="cahier-portal-question"><strong>Problème de la séance :</strong><div class="rich-output">'+ChapterFold.roleHtml(cleanRich(s.problematique||s.probleme||s.problem))+'</div></div>';

@@ -3,17 +3,27 @@ window.Entrainement=(()=>{
  const labels=['','Guidé','Application','Défi']
  const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+ const transmission='Chapitre 1 · Transmission de l’information génétique'
+ const first=(level,number)=>String(level).trim()[0]==='3'&&Number(number)===1
  const family=s=>{
   const n=norm(s)
+  if(/schema.*fonction/.test(n))return 'S'
   if(/echiquier|croisement/.test(n))return 'C'
   if(/texte explicatif|texte scientifique|rediger.*expli/.test(n))return 'T'
   if(/recherch|prelev|extraire|selectionn/.test(n))return 'R'
   if(/interpret|conclu/.test(n)&&!/graphique|tableau/.test(n))return 'I'
   return n
  }
- function matches(x,level,title,name){
+ function supplements(skills,level,number){
+  if(!first(level,number))return []
+  const names=new Set(initial.filter(x=>x.chapter===transmission).map(x=>x.skill))
+  return [...names].filter(n=>!skills.some(s=>family(s.nom)===family(n))).map(nom=>({nom,exercices:[],specific:[]}))
+ }
+ function matches(x,level,title,name,number){
   if(x.level!==String(level).trim()[0]||family(name)!==family(x.skill))return false
   if(!x.chapter)return true
+  if(x.chapter===transmission)return first(level,number)
+  if(first(level,number)&&x.chapter==='Génétique')return false
   const n=norm(title).replace(/^chapitre \d+ /,'')
   return norm(x.chapter)===n||(x.chapter==='Génétique'&&/\b(genetique|heredite|chromosomes?|meiose|alleles?|genotypes?|phenotypes?)\b/.test(n))
  }
@@ -30,13 +40,13 @@ window.Entrainement=(()=>{
   return a
  }
  const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
- const link=(u,t)=>/^(https:\/\/|entrainement\/[RICT][123](-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ const link=(u,t)=>/^(https:\/\/|entrainement\/(?:[RICT]|ch1-[IS])[123](-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
  function card(x){
   return `<section class="training-card"><small>${labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
  }
  function render(node,items){
-  const {level,title,name,choice}=node.dataset
-  const list=items.filter(x=>!x.hidden&&(choice&&x.chapter==="Génétique"&&x.level==="3"?String(level).startsWith("3")&&family(x.skill)===choice:matches(x,level,title,name))).sort((a,b)=>a.rank-b.rank)
+  const {level,title,name,choice,number}=node.dataset
+  const list=items.filter(x=>!x.hidden&&(choice&&x.chapter==="Génétique"&&x.level==="3"?String(level).startsWith("3")&&family(x.skill)===choice:matches(x,level,title,name,number))).sort((a,b)=>a.rank-b.rank)
   for(const slot of node.querySelectorAll('[data-training]')){
    const rows=list.filter(x=>!!x.chapter===(slot.dataset.training==='chapter'))
    slot.innerHTML=rows.map(card).join('')
@@ -194,5 +204,5 @@ window.Entrainement=(()=>{
   }).catch(()=>{})
  }
  function plain(html){const t=document.createElement('template');t.innerHTML=html||'';return t.content.textContent.trim()}
- return {attach,open,plain,matches}
+ return {attach,open,plain,matches,supplements}
 })()

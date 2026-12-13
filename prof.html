@@ -683,10 +683,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
-<script src="entrainement/catalogue.js?v=1"></script>
-<script src="entrainement/banque.js?v=1"></script>
-<script src="carnet.js?v=3"></script>
-<script src="chapter-fold.js?v=8"></script>
+<script src="entrainement/catalogue.js?v=2"></script>
+<script src="entrainement/banque.js?v=2"></script>
+<script src="carnet.js?v=4"></script>
+<script src="chapter-fold.js?v=9"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
@@ -2857,7 +2857,7 @@ async function previewStudentChapter(i){
     const saved=await saveChapter(i);if(saved!==true)return;
     const ch=normalizeChapter(currentClassData.contenu.chapitres[i]);
     const pdfs=[previewPdfLink(ch.germoirPdf,'Germoir à idées'),previewPdfLink(ch.schemaPdf,'Schéma-bilan (PDF)'),previewPdfLink(ch.memoPdf,'Fiche de mémorisation'),previewPdfLink(ch.evaluationPdf,'Évaluation de fin de chapitre')].join('');
-    let html=ChapterFold.render(ch,{rich:sanitizeRichHtml,pdf:previewPdfLink,level:classe,preview:true,number:i+1});
+    let html=ChapterFold.render(ch,{rich:sanitizeRichHtml,pdf:previewPdfLink,level:classe,preview:true,number:currentClassData.contenu.chapitres.slice(0,i+1).filter(c=>!c.archive).length});
     html+='<h2>📖 Séances</h2>';
     (ch.seances||[]).forEach((session,idx)=>{
       const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3 class="cahier-session-heading">Séance ${idx+1} — ${ChapterFold.titleText(sanitizeRichHtml(x.titre))||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${ChapterFold.roleHtml(sanitizeRichHtml(x.problematique))}</div>`:''}`;

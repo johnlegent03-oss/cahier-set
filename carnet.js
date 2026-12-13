@@ -70,7 +70,7 @@ function starter(n){
  function material(x){
   return `<section><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p>${valid(x.url)?`<a target="_blank" rel="noopener noreferrer" href="${esc(x.url)}">Ouvrir le document ↗</a>`:''}${x.answer?`<details><summary>Voir la correction</summary><p>${esc(x.answer)}</p></details>`:''}</section>`
  }
- const view=(s,level,title)=>`<div class="carnet" data-choice="${esc(s.training)}" data-level="${esc(level)}" data-title="${esc(Entrainement.plain(title))}" data-name="${esc(s.nom)}" data-items="${esc(JSON.stringify(clean(s.specific)))}">Chargement…</div>`
+ const view=(s,level,title,number)=>`<div class="carnet" data-number="${esc(number)}" data-choice="${esc(s.training)}" data-level="${esc(level)}" data-title="${esc(Entrainement.plain(title))}" data-name="${esc(s.nom)}" data-items="${esc(JSON.stringify(clean(s.specific)))}">Chargement…</div>`
  document.addEventListener('toggle',async e=>{
   if(!e.target.matches('.fold-skill-card[open]'))return
   const node=e.target.querySelector('.carnet')

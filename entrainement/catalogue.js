@@ -130,5 +130,71 @@ window.ExercicesInitiaux=[
     "minutes": "15 min",
     "url": "entrainement/T3.pdf",
     "answer": "entrainement/T3-corrige.pdf"
+  },
+  {
+    "id": "ch1-I1",
+    "skill": "Interpréter des résultats",
+    "title": "Deux fois plus d’ADN, deux fois plus de chromosomes ?",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 1,
+    "minutes": "10 min",
+    "url": "entrainement/ch1-I1.pdf",
+    "answer": "entrainement/ch1-I1-corrige.pdf"
+  },
+  {
+    "id": "ch1-I2",
+    "skill": "Interpréter des résultats",
+    "title": "D’où vient la fluorescence verte ?",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 2,
+    "minutes": "12 min",
+    "url": "entrainement/ch1-I2.pdf",
+    "answer": "entrainement/ch1-I2-corrige.pdf"
+  },
+  {
+    "id": "ch1-I3",
+    "skill": "Interpréter des résultats",
+    "title": "Même nombre de chromosomes, mêmes rayures ?",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 3,
+    "minutes": "15 min",
+    "url": "entrainement/ch1-I3.pdf",
+    "answer": "entrainement/ch1-I3-corrige.pdf"
+  },
+  {
+    "id": "ch1-S1",
+    "skill": "Construire un schéma fonctionnel",
+    "title": "Du chromosome à la couleur des pétales",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 1,
+    "minutes": "10 min",
+    "url": "entrainement/ch1-S1.pdf",
+    "answer": "entrainement/ch1-S1-corrige.pdf"
+  },
+  {
+    "id": "ch1-S2",
+    "skill": "Construire un schéma fonctionnel",
+    "title": "Comment une plaie se referme-t-elle ?",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 2,
+    "minutes": "15 min",
+    "url": "entrainement/ch1-S2.pdf",
+    "answer": "entrainement/ch1-S2-corrige.pdf"
+  },
+  {
+    "id": "ch1-S3",
+    "skill": "Construire un schéma fonctionnel",
+    "title": "Une tache blanche de génération en génération",
+    "level": "3",
+    "chapter": "Chapitre 1 · Transmission de l’information génétique",
+    "rank": 3,
+    "minutes": "18 min",
+    "url": "entrainement/ch1-S3.pdf",
+    "answer": "entrainement/ch1-S3-corrige.pdf"
   }
 ];
