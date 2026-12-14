@@ -412,8 +412,9 @@ async function renderRitualRoster(){
     const rows=await ritualRows(),map=new Map(rows.map(a=>[String(a.eleve_id),a]));if(session?.id!==sid)return;
     host.innerHTML=`<h4>Attributions du rituel · ${rows.filter(a=>a.statut==="corrige").length} corrigée(s)</h4><p class="muted">Le QR identifie le sujet. Tu peux modifier les attributions avant le scan.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${students.map(st=>{
       const a=map.get(String(st.id));if(!a)return `<div style="padding:8px;border:1px solid #ddd;border-radius:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><p>Non attribué à cette session.</p></div>`;
-      return `<div style="border:1px solid #ddd;border-radius:8px;padding:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><select aria-label="Sujet" data-ritual-sub="${esc(a.id)}" ${a.statut!=="attribue"||camera||currentScan?"disabled":""}>${subjects.map(sub=>`<option value="${esc(sub.id)}" ${String(sub.id)===String(a.sujet_id)?"selected":""}>Sujet ${esc(sub.code)}</option>`).join("")}</select><select aria-label="Présence" data-ritual-status="${esc(a.id)}" ${a.statut==="corrige"||camera||currentScan?"disabled":""}><option value="attribue" ${a.statut==="attribue"?"selected":""}>Présent</option><option value="absent" ${a.statut==="absent"?"selected":""}>Absent</option>${a.statut==="corrige"?'<option value="corrige" selected>Corrigé</option>':""}</select></div>`;
+      return `<div style="border:1px solid #ddd;border-radius:8px;padding:8px"><strong>${esc(st.prenom)} ${esc(st.nom)}</strong><select aria-label="Sujet" data-ritual-sub="${esc(a.id)}" ${a.statut!=="attribue"||camera||currentScan?"disabled":""}>${subjects.map(sub=>`<option value="${esc(sub.id)}" ${String(sub.id)===String(a.sujet_id)?"selected":""}>Sujet ${esc(sub.code)}</option>`).join("")}</select><select aria-label="Présence" data-ritual-status="${esc(a.id)}" ${a.statut==="corrige"||camera||currentScan?"disabled":""}><option value="attribue" ${a.statut==="attribue"?"selected":""}>Présent</option><option value="absent" ${a.statut==="absent"?"selected":""}>Absent</option>${a.statut==="corrige"?'<option value="corrige" selected>Corrigé</option>':""}</select>${paperButton(a)}</div>`;
     }).join("")}</div>`;
+    bindPaperRoster(host,rows);
     const edit=async(id,patch)=>{
       const a=rows.find(x=>String(x.id)===id);if(!a||session?.id!==sid||camera||currentScan||a.statut==="corrige")return;
       try{
@@ -1093,7 +1094,7 @@ async function projectRitual(){
           <div id="qmSubjectRoster" style="margin:10px 0"></div>
           <section id="qmOldImport" ${qcuView==="ritual"?"hidden":""} style="margin:12px 0;padding:14px;border:1px solid #c8d2df;border-radius:10px;background:#f8fafc">
             <h4 style="margin-top:0">Importer les résultats d'un ancien questionnaire</h4>
-            <p class="muted">L'import des anciens fichiers concerne les sujets 1 à 4 uniquement (Nom, Sujet 1, Sujet 2, Sujet 3, Sujet 4). Les autres sujets utilisent la correction par scanner.</p>
+            <p class="muted">L'import des anciens fichiers concerne les sujets 1 à 4 uniquement (Nom, Sujet 1, Sujet 2, Sujet 3, Sujet 4). Pour les autres sujets, utilise le scanner ou la saisie papier.</p>
             <label>Fichier de résultats (.xlsx ou .csv)<input id="qmResultsFile" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled></label>
             <p class="muted" style="margin:8px 0 4px">Corrigé des quatre sujets — modifiable pour chaque import :</p>
             <div class="qmm-fields">
@@ -2180,7 +2181,7 @@ async function projectRitual(){
     const {data:roster,error:re}=await db.from("Eleves").select("id,nom,prenom,classe").eq("classe",classe).order("nom").order("prenom");
     if(re){msg.textContent="Erreur de chargement des élèves : "+re.message;return;}
     const names=new Map((roster||[]).map(st=>[String(st.id),`${st.prenom||""} ${st.nom||""}`.trim()]));
-    const allChapterRows=[],groups=new Map(); let html="";
+    const allChapterRows=[],groups=new Map(),paperItems=new Map(); let html="";
     for(const ses of sessions){
       const {data:subs,error:sue}=await db.from("qcu_sujets").select("id,code").eq("session_id",ses.id).order("code");
       if(sue){msg.textContent="Erreur de lecture des sujets : "+sue.message;return;}
@@ -2219,7 +2220,7 @@ async function projectRitual(){
         const rank=rows.length?4:a.statut==="absent"?3:single?(ses.date_qcu>localDateISO()?1.5:2):1;
         const old=group.cells.get(slot);
         if(old?.rows.length&&rows.length)group.duplicates++;
-        if(!old||rank>=old.rank)group.cells.set(slot,{rank,rows});
+        if(!old||rank>=old.rank)group.cells.set(slot,{rank,rows,a,ses});
       }
     }
     for(const {ses,orderedSubjects,dates,cells,duplicates} of groups.values()){
@@ -2228,6 +2229,10 @@ async function projectRitual(){
         const labels=orderedSubjects.map(sub=>{
           const cell=cells.get(st.id+"|"+sub.code);
           if(!cell)return "—";
+          if(!cell.rows.length&&[2,3].includes(cell.rank)&&cell.ses.date_qcu<=localDateISO()&&["attribue","absent"].includes(cell.a.statut)){
+            paperItems.set(String(cell.a.id),{a:cell.a,ses:cell.ses,classe,name:names.get(String(st.id)),code:sub.code});
+            return {button:paperButton(cell.a,cell.rank===3?"ABS":"À corriger")};
+          }
           if(!cell.rows.length)return cell.rank===3?"ABS":cell.rank===2?"À corriger":cell.rank===1.5?"Prévu":"—";
           const sc=cell.rows.reduce((n,r)=>n+r.correct,0);
           allChapterRows.push(...cell.rows);
@@ -2238,7 +2243,7 @@ async function projectRitual(){
       });
       html+=`<details open style="margin:12px 0;border:1px solid #ddd;border-radius:9px;padding:10px"><summary><strong>${esc(memoTitle(ses))}</strong> · ${esc(ses.niveau||"")} · T${esc(termForDate(ses.date_qcu)||"—")} · ${dates.size} séance(s)</summary><p class="muted">${[...dates].map(d=>esc(d.split("-").reverse().join("/"))).join(" · ")}</p>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:.92em"><thead><tr><th style="text-align:left">Élève</th>${orderedSubjects.map(sub=>`<th>Sujet ${esc(sub.code)}</th>`).join("")}<th>Corrigés</th><th>Total des ${orderedSubjects.length} sujets</th></tr></thead><tbody>
-        ${studentRows.map(r=>`<tr><td style="padding:6px;border-top:1px solid #ddd">${esc(names.get(String(r.st.id))||r.st.id)}</td>${r.cells.map(v=>`<td style="padding:6px;border-top:1px solid #ddd;text-align:center">${esc(v)}</td>`).join("")}<td style="text-align:center">${r.done}/${orderedSubjects.length}</td><td style="padding:6px;border-top:1px solid #ddd;text-align:center"><strong>${r.t?esc(scoreLabel(r.c,r.t)):"Non évalué"}</strong></td></tr>`).join("")}
+        ${studentRows.map(r=>`<tr><td style="padding:6px;border-top:1px solid #ddd">${esc(names.get(String(r.st.id))||r.st.id)}</td>${r.cells.map(v=>`<td style="padding:6px;border-top:1px solid #ddd;text-align:center">${v.button||esc(v)}</td>`).join("")}<td style="text-align:center">${r.done}/${orderedSubjects.length}</td><td style="padding:6px;border-top:1px solid #ddd;text-align:center"><strong>${r.t?esc(scoreLabel(r.c,r.t)):"Non évalué"}</strong></td></tr>`).join("")}
         </tbody></table></div><p class="muted">— = à faire · ABS = absent. Le total ne tient compte que des réponses évaluées. ${duplicates?duplicates+" doublon(s) corrigé(s) : seule la dernière correction par sujet est comptée dans ce bilan.":""}</p></details>`;
     }
     if(!html){msg.textContent="Aucun sujet exploitable n'a été trouvé.";return;}
@@ -2246,7 +2251,11 @@ async function projectRitual(){
     const chapterTotals=new Map();
     for(const r of allChapterRows){if(!Number.isFinite(r.chapter))continue;const key=`${r.studentId}|${r.chapter}`;const v=chapterTotals.get(key)||{studentId:r.studentId,chapter:r.chapter,correct:0,total:0};v.correct+=r.correct;v.total+=r.total;chapterTotals.set(key,v);}
     const chapterHtml=chapters.length?`<section style="margin-top:18px"><h3>Bilan cumulatif par chapitre — ${esc(classe)}</h3><p class="muted">Les résultats se cumulent sur toutes les mémorisations de l'année. Seules les réponses effectivement corrigées sont prises en compte ; les absences et sujets non réalisés ne valent pas zéro.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.92em"><thead><tr><th style="text-align:left">Élève</th>${chapters.map(c=>`<th>Chap. ${c}</th>`).join("")}<th>Total</th></tr></thead><tbody>${(roster||[]).map(st=>{let c=0,t=0;const cells=chapters.map(ch=>{const v=chapterTotals.get(`${st.id}|${ch}`);if(!v)return "—";c+=v.correct;t+=v.total;return scoreLabel(v.correct,v.total);});return `<tr><td style="padding:6px;border-top:1px solid #ddd">${esc(names.get(String(st.id))||st.id)}</td>${cells.map(v=>`<td style="padding:6px;border-top:1px solid #ddd;text-align:center">${esc(v)}</td>`).join("")}<td style="padding:6px;border-top:1px solid #ddd;text-align:center"><strong>${t?esc(scoreLabel(c,t)):"Non évalué"}</strong></td></tr>`;}).join("")}</tbody></table></div></section>`:`<p class="muted">Aucun résultat par chapitre n'est encore disponible.</p>`;
-    host.innerHTML=html+chapterHtml;
+    host.innerHTML=(paperItems.size?"<p>Copie papier sans carte ? Clique sur <b>À corriger</b> ou <b>ABS</b> pour saisir les réponses de l’élève.</p>":"")+html+chapterHtml;
+    host.onclick=e=>{
+      const btn=e.target.closest("[data-paper]");
+      if(btn)openPaper(paperItems.get(btn.dataset.paper));
+    };
     msg.textContent=`Bilan chargé pour ${classe} : ${groups.size} mémorisation(s), ${roster?.length||0} élève(s).`;
   }
 
@@ -2658,11 +2667,12 @@ async function projectRitual(){
       <p class="muted">Tu peux signaler une absence pour ce sujet uniquement. L'élève pourra réaliser les autres sujets normalement.</p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px">${students.map(st=>{
         const a=byStudent.get(String(st.id));const absent=a?.statut==="absent";
-        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #ddd;border-radius:7px;padding:7px">
-          <span>${esc(st.prenom)} ${esc(st.nom)}</span><select data-qm-attendance="${esc(st.id)}" aria-label="Statut de ${esc(st.prenom)} ${esc(st.nom)}">
-            <option value="present" ${!absent?"selected":""}>À évaluer / présent</option><option value="absent" ${absent?"selected":""}>Absent</option>
-          </select></div>`;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border:1px solid #ddd;border-radius:7px;padding:7px">
+          <span>${esc(st.prenom)} ${esc(st.nom)}</span><select ${a?.statut==="corrige"?"disabled":""} data-qm-attendance="${esc(st.id)}" aria-label="Statut de ${esc(st.prenom)} ${esc(st.nom)}">
+            <option value="present" ${!absent?"selected":""}>${a?.statut==="corrige"?"Corrigé":"À évaluer / présent"}</option><option value="absent" ${absent?"selected":""}>Absent</option>
+          </select>${paperButton(a)}</div>`;
       }).join("")}</div>`;
+    bindPaperRoster(host,data||[],subject);
     host.querySelectorAll("[data-qm-attendance]").forEach(sel=>sel.addEventListener("change",()=>setSubjectAttendance(sel.dataset.qmAttendance,sel.value)));
   }
 
@@ -2673,6 +2683,90 @@ async function projectRitual(){
       .eq("session_id",session.id).eq("sujet_id",subject.id).eq("eleve_id",studentId).select("id").maybeSingle();
     if(error){alert("Impossible d'enregistrer le statut : "+error.message);await loadSubjectRoster();return;}
     if(status==="absent"&&currentScan?.studentId===String(studentId)){currentScan=null;$("qmReview").innerHTML="";}
+  }
+
+  function answerRows(questions,answers,user,attributionId,subjectId,automatic){
+      return questions.map((q,i)=>({created_by:user,attribution_id:attributionId,sujet_id:subjectId,sujet_question_id:q.id,
+        scan_id:null,selected_options:answers[i]?[answers[i]]:[],statut:!answers[i]?"sans_reponse":answers[i]===q.correct_option_snapshot?"correct":"incorrect",
+        is_correct:answers[i]?answers[i]===q.correct_option_snapshot:null,verification_manuelle:!automatic,reviewed_by:automatic?null:user,reviewed_at:automatic?null:new Date().toISOString()}));
+  }
+  async function saveNewAnswers(db,rows,attributionId){
+        const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id",ignoreDuplicates:true});
+        if(error)throw error;
+        const check=await db.from("qcu_reponses").select("sujet_question_id,selected_options,is_correct").eq("attribution_id",attributionId);
+        if(check.error)throw check.error;
+        const actual=new Map((check.data||[]).map(x=>[String(x.sujet_question_id),x]));
+        if(actual.size!==5||!rows.every(x=>{const y=actual.get(String(x.sujet_question_id));return y&&JSON.stringify(x.selected_options)===JSON.stringify(y.selected_options)&&x.is_correct===y.is_correct;}))throw Error("Des réponses différentes existent déjà. Vérifie la fiche avant de les remplacer.");
+  }
+  function paperButton(a,label="Saisir la copie papier"){
+    return a&&["attribue","absent"].includes(a.statut)?`<button type="button" data-paper="${esc(a.id)}" title="Saisir la copie papier" style="padding:6px 9px;margin:4px 0;white-space:nowrap">${esc(label)}</button>`:"";
+  }
+  async function savePaper(item,answers,confirmPresence){
+    const {a,ses}=item,db=client(),user=window.qcuMemoUserId,subjectId=a.sujet_id;
+    if(answers.length!==5||answers.some(v=>!["A","B","C","D","-"].includes(v))||answers.every(v=>v==="-"))throw Error("Renseigne les cinq choix avec au moins une réponse.");
+    if(a.statut==="absent"&&!confirmPresence)throw Error("Confirme la présence de l’élève.");
+    const [attr,qs]=await Promise.all([
+      db.from("qcu_attributions").select("id,statut").eq("session_id",ses.id).eq("eleve_id",a.eleve_id).eq("sujet_id",subjectId).eq("id",a.id).single(),
+      db.from("qcu_sujet_questions").select("id,position,correct_option_snapshot").eq("sujet_id",subjectId).order("position")
+    ]);
+    if(attr.error||qs.error)throw attr.error||qs.error;
+    if(!attr.data||attr.data.statut!==a.statut||!["attribue","absent"].includes(attr.data.statut))throw Error("Attribution modifiée ou déjà corrigée. Actualise les résultats.");
+    if(qs.data?.length!==5||qs.data.some((q,i)=>Number(q.position)!==i+1||!["A","B","C","D"].includes(q.correct_option_snapshot)))throw Error("Corrigé incomplet ou invalide.");
+    const rows=answerRows(qs.data,answers.map(v=>v==="-"?"":v),user,a.id,subjectId,false);
+    const existing=await db.from("qcu_reponses").select("sujet_question_id").eq("attribution_id",a.id);
+    if(existing.error)throw existing.error;
+    if(existing.data?.length&&existing.data.length!==5)throw Error("Des réponses partielles existent déjà. Vérifie la copie avant toute modification.");
+    await saveNewAnswers(db,rows,a.id);
+    const update=await db.from("qcu_attributions").update({statut:"corrige"}).eq("id",a.id).eq("sujet_id",subjectId).eq("statut",a.statut).select("id").maybeSingle();
+    if(update.error||!update.data)throw update.error||Error("Réponses écrites mais statut non confirmé. Actualise et vérifie la copie.");
+    return scoreLabel(rows.filter(r=>r.is_correct===true).length,rows.filter(r=>r.is_correct!==null).length);
+  }
+
+  function openPaper(item){
+    if(!item||$("qmPaper"))return;
+    if(camera||scanSaving||currentScan)return alert("Termine le scan et arrête la caméra avant la saisie papier.");
+    const {a,ses,name,code,classe}=item,absent=a.statut==="absent";
+    const d=document.createElement("dialog");d.id="qmPaper";
+    d.style.cssText="width:min(500px,94vw);box-sizing:border-box;border:1px solid #aebfb7;border-radius:16px;padding:20px;color:#18392c;background:white";
+    d.innerHTML=`<h2 style="margin:0">Copie papier · Sujet ${esc(code)}</h2>
+      <p><b>${esc(name)} · ${esc(classe)}</b><br>${esc(memoTitle(ses))} · ${esc(planDate(ses.date_qcu))}</p>
+      <form><fieldset style="border:0;padding:0;margin:0;min-width:0"><legend>Recopie les réponses de l’élève.</legend>
+      <style>#qmPaper label{display:flex;align-items:center;justify-content:center;cursor:pointer}#qmPaper input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}#qmPaper span{display:block;width:100%;text-align:center;padding:10px 0;border:1px solid #becfc4;border-radius:8px}#qmPaper input:checked+span{background:#215d46;color:white;font-weight:bold}#qmPaper input:focus-visible+span{outline:2px solid #1877ac}</style>
+      ${[1,2,3,4,5].map(n=>`<div role="group" aria-label="Question ${n}" style="display:grid;grid-template-columns:30px repeat(4,1fr) 1.5fr;gap:5px;align-items:center;margin:8px 0"><b>Q${n}</b>${["A","B","C","D","-"].map(v=>`<label><input type="radio" name="q${n}" value="${v}" required><span>${v==="-"?"Vide":v}</span></label>`).join("")}</div>`).join("")}
+      <small>« Vide » exclut la question du calcul, comme sur une carte scannée.</small>
+      ${absent?'<label style="margin:12px 0;gap:10px"><input type="checkbox" name="present" required>Je confirme que cet élève a participé. La correction remplacera l’absence.</label>':""}
+      <p role="status" aria-live="polite"></p><button type="submit" class="primary">Enregistrer la copie</button> <button type="button">Annuler</button></fieldset></form>`;
+    document.body.appendChild(d);
+    const form=d.querySelector("form"),field=form.querySelector("fieldset"),msg=form.querySelector("p");
+    d.oncancel=e=>{if(field.disabled)e.preventDefault();};
+    d.onclose=()=>d.remove();
+    form.querySelector('[type=button]').onclick=()=>d.close();
+    form.onsubmit=async e=>{
+      e.preventDefault();if(field.disabled)return;
+      const data=new FormData(form),answers=[1,2,3,4,5].map(n=>data.get("q"+n));
+      field.disabled=true;msg.textContent="Enregistrement…";
+      let score;
+      try{score=await savePaper(item,answers,data.has("present"));}
+      catch(err){field.disabled=false;msg.textContent=err.message||String(err);return;}
+      d.close();
+      const notice="Copie enregistrée · "+name+" · "+score;
+      if(session?.id===ses.id){$("qmCorrectionMsg").textContent=notice;await loadSubjectRoster();}
+      if($("qmResultsClass")?.value===classe&&$("qmResultsHost")?.innerHTML){
+        await loadResults();
+        if($("qmResultsMsg"))$("qmResultsMsg").textContent=notice+" · "+$("qmResultsMsg").textContent;
+      }
+    };
+    d.showModal();
+  }
+  function bindPaperRoster(host,attrs,subject){
+    const ses=session;
+    host.onclick=e=>{
+      const btn=e.target.closest("[data-paper]");if(!btn||session!==ses)return;
+      const a=attrs.find(x=>String(x.id)===btn.dataset.paper);
+      if(!a)return;
+      const sub=subject||subjects.find(s=>String(s.id)===String(a.sujet_id)),st=students.find(s=>String(s.id)===String(a.eleve_id));
+      if(st&&sub)openPaper({a:{...a,sujet_id:sub.id},ses,classe:ses.classe,name:st.prenom+" "+st.nom,code:sub.code});
+    };
   }
 
   function renderAnswerReview(errorMessage="") {
@@ -2712,16 +2806,9 @@ async function projectRitual(){
       if(attr.data.statut==="corrige"&&!scan.allowReplace)throw Error("Fiche déjà corrigée. Reprends le scan manuellement pour la modifier.");
       if(qs.data?.length!==5||qs.data.some((q,i)=>Number(q.position)!==i+1||!["A","B","C","D"].includes(q.correct_option_snapshot)))throw Error("Le corrigé du sujet est incomplet ou invalide.");
       if(session?.id!==scan.sessionId||currentScan!==scan)throw Error("La session a changé.");
-      const rows=qs.data.map((q,i)=>({created_by:user,attribution_id:attr.data.id,sujet_id:subjectId,sujet_question_id:q.id,
-        scan_id:null,selected_options:answers[i]?[answers[i]]:[],statut:!answers[i]?"sans_reponse":answers[i]===q.correct_option_snapshot?"correct":"incorrect",
-        is_correct:answers[i]?answers[i]===q.correct_option_snapshot:null,verification_manuelle:!automatic,reviewed_by:automatic?null:user,reviewed_at:automatic?null:new Date().toISOString()}));
+      const rows=answerRows(qs.data,answers,user,attr.data.id,subjectId,automatic);
       if(automatic){
-        const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id",ignoreDuplicates:true});
-        if(error)throw error;
-        const check=await db.from("qcu_reponses").select("sujet_question_id,selected_options,is_correct").eq("attribution_id",attr.data.id);
-        if(check.error)throw check.error;
-        const actual=new Map((check.data||[]).map(x=>[String(x.sujet_question_id),x]));
-        if(actual.size!==5||!rows.every(x=>{const y=actual.get(String(x.sujet_question_id));return y&&JSON.stringify(x.selected_options)===JSON.stringify(y.selected_options)&&x.is_correct===y.is_correct;}))throw Error("Des réponses différentes existent déjà. Vérifie la fiche avant de les remplacer.");
+        await saveNewAnswers(db,rows,attr.data.id);
       }else{
         const {error}=await db.from("qcu_reponses").upsert(rows,{onConflict:"attribution_id,sujet_question_id"});
         if(error)throw error;
