@@ -1108,7 +1108,7 @@ function richToolbar(id){
 }
 function rememberSelection(id){
   const el=document.getElementById(id);if(!el)return;
-  const sel=window.getSelection();if(sel&&sel.rangeCount&&el.contains(sel.anchorNode))richRanges[id]=sel.getRangeAt(0).cloneRange();
+  const sel=window.getSelection();if(sel&&sel.rangeCount&&el.contains(sel.anchorNode)&&el.contains(sel.focusNode))richRanges[id]=sel.getRangeAt(0).cloneRange();
 }
 function restoreSelection(id){
   const r=richRanges[id];if(!r)return false;const sel=window.getSelection();
@@ -1207,7 +1207,7 @@ async function insertRichImage(id){
 // Cette séparation évite les suppressions du texte liées aux contenteditable imbriqués.
 function activateRichTextBox(box){
   if(!box)return null;
-  box.contentEditable="false";
+  if(box.contentEditable!=="false")box.contentEditable="false";
   let input=box.querySelector(":scope > [data-rich-text-input]");
   if(!input){
     input=document.createElement("div");
@@ -1216,8 +1216,8 @@ function activateRichTextBox(box){
     while(box.firstChild)input.appendChild(box.firstChild);
     box.appendChild(input);
   }
-  input.contentEditable="true";
-  input.tabIndex=0;
+  if(input.contentEditable!=="true")input.contentEditable="true";
+  if(input.tabIndex!==0)input.tabIndex=0;
   input.style.minHeight="42px";
   input.style.outline="none";
   input.style.whiteSpace="pre-wrap";
@@ -1377,6 +1377,41 @@ function insertRichTable(id){
   html+='</tbody></table><p><br></p>';
   document.execCommand('insertHTML',false,html);rememberSelection(id);scheduleAutosave();
 }
+// Appliquer la couleur directement aux fragments de texte sélectionnés.
+// Un span intérieur explicite résiste aux anciennes règles de charte en !important.
+function applyRichTextColor(target,range,value){
+  if(!range||!target.contains(range.startContainer)||!target.contains(range.endContainer))return false;
+  if(range.collapsed){
+    if(!target.matches('[data-rich-text-input]'))return false;
+    if(!target.textContent.trim()){target.style.setProperty('color',value,'important');return true;}
+    range=range.cloneRange();range.selectNodeContents(target);
+  }
+  const walker=document.createTreeWalker(target,NodeFilter.SHOW_TEXT);
+  const parts=[];
+  for(let n=walker.nextNode();n;n=walker.nextNode()){
+    const inner=n.parentElement.closest('[data-rich-text-input]');
+    if((inner&&inner!==target)||!range.intersectsNode(n))continue;
+    const start=n===range.startContainer?range.startOffset:0;
+    const end=n===range.endContainer?range.endOffset:n.length;
+    if(end>start)parts.push({n,start,end});
+  }
+  if(!parts.length)return false;
+  const spans=[];
+  for(const {n,start,end} of parts){
+    const selected=start?n.splitText(start):n;
+    if(end-start<selected.length)selected.splitText(end-start);
+    const span=document.createElement('span');span.style.setProperty('color',value,'important');
+    selected.before(span);span.appendChild(selected);spans.push(span);
+  }
+  const next=document.createRange();next.setStart(spans[0].firstChild,0);
+  const last=spans.at(-1).firstChild;next.setEnd(last,last.length);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(next);return true;
+}
+document.addEventListener("pointerdown",e=>{
+  const toolbar=e.target.closest?.(".rich-toolbar");
+  const editor=toolbar?.nextElementSibling;
+  if(editor?.matches(".rich-editor")&&editor.id)rememberSelection(editor.id);
+},true);
 function richCmd(id,cmd,value=null){
   const editor=document.getElementById(id);if(!editor)return;
   // Capturer la sélection avant tout changement de focus, y compris dans une zone flottante.
@@ -1391,7 +1426,7 @@ function richCmd(id,cmd,value=null){
   if(saved&&inside(saved)&&selection){
     selection.removeAllRanges();selection.addRange(saved);
   }
-  document.execCommand(cmd,false,value);
+  if(cmd!=="foreColor"||!applyRichTextColor(target,saved,value))document.execCommand(cmd,false,value);
   rememberSelection(id);
   scheduleAutosave();
 }
