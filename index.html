@@ -627,7 +627,7 @@ body>header{display:none!important}main#content{max-width:none!important;padding
 @media print{.vocabulary-card{box-shadow:none!important;background:#fff!important}.vocabulary-actions{display:none}}
 </style>
 <link rel="stylesheet" href="chapter-fold.css?v=2">
-<link rel="stylesheet" href="cahier-charte.css?v=2">
+<link rel="stylesheet" href="cahier-charte.css?v=3">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
@@ -963,7 +963,7 @@ function renderEntries(entries,label){
   if(!entries?.length)return "";
   const kind=label.includes("Correction")?"correction":label.includes("Bilan")?"summary":"activity";
   const title=kind==="activity"?"Activité":kind==="correction"?"Correction":"Bilan · À retenir";
-  return `<section class="lesson-block block-${kind}"><h4>${title}</h4>${entries.map(e=>`<div class="lesson-entry">${e.date?`<div class="day-date">${fmtDate(e.date)}</div>`:""}<div class="rich-output">${kind==="summary"?ChapterFold.roleHtml(e.texte):e.texte||""}</div>${pdfButton(e.pdf,title)}</div>`).join("")}</section>`;
+  return `<section class="lesson-block block-${kind}"><h4>${title}</h4>${entries.map(e=>`<div class="lesson-entry">${e.date?`<div class="day-date">${fmtDate(e.date)}</div>`:""}<div class="rich-output">${e.texte||""}</div>${pdfButton(e.pdf,title)}</div>`).join("")}</section>`;
 }
 
 function plainChapterText(value){
@@ -1088,7 +1088,7 @@ function chapterPrintHtml(ch,i){
   const linked=(url,label)=>isInteractiveDocument(url)?`<div class="print-pdf"><span>ACTIVITÉ INTERACTIVE</span> · <a href="${esc(interactiveDocumentHref(url))}">Ouvrir en ligne</a></div>`:url?`<div class="print-pdf"><span>DOCUMENT PDF</span> · <a href="${esc(url)}">${esc(label)}</a></div>`:"";
   const entries=(arr,label,kind)=>{
     if(!arr?.length)return "";
-    return `<section class="print-learning print-${kind}">${arr.map((e,n)=>`<div class="print-entry ${n===0?"print-entry-first":""}">${n===0?`<h3>${label}</h3>`:""}${e.date?`<div class="print-date">${fmtDate(e.date)}</div>`:""}${e.texte?`<div class="rich-output">${kind==="summary"?ChapterFold.roleHtml(e.texte):e.texte}</div>`:""}${linked(e.pdf,"Ouvrir le document associé")}</div>`).join("")}</section>`;
+    return `<section class="print-learning print-${kind}">${arr.map((e,n)=>`<div class="print-entry ${n===0?"print-entry-first":""}">${n===0?`<h3>${label}</h3>`:""}${e.date?`<div class="print-date">${fmtDate(e.date)}</div>`:""}${e.texte?`<div class="rich-output">${e.texte}</div>`:""}${linked(e.pdf,"Ouvrir le document associé")}</div>`).join("")}</section>`;
   };
   return `<article class="print-notebook">
     <header class="print-cover"><div class="print-meta">CAHIER NUMÉRIQUE DE SVT · ${esc(classe)}</div><h1>Chapitre ${i+1} — ${ChapterFold.titleText(ch.titre)}</h1><p class="print-motto">Chaque observation est le début d'une découverte.</p></header>
