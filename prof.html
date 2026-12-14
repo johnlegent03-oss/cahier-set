@@ -1094,6 +1094,7 @@ function richToolbar(id){
     <button type="button" onmousedown="event.preventDefault()" onclick="cropSelectedRichImage('${id}')" title="Rogner l’image sélectionnée">✂️ Rogner</button>
     <button type="button" onmousedown="event.preventDefault()" onclick="richCmd('${id}','foreColor','#c0392b')" title="Rouge">🔴</button>
     <button type="button" onmousedown="event.preventDefault()" onclick="richCmd('${id}','foreColor','#2980b9')" title="Bleu">🔵</button>
+    <span title="Correctif couleur des zones de texte" style="font-size:10px;color:#526d48">Couleurs v4</span>
     <button type="button" class="palette-red" onmousedown="event.preventDefault()" onclick="richCmd('${id}','foreColor','#c0392b')" title="Texte rouge">🔴</button>
     <button type="button" class="palette-blue" onmousedown="event.preventDefault()" onclick="richCmd('${id}','foreColor','#2471a3')" title="Texte bleu">🔵</button>
     <button type="button" class="palette-green" onmousedown="event.preventDefault()" onclick="richCmd('${id}','foreColor','#218c55')" title="Texte vert">🟢</button>
@@ -1412,13 +1413,74 @@ document.addEventListener("pointerdown",e=>{
   const editor=toolbar?.nextElementSibling;
   if(editor?.matches(".rich-editor")&&editor.id)rememberSelection(editor.id);
 },true);
+// Une zone flottante est un hôte d'édition indépendant : mémoriser
+// sa sélection directement, sans dépendre de la sélection du parent.
+const floatingTextSelections=new Map();
+function floatingTextHost(node){
+  return (node?.nodeType===1?node:node?.parentElement)?.closest?.('.rich-editor [data-rich-text-input]');
+}
+function captureFloatingText(){
+  const sel=window.getSelection();
+  if(!sel?.rangeCount)return;
+  const r=sel.getRangeAt(0),input=floatingTextHost(r.startContainer);
+  if(!input||input!==floatingTextHost(r.endContainer))return;
+  const editor=input.closest('.rich-editor');
+  if(editor?.id)floatingTextSelections.set(editor.id,{input,range:r.cloneRange()});
+}
+document.addEventListener('selectionchange',captureFloatingText);
+document.addEventListener('pointerup',captureFloatingText);
+document.addEventListener('keyup',captureFloatingText);
+document.addEventListener('focusin',e=>{
+  const editor=e.target.closest?.('.rich-editor');
+  if(!editor?.id)return;
+  const input=floatingTextHost(e.target);
+  if(!input)floatingTextSelections.delete(editor.id);
+  else if(floatingTextSelections.get(editor.id)?.input!==input){
+    const range=document.createRange();range.selectNodeContents(input);range.collapse(false);
+    floatingTextSelections.set(editor.id,{input,range});
+  }
+});
+// Palette dédiée hors du HTML sauvegardé, avec cible explicite.
+const floatingPalette=document.createElement('div');
+floatingPalette.id='floatingTextPalette';
+floatingPalette.hidden=true;
+floatingPalette.style.cssText='position:fixed;z-index:10000;bottom:18px;left:50%;transform:translateX(-50%);background:#fffdf6;border:1px solid #b5c5a5;border-radius:10px;padding:8px 12px;box-shadow:0 3px 14px #0002;align-items:center;gap:7px;flex-wrap:wrap;max-width:95vw;';
+floatingPalette.innerHTML='<strong style="font-size:12px">Couleur de la zone :</strong>';
+let activeFloatingEditor=null;
+function hideFloatingPalette(){floatingPalette.hidden=true;floatingPalette.style.display='none';activeFloatingEditor=null;}
+for(const [label,color] of [['Rouge','#c0392b'],['Bleu','#2471a3'],['Vert','#218c55'],['Violet','#7d3c98'],['Orange','#d35400'],['Noir','#111111']]){
+  const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
+  b.style.cssText='min-width:32px;min-height:32px;padding:3px 7px;';
+  const dot=document.createElement('span');dot.style.cssText='display:block;width:17px;height:17px;border-radius:50%;background:'+color;b.appendChild(dot);
+  b.addEventListener('pointerdown',e=>{captureFloatingText();e.preventDefault();});
+  b.addEventListener('click',()=>{if(activeFloatingEditor)richCmd(activeFloatingEditor,'foreColor',color);});
+  floatingPalette.appendChild(b);
+}
+const closeFloatingPalette=document.createElement('button');closeFloatingPalette.type='button';closeFloatingPalette.textContent='Fermer';closeFloatingPalette.addEventListener('click',hideFloatingPalette);floatingPalette.appendChild(closeFloatingPalette);
+document.body.appendChild(floatingPalette);
+hideFloatingPalette();
+document.addEventListener('focusin',e=>{
+  const input=floatingTextHost(e.target);
+  if(input){activeFloatingEditor=input.closest('.rich-editor').id;floatingPalette.hidden=false;floatingPalette.style.display='flex';}
+  else if(!e.target.closest?.('.rich-toolbar,#floatingTextPalette'))hideFloatingPalette();
+});
+document.addEventListener('pointerdown',e=>{
+  const input=floatingTextHost(e.target);
+  if(input){activeFloatingEditor=input.closest('.rich-editor').id;floatingPalette.hidden=false;floatingPalette.style.display='flex';}
+  else if(!e.target.closest?.('.rich-toolbar,#floatingTextPalette,[data-rich-text-box]')){
+    if(activeFloatingEditor)floatingTextSelections.delete(activeFloatingEditor);
+    hideFloatingPalette();
+  }
+},true);
 function richCmd(id,cmd,value=null){
   const editor=document.getElementById(id);if(!editor)return;
   // Capturer la sélection avant tout changement de focus, y compris dans une zone flottante.
   const selection=window.getSelection();
   const live=selection?.rangeCount?selection.getRangeAt(0):null;
   const inside=r=>r&&editor.contains(r.startContainer)&&editor.contains(r.endContainer);
-  const saved=(inside(live)?live:inside(richRanges[id])?richRanges[id]:null)?.cloneRange();
+  const floating=floatingTextSelections.get(id);
+  const floatingRange=floating?.input?.isConnected&&editor.contains(floating.input)&&floating.input.contains(floating.range.startContainer)&&floating.input.contains(floating.range.endContainer)?floating.range:null;
+  const saved=((activeFloatingEditor===id&&floatingRange)?floatingRange:inside(live)?live:inside(richRanges[id])?richRanges[id]:null)?.cloneRange();
   const host=n=>(n?.nodeType===1?n:n?.parentElement)?.closest?.("[data-rich-text-input]");
   const input=host(saved?.startContainer);
   const target=input&&input===host(saved?.endContainer)&&editor.contains(input)?input:editor;
@@ -1427,6 +1489,7 @@ function richCmd(id,cmd,value=null){
     selection.removeAllRanges();selection.addRange(saved);
   }
   if(cmd!=="foreColor"||!applyRichTextColor(target,saved,value))document.execCommand(cmd,false,value);
+  captureFloatingText();
   rememberSelection(id);
   scheduleAutosave();
 }
