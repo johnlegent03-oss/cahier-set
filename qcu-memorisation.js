@@ -2171,8 +2171,9 @@ async function projectRitual(){
     }
   }
 
-  async function loadResults(){
+  async function loadResults(keepOpen=false){
     const host=$("qmResultsHost"), msg=$("qmResultsMsg"), classe=$("qmResultsClass").value, db=client();
+    const expanded=keepOpen===true?new Set([...host.querySelectorAll("details[data-memo-id][open]")].map(el=>el.dataset.memoId)):new Set();
     host.innerHTML=""; if(!classe){msg.textContent="Choisis une classe pour afficher ses résultats.";return;}
     msg.textContent="Calcul des résultats…";
     const {data:sessions,error:se}=await db.from("qcu_sessions").select("id,titre,niveau,trimestre,date_qcu,chapitres").eq("created_by",window.qcuMemoUserId).eq("classe",classe).order("date_qcu",{ascending:true});
@@ -2241,7 +2242,7 @@ async function projectRitual(){
         });
         return {st,cells:labels,c,t,done};
       });
-      html+=`<details open style="margin:12px 0;border:1px solid #ddd;border-radius:9px;padding:10px"><summary><strong>${esc(memoTitle(ses))}</strong> · ${esc(ses.niveau||"")} · T${esc(termForDate(ses.date_qcu)||"—")} · ${dates.size} séance(s)</summary><p class="muted">${[...dates].map(d=>esc(d.split("-").reverse().join("/"))).join(" · ")}</p>
+      html+=`<details data-memo-id="${esc(ses.id)}"${expanded.has(String(ses.id))?" open":""} style="margin:12px 0;border:1px solid #ddd;border-radius:9px;padding:10px"><summary style="cursor:pointer"><strong>${esc(memoTitle(ses))}</strong> · ${esc(ses.niveau||"")} · T${esc(termForDate(ses.date_qcu)||"—")} · ${dates.size} séance(s)</summary><p class="muted">${[...dates].map(d=>esc(d.split("-").reverse().join("/"))).join(" · ")}</p>
         <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;margin-top:10px;font-size:.92em"><thead><tr><th style="text-align:left">Élève</th>${orderedSubjects.map(sub=>`<th>Sujet ${esc(sub.code)}</th>`).join("")}<th>Corrigés</th><th>Total des ${orderedSubjects.length} sujets</th></tr></thead><tbody>
         ${studentRows.map(r=>`<tr><td style="padding:6px;border-top:1px solid #ddd">${esc(names.get(String(r.st.id))||r.st.id)}</td>${r.cells.map(v=>`<td style="padding:6px;border-top:1px solid #ddd;text-align:center">${v.button||esc(v)}</td>`).join("")}<td style="text-align:center">${r.done}/${orderedSubjects.length}</td><td style="padding:6px;border-top:1px solid #ddd;text-align:center"><strong>${r.t?esc(scoreLabel(r.c,r.t)):"Non évalué"}</strong></td></tr>`).join("")}
         </tbody></table></div><p class="muted">— = à faire · ABS = absent. Le total ne tient compte que des réponses évaluées. ${duplicates?duplicates+" doublon(s) corrigé(s) : seule la dernière correction par sujet est comptée dans ce bilan.":""}</p></details>`;
@@ -2752,7 +2753,7 @@ async function projectRitual(){
       const notice="Copie enregistrée · "+name+" · "+score;
       if(session?.id===ses.id){$("qmCorrectionMsg").textContent=notice;await loadSubjectRoster();}
       if($("qmResultsClass")?.value===classe&&$("qmResultsHost")?.innerHTML){
-        await loadResults();
+        await loadResults(true);
         if($("qmResultsMsg"))$("qmResultsMsg").textContent=notice+" · "+$("qmResultsMsg").textContent;
       }
     };
