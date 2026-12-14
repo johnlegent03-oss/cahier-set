@@ -679,7 +679,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <footer>Éditeur professeur · les modifications sont enregistrées dans Supabase.</footer>
 
 <link rel="stylesheet" href="chapter-fold.css?v=3">
-<link rel="stylesheet" href="cahier-charte.css?v=2">
+<link rel="stylesheet" href="cahier-charte.css?v=3">
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
@@ -1322,6 +1322,7 @@ document.addEventListener("pointerdown",e=>{
   const corner=e.clientX>=r.right-22&&e.clientY>=r.bottom-22;
   const edge=9;
   const border=e.clientX<=r.left+edge||e.clientX>=r.right-edge||e.clientY<=r.top+edge||e.clientY>=r.bottom-edge;
+  if(e.target.closest?.("[data-rich-text-input]")&&!corner)return;
   if(!corner&&!border)return;
   richBoxGesture={
     box,id:e.pointerId,mode:corner?"resize":"move",
@@ -1378,13 +1379,16 @@ function insertRichTable(id){
 }
 function richCmd(id,cmd,value=null){
   const editor=document.getElementById(id);if(!editor)return;
-  const saved=richRanges[id];
-  const input=saved?.commonAncestorContainer?.parentElement?.closest?.("[data-rich-text-input]")
-    ||(saved?.startContainer?.nodeType===1?saved.startContainer:saved?.startContainer?.parentElement)?.closest?.("[data-rich-text-input]");
-  const target=input&&editor.contains(input)?input:editor;
-  target.focus();
-  if(saved&&editor.contains(saved.startContainer)&&editor.contains(saved.endContainer)){
-    const selection=window.getSelection();
+  // Capturer la sélection avant tout changement de focus, y compris dans une zone flottante.
+  const selection=window.getSelection();
+  const live=selection?.rangeCount?selection.getRangeAt(0):null;
+  const inside=r=>r&&editor.contains(r.startContainer)&&editor.contains(r.endContainer);
+  const saved=(inside(live)?live:inside(richRanges[id])?richRanges[id]:null)?.cloneRange();
+  const host=n=>(n?.nodeType===1?n:n?.parentElement)?.closest?.("[data-rich-text-input]");
+  const input=host(saved?.startContainer);
+  const target=input&&input===host(saved?.endContainer)&&editor.contains(input)?input:editor;
+  if(document.activeElement!==target)target.focus({preventScroll:true});
+  if(saved&&inside(saved)&&selection){
     selection.removeAllRanges();selection.addRange(saved);
   }
   document.execCommand(cmd,false,value);
@@ -1679,7 +1683,7 @@ function entryEditor(type,entry,sessionIndex,entryIndex){
     <div class="entry-head"><span class="entry-type">${labelText}</span><div class="entry-actions"><label style="margin:0;font-size:12px;font-weight:700">📅 <input class="entry-date" type="date" value="${esc(x.date)}" aria-label="Date"></label><button type="button" onclick="moveEntry(this,-1)" title="Monter ce bloc" aria-label="Monter ce bloc">↑</button><button type="button" onclick="moveEntry(this,1)" title="Descendre ce bloc" aria-label="Descendre ce bloc">↓</button><button type="button" onclick="duplicateEntry(this)">Dupliquer</button><button type="button" class="danger" onclick="removeEntry(this)">Supprimer</button></div></div>
     ${isCorrection
   ?`<div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,"PDF de correction"):""}<label>${x.pdf?"Remplacer le PDF de correction":"PDF de correction (facultatif)"}</label><input class="entry-pdf" type="file" accept="application/pdf" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`
-      :`<div class="entry-label">${type==="activite"?"Contenu de l'activité":"Contenu du bilan"}</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris le contenu…" data-svt-original-texte="${esc(x.texte||"")}">${type==="bilan"?ChapterFold.roleHtml(x.texte):ChapterFold.activityHtml(x.texte)}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,type==="activite"?"PDF de l'activité":"PDF du bilan"):""}<label>${type==="activite"?(x.pdf?"Remplacer le document (PDF ou HTML)":"Document PDF ou activité HTML (facultatif)"):(x.pdf?"Remplacer le PDF":"PDF (facultatif)")}</label><input class="entry-pdf" type="file" accept="${type==="activite"?"application/pdf,.pdf,text/html,.html,.htm":"application/pdf"}" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`}
+      :`<div class="entry-label">${type==="activite"?"Contenu de l'activité":"Contenu du bilan"}</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris le contenu…" data-svt-original-texte="${esc(x.texte||"")}">${type==="bilan"?(x.texte||""):ChapterFold.activityHtml(x.texte)}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,type==="activite"?"PDF de l'activité":"PDF du bilan"):""}<label>${type==="activite"?(x.pdf?"Remplacer le document (PDF ou HTML)":"Document PDF ou activité HTML (facultatif)"):(x.pdf?"Remplacer le PDF":"PDF (facultatif)")}</label><input class="entry-pdf" type="file" accept="${type==="activite"?"application/pdf,.pdf,text/html,.html,.htm":"application/pdf"}" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`}
   </div>`;
 }
 
@@ -2508,7 +2512,7 @@ function openCahierExportTab(title, contentHtml) {
   const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="${esc(document.baseURI)}">
-    <title>${escapedTitle}</title><style>${css}</style><link rel="stylesheet" href="svt-fonts.css?v=1"><link rel="stylesheet" href="cahier-charte.css?v=2"></head>
+    <title>${escapedTitle}</title><style>${css}</style><link rel="stylesheet" href="svt-fonts.css?v=1"><link rel="stylesheet" href="cahier-charte.css?v=3"></head>
     <body>
       <div class="export-toolbar"><strong>${escapedTitle}</strong>
         <button type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
