@@ -27,7 +27,6 @@
 }
 /* Old inline colors/sizes inside role fields; retain bold/italics, underline, links and layout. */
 :is(#content .fold-title:not(.editbox)>h2,#content .fold-title:not(.editbox)>.rich-output,#content .fold-open-title,#studentPreviewModal .fold-title>h2,#studentPreviewModal .fold-title>.rich-output,#studentPreviewModal .fold-open-title,#content #chTitre,#content #chProb,#content .session-title,#content .session-problem,#content .lesson-tile h3,#content .lesson-detail-top h1,#content .problem-banner .rich-output,#studentPreviewModal .cahier-session-heading,#studentPreviewModal .student-preview-problem,#printArea .print-cover h1,#printArea .print-main-question>.rich-output,#printArea .print-lesson-heading h2,#printArea .print-lesson-question>.rich-output,.cahier-page .cahier-main-question,.cahier-page .cahier-session-question,
-#content .block-summary .rich-output,#content .entry[data-entry-type="bilan"] .entry-text,#studentPreviewModal .cahier-bilan>.rich-output,#printArea .print-summary .rich-output,.cahier-page .cahier-bilan .rich-content,
 :is(#content .block-activity,#content .entry[data-entry-type="activite"],#studentPreviewModal .cahier-activity,#printArea .print-activity,.cahier-page .cahier-activity) :is(.rich-output,.rich-editor,.rich-content) :is(h1,h2,h3,h4,h5,h6,summary,.cahier-activity-title),.cahier-exercise-title)
  :is(p,div,span,font,b,strong,em,i,u,h1,h2,h3,h4,h5,h6,li,td,th,small,mark){color:var(--cahier-role-color)!important;font-size:var(--cahier-role-size)!important}
 #content .chapter-card-content h3,#content .resource-row h3{color:var(--cahier-red)!important;font-family:Nunito,Arial,sans-serif!important}
@@ -51,7 +50,8 @@
 .cahier-portal .cahier-portal-session{color:var(--cahier-red)!important;font-size:var(--cahier-large-size)!important;font-weight:800!important}
 .cahier-portal .cahier-portal-question,.cahier-portal .cahier-portal-question *:not(img){color:var(--cahier-violet)!important;font-size:16px!important;font-weight:700!important}
 .cahier-portal .cahier-portal-activity>strong,.cahier-portal .cahier-portal-activity :is(h1,h2,h3,h4,h5,h6,summary){color:var(--cahier-blue)!important;font-size:20px!important;font-weight:750!important}
-.cahier-portal .cahier-portal-bilan,.cahier-portal .cahier-portal-bilan *:not(img){color:var(--cahier-red)!important;font-size:16px!important}
+.cahier-portal .cahier-portal-bilan{color:var(--cahier-red)!important;font-size:16px!important}
+.cahier-portal .cahier-portal-bilan *:not(img){font-size:16px!important}
 :is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-activity-title,
 :is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-activity-title :is(span,font,b,strong,em,i,u){color:var(--cahier-blue)!important;font-size:20px!important;font-weight:750!important}
 :is(#content,#studentPreviewModal,#printArea,#app,.export-container) .cahier-exercise-title,
@@ -59,3 +59,6 @@
 #content .entry[data-entry-type="activite"] .entry-label{color:var(--cahier-blue)!important}
 #content .entry[data-entry-type="bilan"] .entry-label{color:var(--cahier-red)!important}
 #content .chapter-card-content h3{font-size:clamp(20px,2.4vw,27px)!important;font-weight:800!important}
+
+/* Bilans : rouge hérité par défaut, sans écraser les couleurs choisies dans le texte. */
+:is(#content .block-summary .rich-output,#content .entry[data-entry-type="bilan"] .entry-text,#studentPreviewModal .cahier-bilan>.rich-output,#printArea .print-summary .rich-output,.cahier-page .cahier-bilan .rich-content,.cahier-portal .cahier-portal-bilan .rich-output) :is(p,div,span,font,b,strong,em,i,u,h1,h2,h3,h4,h5,h6,li,td,th,small,mark):not([style*="color" i]):not(font[color]){color:inherit}
