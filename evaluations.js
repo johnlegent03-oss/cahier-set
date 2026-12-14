@@ -5997,6 +5997,18 @@ function copiesBoardFilter(filter){
 }
 function copiesBoardSearch(value){if(!copiesBoardState)return;copiesBoardState.search=String(value||'');saveEvalNav({copiesSearch:copiesBoardState.search});copiesBoardRenderRows();}
 function copiesBoardCounts(rows){return {todo:rows.filter(r=>r.pending).length,draft:rows.filter(r=>r.draft).length,done:rows.filter(r=>r.corr).length,closed:rows.filter(r=>r.closed).length,all:rows.length};}
+// Le tableau est filtré par sujet. L'impression collective couvre le devoir entier.
+function secondeChanceClassRows(ctx){
+  const work=String(ctx.ev.evaluationGroupId||ctx.ev.id);
+  const ids=new Set(ctx.members.filter(e=>String(e.evaluationGroupId||e.id)===work).map(e=>String(e.id)));
+  const byStudent=new Map();
+  for(const corr of ctx.corrections){
+    if(!ids.has(String(corr.evaluation_id))||!corr.eleve_id||trackingSecondChance20(corr.resultat)===null||!corr.resultat.secondeChance.questions?.length)continue;
+    const key=String(corr.eleve_id),prev=byStudent.get(key);
+    if(!prev||String(corr.created_at||'')>String(prev.created_at||''))byStudent.set(key,corr);
+  }
+  return ctx.roster.map(student=>({student,corr:byStudent.get(String(student.id))})).filter(row=>row.corr?.id);
+}
 function copiesBoardRender(){
   const ctx=copiesBoardState,host=document.getElementById('copiesBoard');if(!ctx||!host)return;
   const report=copiesBoardRows(ctx);ctx.rows=report.rows;ctx.unlinked=report.unlinked;
@@ -6004,7 +6016,7 @@ function copiesBoardRender(){
   host.innerHTML=`
     <div class="row" style="justify-content:flex-end;margin:10px 0">
       <button type="button" class="primary" onclick="openCorrectionGridSelection()">☑️ Sélectionner les grilles à imprimer</button>
-      ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&Array.isArray(r.corr?.resultat?.secondeChance?.questions))?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance (2/A4)</button>':''}
+      ${secondeChanceClassRows(ctx).length?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance · tous les sujets (2/A4)</button>':''}
       ${ctx.rows.some(r=>r.corr?.resultat?.secondeChance?.approved&&Number(r.corr.resultat.secondeChance.rate)===.5)?'<button type="button" class="primary" onclick="copiesBoardApply75()">Appliquer 75 % aux anciennes notes</button>':''}
       ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&r.corr?.resultat?.secondeChance?.rounding!=='ceil-half-v1')?'<button type="button" class="primary" onclick="copiesBoardApply75(true)">Arrondir les notes au demi-point supérieur</button>':''}
     </div>
@@ -6199,7 +6211,7 @@ function secondeChanceOpenPrint(cards,targetTab=null,warning=''){
 }
 async function copiesBoardPrintSecondeChance(studentId=''){
  const ctx=copiesBoardState;if(!ctx)return;
- const target=(ctx.rows||[]).filter(row=>!studentId||String(row.student.id)===String(studentId)).filter(row=>row.corr?.id);
+ const target=studentId?(ctx.rows||[]).filter(row=>String(row.student.id)===String(studentId)&&row.corr?.id):secondeChanceClassRows(ctx);
  if(!target.length){alert('Aucune copie corrigée disponible.');return;}
  const tab=window.open('about:blank','_blank');if(!tab){alert('Autorise les nouveaux onglets pour imprimer.');return;}
  secondeChancePrintStatus(tab,'Lecture des notes validées dans Supabase…');
@@ -6214,7 +6226,7 @@ async function copiesBoardPrintSecondeChance(studentId=''){
   const cards=[],otherRates=[];
   for(const row of target){
    const c=fresh.get(String(row.corr.id));
-   if(String(c.evaluation_id)!==String(row.corr.evaluation_id)||c.eleve_id&&String(c.eleve_id)!==String(row.student.id))throw Error('Rattachement de copie modifié. Actualise le tableau.');
+   if(String(c.evaluation_id)!==String(row.corr.evaluation_id)||String(c.eleve_id||'')!==String(row.corr.eleve_id||'')||c.eleve_id&&String(c.eleve_id)!==String(row.student.id))throw Error('Rattachement de copie modifié. Actualise le tableau.');
    const ev=ctx.members.find(e=>String(e.id)===String(c.evaluation_id));if(!ev)continue;
    const card=secondeChanceComparison(ev,{...c,eleve:studentDisplayName(row.student)},ctx.classe);
    if(card){cards.push(card);if(Number(c.resultat.secondeChance.rate)!==.75)otherRates.push(studentDisplayName(row.student));}
