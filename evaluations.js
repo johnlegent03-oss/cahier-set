@@ -6016,7 +6016,7 @@ function copiesBoardRender(){
   host.innerHTML=`
     <div class="row" style="justify-content:flex-end;margin:10px 0">
       <button type="button" class="primary" onclick="openCorrectionGridSelection()">☑️ Sélectionner les grilles à imprimer</button>
-      ${secondeChanceClassRows(ctx).length?'<button type="button" onclick="copiesBoardPrintSecondeChance()">Imprimer les grilles comparatives Seconde chance · tous les sujets (2/A4)</button>':''}
+      ${secondeChanceClassRows(ctx).length?'<button type="button" onclick="openSecondeChanceSelection()">Seconde chance · Choisir les grilles à imprimer (2/A4)</button>':''}
       ${ctx.rows.some(r=>r.corr?.resultat?.secondeChance?.approved&&Number(r.corr.resultat.secondeChance.rate)===.5)?'<button type="button" class="primary" onclick="copiesBoardApply75()">Appliquer 75 % aux anciennes notes</button>':''}
       ${ctx.rows.some(r=>trackingSecondChance20(r.corr?.resultat)!==null&&r.corr?.resultat?.secondeChance?.rounding!=='ceil-half-v1')?'<button type="button" class="primary" onclick="copiesBoardApply75(true)">Arrondir les notes au demi-point supérieur</button>':''}
     </div>
@@ -6209,9 +6209,60 @@ function secondeChanceOpenPrint(cards,targetTab=null,warning=''){
  const sheets=[];for(let i=0;i<cards.length;i+=2)sheets.push('<section class="sc-sheet">'+cards.slice(i,i+2).join('')+'</section>');
  tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@import url(svt-fonts.css);@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Nunito,Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
 }
-async function copiesBoardPrintSecondeChance(studentId=''){
+function openSecondeChanceSelection(){
+  const ctx=copiesBoardState;
+  if(!ctx)return;
+  const rows=secondeChanceClassRows(ctx);
+  if(!rows.length)return alert('Aucune grille validée pour ce devoir.');
+  const titles=new Map(ctx.members.map(e=>[String(e.id),e.titre]));
+  const dialog=document.createElement('dialog');
+  dialog.setAttribute('aria-labelledby','sc-selection-title');
+  dialog.style.cssText='width:min(590px,90vw);border:none;border-radius:16px;padding:18px;box-sizing:border-box;box-shadow:0 10px 60px #0004';
+  dialog.innerHTML=`<div style="display:flex;flex-direction:column;max-height:78vh;gap:12px">
+    <h3 id="sc-selection-title" style="margin:0">Seconde chance · ${esc(ctx.classe)}</h3>
+    <div class="row" style="margin:0">
+      <button type="button" data-all>Tout sélectionner</button>
+      <button type="button" data-none>Tout désélectionner</button>
+    </div>
+    <div style="overflow:auto;min-height:0">
+      ${rows.map(({student,corr})=>`<label style="display:flex;align-items:center;gap:10px;padding:9px;border-bottom:1px solid #ddd;cursor:pointer">
+        <input type="checkbox" checked style="width:auto;flex:none">
+        <span>${esc(studentDisplayName(student))}<small style="display:block;font-weight:400">${esc(titles.get(String(corr.evaluation_id))||'')}</small></span>
+      </label>`).join('')}
+    </div>
+    <div class="row" style="margin:0">
+      <output style="margin-right:auto" aria-live="polite"></output>
+      <button type="button" data-cancel>Annuler</button>
+      <button type="button" class="primary" data-print>Imprimer la sélection</button>
+    </div>
+  </div>`;
+  const checks=Array.from(dialog.querySelectorAll('input[type=checkbox]'));
+  const print=dialog.querySelector('[data-print]');
+  function refresh(){
+    const n=checks.filter(c=>c.checked).length;
+    dialog.querySelector('output').textContent=n+' / '+rows.length+' grilles';
+    print.disabled=!n;
+  }
+  function toggle(value){checks.forEach(c=>c.checked=value);refresh();}
+  dialog.onchange=refresh;
+  dialog.querySelector('[data-all]').onclick=()=>toggle(true);
+  dialog.querySelector('[data-none]').onclick=()=>toggle(false);
+  dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.onclose=()=>dialog.remove();
+  print.onclick=()=>{
+    const ids=new Set(rows.filter((r,i)=>checks[i].checked).map(r=>String(r.corr.id)));
+    if(!ids.size)return;
+    dialog.close();
+    if(ctx!==copiesBoardState)return alert('Le tableau a changé. Relance la sélection.');
+    return copiesBoardPrintSecondeChance('',ids);
+  };
+  document.body.appendChild(dialog);
+  refresh();
+  dialog.showModal();
+}
+async function copiesBoardPrintSecondeChance(studentId='',selectedIds=null){
  const ctx=copiesBoardState;if(!ctx)return;
- const target=studentId?(ctx.rows||[]).filter(row=>String(row.student.id)===String(studentId)&&row.corr?.id):secondeChanceClassRows(ctx);
+ const target=studentId?(ctx.rows||[]).filter(row=>String(row.student.id)===String(studentId)&&row.corr?.id):secondeChanceClassRows(ctx).filter(row=>!selectedIds||selectedIds.has(String(row.corr.id)));
  if(!target.length){alert('Aucune copie corrigée disponible.');return;}
  const tab=window.open('about:blank','_blank');if(!tab){alert('Autorise les nouveaux onglets pour imprimer.');return;}
  secondeChancePrintStatus(tab,'Lecture des notes validées dans Supabase…');
@@ -6231,6 +6282,7 @@ async function copiesBoardPrintSecondeChance(studentId=''){
    const card=secondeChanceComparison(ev,{...c,eleve:studentDisplayName(row.student)},ctx.classe);
    if(card){cards.push(card);if(Number(c.resultat.secondeChance.rate)!==.75)otherRates.push(studentDisplayName(row.student));}
   }
+  if(selectedIds&&cards.length!==selectedIds.size)throw Error('Une grille sélectionnée a changé. Actualise le tableau avant de réessayer.');
   const warning=otherRates.length?otherRates.length+' grille(s) ont un taux validé différent de 75 %. Les notes imprimées sont celles réellement enregistrées. Pour les anciennes validations à 50 %, utilise « Appliquer 75 % aux anciennes notes » dans Copies corrigées.':'';
   secondeChanceOpenPrint(cards,tab,warning);
   if(copiesBoardState===ctx){
