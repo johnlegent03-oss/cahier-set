@@ -4,9 +4,14 @@ window.Entrainement=(()=>{
  const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const transmission='Chapitre 1 · Transmission de l’information génétique'
+ const transformations='Chapitre 4 · Les transformations de la matière'
+ const fourth=(level,number)=>String(level).trim()[0]==='6'&&Number(number)===4
  const first=(level,number)=>String(level).trim()[0]==='3'&&Number(number)===1
  const family=s=>{
   const n=norm(s)
+  if(/hypoth/.test(n))return 'hypothese'
+  if(/protocole/.test(n))return 'protocole'
+  if(/mesur|calcul/.test(n)&&!/interpret|graphique|tableau/.test(n))return 'mesures'
   if(/schema.*fonction/.test(n))return 'S'
   if(/echiquier|croisement/.test(n))return 'C'
   if(/texte explicatif|texte scientifique|rediger.*expli/.test(n))return 'T'
@@ -15,13 +20,15 @@ window.Entrainement=(()=>{
   return n
  }
  function supplements(skills,level,number){
-  if(!first(level,number))return []
-  const names=new Set(initial.filter(x=>x.chapter===transmission).map(x=>x.skill))
+  const chapter=fourth(level,number)?transformations:first(level,number)?transmission:null
+  if(!chapter)return []
+  const names=new Set(initial.filter(x=>x.chapter===chapter).map(x=>x.skill))
   return [...names].filter(n=>!skills.some(s=>family(s.nom)===family(n))).map(nom=>({nom,exercices:[],specific:[]}))
  }
  function matches(x,level,title,name,number){
   if(x.level!==String(level).trim()[0]||family(name)!==family(x.skill))return false
   if(!x.chapter?.trim())return false
+  if(x.chapter===transformations)return fourth(level,number)
   if(x.chapter===transmission)return first(level,number)
   if(first(level,number)&&x.chapter==='Génétique')return false
   const n=norm(title).replace(/^chapitre \d+ /,'')
@@ -40,9 +47,9 @@ window.Entrainement=(()=>{
   return a
  }
  const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
- const link=(u,t)=>/^(https:\/\/|entrainement\/(?:[RICT]|ch1-[IS])[123](-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ const link=(u,t)=>/^(https:\/\/|entrainement\/(?:(?:[RICT]|ch1-[IS])[123]|6e-ch4-[1-8])(-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
  function card(x){
-  return `<section class="training-card"><small>${labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
+  return `<section class="training-card"><small>${x.chapter===transformations&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
  }
  function render(node,items){
   const {level,title,name,choice,number}=node.dataset

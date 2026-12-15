@@ -197,4 +197,93 @@ window.ExercicesInitiaux=[
     "url": "entrainement/ch1-S3.pdf",
     "answer": "entrainement/ch1-S3-corrige.pdf"
   }
-];
+,
+  {
+    "id": "6e-ch4-1",
+    "title": "Exercice 1 – Le glaçon oublié",
+    "skill": "Utiliser des mesures et des calculs",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 2,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-1.pdf",
+    "answer": "entrainement/6e-ch4-1-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-2",
+    "title": "Exercice 2 – Une eau très salée",
+    "skill": "Utiliser des mesures et des calculs",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 3,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-2.pdf",
+    "answer": "entrainement/6e-ch4-2-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-3",
+    "title": "Exercice 3 – Le sucre dans les boissons",
+    "skill": "Formuler des hypothèses",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 2,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-3.pdf",
+    "answer": "entrainement/6e-ch4-3-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-4",
+    "title": "Exercice 4 – L’eau boueuse après l’orage",
+    "skill": "Formuler des hypothèses",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 3,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-4.pdf",
+    "answer": "entrainement/6e-ch4-4-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-5",
+    "title": "Exercice 5 – Séparer le sable de l’eau",
+    "skill": "Concevoir un protocole expérimental",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 2,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-5.pdf",
+    "answer": "entrainement/6e-ch4-5-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-6",
+    "title": "Exercice 6 – Une mystérieuse poudre",
+    "skill": "Concevoir un protocole expérimental",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 3,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-6.pdf",
+    "answer": "entrainement/6e-ch4-6-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-7",
+    "title": "Exercice 7 – Le sucre a-t-il disparu ?",
+    "skill": "Interpréter des résultats",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 2,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-7.pdf",
+    "answer": "entrainement/6e-ch4-7-corrige.pdf"
+  },
+  {
+    "id": "6e-ch4-8",
+    "title": "Exercice 8 – Un clou qui rouille",
+    "skill": "Interpréter des résultats",
+    "level": "6",
+    "chapter": "Chapitre 4 · Les transformations de la matière",
+    "rank": 3,
+    "minutes": "",
+    "url": "entrainement/6e-ch4-8.pdf",
+    "answer": "entrainement/6e-ch4-8-corrige.pdf"
+  }
+]
