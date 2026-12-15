@@ -497,13 +497,14 @@ function distributionHtml(model,days){
   p{margin:2mm 0 6mm}main{display:grid;grid-template-columns:repeat(${cols},1fr);gap:3mm}
   section{border:1px solid #8aaba0;border-radius:3mm;overflow:hidden;break-inside:avoid}
   h2{margin:0;padding:2mm 3mm;font-size:13pt;background:#e8f3ec;border-bottom:1px solid #8aaba0}small{font-size:10pt}
+  .qcu-label-meta{display:block;padding:1mm 3mm;border-bottom:1px solid #d5e0dc;font-size:10pt;font-weight:bold;color:#163d34;line-height:1.15}
   div{display:flex;gap:2mm;align-items:center;padding:1.55mm 3mm;color:#162721;font-size:${n>8?10:12}pt;overflow-wrap:anywhere}
   i{border:1px solid #52675d;flex:0 0 3.5mm;height:3.5mm}footer{margin-top:5mm;border-top:1px solid;padding-top:3mm;font-size:10pt}
   @media screen{body{max-width:188mm;margin:10mm auto}article{margin-bottom:20mm}}</style><body>`+days.map(day=>{
     const groups=Array.from({length:n},(_,i)=>roster.filter(st=>day.picks.get(String(st.id))===i));
     return `<article><header><span>RITUEL QCU · ${esc(classe)}</span><span>${esc(title)} · ${day.number>n?"Rattrapage "+(day.number-n):"Séance "+day.number+"/"+n}</span></header>
     <h1>${esc(planDate(day.date))}</h1><p>Coche chaque élève servi. Rends au professeur les sujets non distribués.</p>
-    <main>${groups.map((list,i)=>`<section><h2>Sujet ${i+1}<small>× ${list.length}</small></h2>${list.map(st=>`<div><i></i>${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")}</section>`).join("")}</main>
+    <main>${groups.map((list,i)=>`<section><h2>Sujet ${i+1}<small>× ${list.length}</small></h2><span class="qcu-label-meta">${esc(classe)} · ${esc(new Date(day.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}))}</span>${list.map(st=>`<div><i></i>${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")}</section>`).join("")}</main>
     <footer><b>${groups.flat().length} exemplaires à distribuer</b><span>Référent(e) _______________________</span></footer></article>`;
   }).join("")+"</body></html>";
 }
