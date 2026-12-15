@@ -17,7 +17,7 @@ function starter(n){
  [/programm|numerique/,'Définis les données et le résultat attendu. Décompose le traitement en étapes et teste avec des valeurs connues.','Calcule la moyenne de 4 et 8 dans un tableur.','Saisir 4 en A1 et 8 en A2. En B1 saisir =(A1+A2)/2. Vérifier que le résultat est 6.']
  ]
  const r=rows.find(x=>x[0].test(key(n)))
- return r?[{body:automatic(n)?'':r[1]},{title:'Application guidée',body:r[2],answer:r[3]}]:[{}]
+ return r?[{body:automatic(n)?'':r[1]}]:[{}]
 }
  const key=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ')
  const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -79,10 +79,10 @@ function starter(n){
   node.innerHTML='<h4>1 · Je découvre la méthode</h4>'+sheet(automatic(n))+'<p>Chargement des exercices…</p>'
   let data,warning=''
   try{data=await load(n)}catch{warning='Banque inaccessible · contenu de base'}
-  const [method,...items]=data||starter(n)
+  const [method]=data||starter(n)
   const card=sheet(method.sheet||(method.url?'':automatic(n)))
   const extra=method.body||method.url?material(method):''
-  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Je m’entraîne</h4><div data-training="general"></div>'+items.map(material).join('')+'<h4>3 · J’applique dans ce chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(material).join('')
+  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Exercices du chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(material).join('')
   Entrainement.attach(node)
  },true)
  function fields(x={},method=false,n=""){
@@ -135,7 +135,7 @@ function starter(n){
     names=[...new Set(data.map(x=>x.nom).filter(Boolean))]
     if(!names.length)throw Error('Ajoute une compétence dans la banque des évaluations.')
    }
-   q('.content').innerHTML='<label>Compétence<select '+(row?'disabled':'')+'>'+names.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select></label><p>'+(shared?'Fiche et exercices publics pour tous les chapitres utilisant ce nom de compétence.':'Exercices publics réservés à ce chapitre.')+'</p><div class="resources"></div><button hidden type="button" class="add">＋ Ajouter un exercice</button>'
+   q('.content').innerHTML='<label>Compétence<select '+(row?'disabled':'')+'>'+names.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select></label><p>'+(shared?'Fiche méthode commune à tous les chapitres utilisant cette compétence.':'Exercices publics réservés à ce chapitre.')+'</p><div class="resources"></div><button hidden type="button" class="add">＋ Ajouter un exercice</button>'
    async function fill(){
     const n=q('select').value
     q('select').disabled=true
@@ -145,9 +145,10 @@ function starter(n){
     try{
      previous=shared?await load(n):null
      const items=shared?previous||starter(n):clean(JSON.parse(row.dataset.items))
-     q('.resources').innerHTML=(shared?'<h3>Fiche méthode</h3>'+fields(items[0],true,n):'')+'<h3>Exercices '+(shared?'généraux':'spécifiques')+'</h3>'+items.slice(shared?1:0).map(x=>fields(x)).join('')
+     q('.resources').innerHTML=shared?'<h3>Fiche méthode</h3>'+fields(items[0],true,n):'<h3>Exercices spécifiques</h3>'+items.map(x=>fields(x)).join('')
      status.textContent=shared&&!previous?'Proposition automatique à vérifier et personnaliser.':''
-     submit.hidden=q('.add').hidden=false
+     submit.hidden=false
+     q('.add').hidden=shared
     }catch(err){status.textContent=err.message}
     finally{q('select').disabled=!!row}
    }
@@ -166,6 +167,8 @@ function starter(n){
      const n=q('select').value,items=await collect(d)
      if(shared){
       if(JSON.stringify(previous)!==JSON.stringify(await load(n)))throw Error('Fiche modifiée ailleurs. Rouvre le carnet.')
+      // Conserver les anciens exercices généraux sans les afficher.
+      if(previous)items.push(...previous.slice(1))
       const {error}=await sb.storage.from('documents').upload(await path(n),new Blob([JSON.stringify(items)],{type:'text/plain'}),{upsert:!!previous,cacheControl:'0',contentType:'text/plain'})
       if(error)throw error
      }else{
@@ -182,6 +185,6 @@ function starter(n){
   }catch(err){status.textContent='Ouverture impossible · '+err.message}
  }
  const label=a=>'Exercices du chapitre ('+(a?.length||0)+')'
- const buttons=a=>'<button type="button" class="common">Carnet du scientifique · Fiche et exercices généraux</button><button type="button" class="specific">'+label(a)+'</button>'
+ const buttons=a=>'<button type="button" class="common">Carnet du scientifique · Fiche méthode</button><button type="button" class="specific">'+label(a)+'</button>'
  return {view,edit,buttons,clean}
 })();
