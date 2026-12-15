@@ -11,7 +11,7 @@ questions=['Sur quelle planète vit le Luméon ?','Dans quel milieu vit-il ?','C
 rubric=[[['Néboria',2]],[['La forêt',2]],[['Trois crêtes dorsales',2]],[['Les lumis',2]],[['Deux œufs',1],['Tous les six mois (deux fois par an)',1]],[['Il est omnivore.',1],['Il mange des fruits, les zorbes.',2],['Il mange aussi des insectes.',2]],[['Il se réfugie dans une grotte.',2],['2 °C est inférieur au seuil de 5 °C.',2],['Il se protège du froid.',1]]],
 escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
 btn=(t,f,a=false)=>'<button type="button" class="'+(a?'alt':'')+'" onclick="'+f+'">'+t+'</button>';
-let s={step:0,data:{},cards:[],marks:{},round:1,reads:0};function save(){} function v(k){return escapeText(s.data[k]||'')}
+const blank=()=>({step:0,data:{},cards:[],marks:{},round:1,reads:0});let s=blank();function save(){} function v(k){return escapeText(s.data[k]||'')}
 function area(k,label,n=3){return '<label>'+label+'<textarea id="'+k+'" rows="'+n+'" data-key="'+k+'">'+v(k)+'</textarea></label>'}
 app.oninput=e=>{let k=e.target.dataset.key;if(k){s.data[k]=e.target.value;save()}}
 function go(step,minutes=0){s.step=step;s.end=minutes?Date.now()+minutes*60000:0;save();render();window.scrollTo(0,0)}
@@ -24,13 +24,14 @@ async function rpc(extra={}){
  return res.json()
 }
 async function launch(e){
- e.preventDefault();if(busy)return;busy=true
- secret=$('codePP').value.trim();$('msg').textContent='Vérification…'
+ e?.preventDefault();if(busy)return;busy=true
+ if(e)secret=$('codePP').value.trim();$('msg').textContent='Vérification…'
  try{
  const r=await rpc()
  if(!r){$('msg').textContent='Code non reconnu. Utilise ton code personnel de 6e3.';secret='';return}
  if(r.seance>6){secret='';app.innerHTML='<article><h2>Parcours terminé !</h2>Tu as testé les six méthodes. Demande à ton professeur de comparer avec toi tes six résultats.</article>';return}
- s.post=r.numero;s.m=r.methode;s.k=r.seance
+ if(!e && r.seance!==s.k+1){$('msg').textContent='La progression a changé. Ferme ta session et reconnecte-toi.';return}
+ s=blank();s.post=r.numero;s.m=r.methode;s.k=r.seance
  if(s.k>1)prepare(s.k)
  go(1,2)
  }catch{$('msg').textContent='Connexion impossible. Vérifie le réseau et réessaie.'}finally{busy=false}
@@ -64,7 +65,7 @@ async function finish(e){
  try{
  const r=await rpc({p_seance:s.k,p_prevision:Number(s.data.guess),p_score:total()})
  if(!r?.enregistre){msg.textContent='Envoi non confirmé. Demande au professeur de vérifier cette séance dans son tableau.';return}
- secret='';go(7)
+ if(s.k===6)secret='';go(7)
  }catch{msg.textContent='Envoi non confirmé. Vérifie la connexion et clique de nouveau sur Terminer.'}finally{busy=false}
 }
 function home(){return `<div class="hero"><svg viewBox="0 0 400 300" aria-hidden="true"><defs><linearGradient id="p" x2="0.3" y2="1"><stop stop-color="#ffe4a0"/><stop offset="1" stop-color="#f39064"/></linearGradient><path id="tree" d="M0 0l-16 40h8l-17 36h50L8 40h8Z"/></defs><circle cx="238" cy="134" r="95" fill="url(#p)"/><ellipse cx="238" cy="134" rx="157" ry="27" transform="rotate(-23 238 134)" fill="none" stroke="#fff1ce" stroke-width="3"/><g fill="#fff2ce"><path d="M82 34l4 14 14 4-14 4-4 14-4-14-14-4 14-4zM361 18l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/><circle cx="145" cy="22" r="3"/><circle cx="355" cy="144" r="3"/></g><path fill="#438478" d="M0 300L150 164 206 205 283 130 400 230V300"/><path fill="#25665d" d="M0 300L122 222 208 246 370 163 400 205V300"/><g fill="#0b3236">${Array.from({length:18},(_,i)=>'<use href="#tree" transform="translate('+(i*22+35)+' '+(215+Math.sin(i*3)*25)+') scale(1.6)"/>').join('')}</g></svg><small>6ᵉ 3 &nbsp; / &nbsp; APPRENDRE À APPRENDRE</small><h1>Apprendre à apprendre</h1><p>Six créatures inventées, six façons d’apprendre. Aujourd’hui, tu vas en essayer une et découvrir ce que tu arrives à retenir.</p></div>
@@ -104,9 +105,10 @@ case 3:return '<article><h2>À ton avis, combien as-tu retenu ?</h2><p>La leçon
 case 4:return test();
 case 5:return correct();
 case 6:return result()+btn('Revoir ma correction','go(5)',true)+'<article><h2>Que retiens-tu de cette expérience ?</h2><form onsubmit="finish(event)">'+area('reflection',['Qu’as-tu eu du mal à retrouver sans le texte ?','Quels mots surlignés t’ont aidé ?','En quoi ta fiche t’a-t-elle aidé ou gêné ?','Quelles idées as-tu réussi à relier ?','Quelles cartes as-tu dû recommencer ?','Qu’as-tu retrouvé après plusieurs essais ?'][s.m])+area('gap','Compare ta prévision et ton résultat. Qu’est-ce qui t’a surpris ?')+'<aside><h3>Une piste pour ta prochaine leçon</h3>Lis et repère les idées importantes. Organise-les avec tes mots. Cache le cours, essaie de répondre à des questions, puis vérifie et corrige tes oublis. Recommence demain et quelques jours plus tard.</aside>'+area('plan','Quelle leçon vas-tu travailler cette semaine ? Comment et quand vas-tu te tester ?')+'<p role="status" id="sendMsg"></p><button>Terminer mon bilan →</button></form></article>';
-case 7:return '<h2>Mon bilan • Le Luméon</h2>'+result()+'<article><h3>Mon expérience</h3><div class="paper">'+v('reflection')+'<br>'+v('gap')+'</div><h3>Mon engagement pour la semaine</h3><div class="paper">'+v('plan')+'</div></article><p>Montre ce bilan à ton professeur. Ton score et ta prévision ont été enregistrés. Ferme cet onglet après avoir récupéré ton bilan.</p>'+btn('Imprimer ou enregistrer en PDF','window.print()')+btn('Fermer ma session','location.reload()',true);
+case 7:return '<h2>Mon bilan • Le Luméon</h2>'+result()+'<article><h3>Mon expérience</h3><div class="paper">'+v('reflection')+'<br>'+v('gap')+'</div><h3>Mon engagement pour la semaine</h3><div class="paper">'+v('plan')+'</div></article><p>Montre ce bilan à ton professeur. Ton score et ta prévision ont été enregistrés. </p><p id="msg" role="status"></p>'+(s.k<6?'<p>Tu peux garder ton bilan en PDF avant de continuer. Si tu quittes le poste, ferme ta session.</p>'+btn('Continuer avec la méthode suivante →','launch()'):'<h3>Bravo, tu as terminé les six méthodes !</h3>')+btn('Imprimer ou enregistrer en PDF','window.print()',true)+btn('Fermer ma session','location.reload()',true);
 }}
-function render(){app.innerHTML='<nav>'+['Départ','Lecture','Méthode','Prévision','Test','Correction','Bilan','Fin'].map((t,i)=>'<span class="'+(i<=s.step?'on':'')+'">'+t+'</span>').join('')+'</nav>'+ (s.step?'<p><b>Séance '+s.k+' / 6 · N° '+s.post+' · '+methods[s.m]+'</b></p>':'')+page().replaceAll('Luméon',animal)+'<div class="foot">6ᵉ 3 · Travail individuel. '+(s.step?btn('Nouvelle session','resetAll()',true):'')+'</div>';if(s.step===6)app.querySelectorAll('textarea').forEach(t=>t.required=true);tick()}
-function resetAll(){if(confirm('Quitter la séance ? Les données non envoyées seront perdues.'))location.reload()}
+function render(){app.innerHTML='<nav>'+['Départ','Lecture','Méthode','Prévision','Test','Correction','Bilan','Fin'].map((t,i)=>'<span class="'+(i<=s.step?'on':'')+'">'+t+'</span>').join('')+'</nav>'+ (s.step?'<p><b>Séance '+s.k+' / 6 · N° '+s.post+' · '+methods[s.m]+'</b></p>':'')+page().replaceAll('Luméon',animal)+'<div class="foot">6ᵉ 3 · Travail individuel. '+(s.step&&s.step<7?btn('Fermer ma session','resetAll()',true):'')+'</div>';if(s.step===6)app.querySelectorAll('textarea').forEach(t=>t.required=true);tick()}
+function resetAll(){if(confirm('Quitter la séance ? Les données non envoyées seront perdues.')){secret='';location.reload()}}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 render()
 </script></html>
