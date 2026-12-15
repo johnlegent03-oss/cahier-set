@@ -21,7 +21,7 @@ window.Entrainement=(()=>{
  }
  function matches(x,level,title,name,number){
   if(x.level!==String(level).trim()[0]||family(name)!==family(x.skill))return false
-  if(!x.chapter)return true
+  if(!x.chapter?.trim())return false
   if(x.chapter===transmission)return first(level,number)
   if(first(level,number)&&x.chapter==='Génétique')return false
   const n=norm(title).replace(/^chapitre \d+ /,'')
@@ -129,7 +129,7 @@ window.Entrainement=(()=>{
    <datalist id="training-skills">${opts([...skills,...rows.map(x=>x.skill)])}</datalist>
    <datalist id="training-chapters">${opts([...chapters,...rows.map(x=>x.chapter).filter(Boolean)])}</datalist>
    <div class="training-grid"><label>Niveau<select name="level">${opts(['6','5','4','3'],old?.level||'3')}</select></label>
-   <label>Chapitre (vide pour un exercice général)<input name="chapter" list="training-chapters" value="${esc(old?.chapter)}" placeholder="Titre du chapitre"></label>
+   <label>Chapitre de l’exercice<input required name="chapter" list="training-chapters" value="${esc(old?.chapter)}" placeholder="Titre du chapitre"></label>
    <label>Énoncé PDF<input name="subject" type="file" accept=".pdf" ${old?'':'required'}></label>
    <label>Corrigé PDF facultatif<input name="solution" type="file" accept=".pdf"></label></div>
    ${old?'Les PDF existants sont conservés si aucun fichier ne les remplace.':'<label><select name="layout"><option value="one">Un exercice par fichier</option><option value="two">Deux exercices par page, haut puis bas</option></select></label><p>Le corrigé doit suivre le même ordre. Vérifie les paires avant publication.</p>'}
@@ -168,6 +168,7 @@ window.Entrainement=(()=>{
     e.preventDefault()
     if(busy||!q('fieldset'))return
     const level=f.level.value,chapter=f.chapter.value.trim()
+    if(!chapter){status.textContent='Indique le chapitre de l’exercice.';return}
     busy=main.inert=true
     try{
      const updates=new Map((original||[]).map(x=>[x.id,x]))
