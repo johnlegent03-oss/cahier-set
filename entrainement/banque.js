@@ -35,7 +35,7 @@ window.Entrainement=(()=>{
   if(x.chapter===transmission)return first(level,number)
   if(first(level,number)&&x.chapter==='Génétique')return false
   const n=norm(title).replace(/^chapitre \d+ /,'')
-  if(x.chapter===respiration&&x.level==='5')return /\brespirat/.test(n)&&/\bcirculat/.test(n)
+  if(x.chapter===respiration&&x.level==='5')return Number(number)===2
   return norm(x.chapter)===n||(x.chapter==='Génétique'&&/\b(genetique|heredite|chromosomes?|meiose|alleles?|genotypes?|phenotypes?)\b/.test(n))
  }
  const path='carnet/entrainements-v1.txt'
