@@ -67,8 +67,8 @@ function starter(n){
   if(!arr.length)throw Error('Fiche illisible.')
   return arr
  }
- function material(x){
-  return `<section><strong>${esc(x.title)}</strong><p>${esc(x.body)}</p>${valid(x.url)?`<a target="_blank" rel="noopener noreferrer" href="${esc(x.url)}">Ouvrir le document ↗</a>`:''}${x.answer?`<details><summary>Voir la correction</summary><p>${esc(x.answer)}</p></details>`:''}</section>`
+ function material(x,exercise=false){
+  return `<section><strong>${esc(x.title)}</strong>${exercise&&Entrainement.writeButton?Entrainement.writeButton(x):''}<p>${esc(x.body)}</p>${valid(x.url)?`<a target="_blank" rel="noopener noreferrer" href="${esc(x.url)}">Ouvrir le document ↗</a>`:''}${x.answer?`<details><summary>Voir la correction</summary><p>${esc(x.answer)}</p></details>`:''}</section>`
  }
  const view=(s,level,title,number)=>`<div class="carnet" data-number="${esc(number)}" data-choice="${esc(s.training)}" data-level="${esc(level)}" data-title="${esc(Entrainement.plain(title))}" data-name="${esc(s.nom)}" data-items="${esc(JSON.stringify(clean(s.specific)))}">Chargement…</div>`
  document.addEventListener('toggle',async e=>{
@@ -82,7 +82,7 @@ function starter(n){
   const [method]=data||starter(n)
   const card=sheet(method.sheet||(method.url?'':automatic(n)))
   const extra=method.body||method.url?material(method):''
-  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Exercices du chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(material).join('')
+  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Exercices du chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(x=>material(x,true)).join('')
   Entrainement.attach(node)
  },true)
  function fields(x={},method=false,n=""){

@@ -48,9 +48,59 @@ window.Entrainement=(()=>{
  }
  const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
  const link=(u,t)=>/^(https:\/\/|entrainement\/(?:(?:[RICT]|ch1-[IS])[123]|6e-ch4-[1-8])(-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ function writeButton(x){
+  return '<button type="button" class="training-write" data-exercise="'+esc(JSON.stringify({title:x.title,body:x.body,url:x.url,answer:x.answer}))+'">Faire en ligne</button>'
+ }
+ document.addEventListener('click',e=>{
+  const btn=e.target.closest?.('button.training-write')
+  if(!btn)return
+  const x=JSON.parse(btn.dataset.exercise)
+  const d=document.createElement('dialog')
+  d.style.cssText='width:min(94vw,800px);max-height:90vh;overflow:auto;padding:20px;border:0;border-radius:16px;color:#153f38;background:white;font:16px/1.5 system-ui'
+  const add=(tag,text,parent=d)=>{
+   const el=document.createElement(tag);el.textContent=text||'';parent.append(el);return el
+  }
+  const doc=(url,title,parent)=>{
+   if(!/^https?:\/\//i.test(url||''))return
+   const a=add('a',title,parent)
+   a.href=url;a.target='_blank';a.rel='noopener noreferrer'
+   if(!/^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\/documents\//i.test(url))return
+   if(/\.pdf(?:[?#]|$)/i.test(url)){
+    const frame=add('iframe','',parent);frame.title=title;frame.style.cssText='display:block;width:100%;height:40vh;border:0';frame.src=url
+   }else if(/\.(png|jpe?g|webp)(?:[?#]|$)/i.test(url)){
+    const img=add('img','',parent);img.alt=title;img.style.cssText='display:block;max-width:100%';img.src=url
+   }
+  }
+  const close=add('button','Fermer');close.type='button';close.style.float='right';close.onclick=()=>d.close()
+  add('h2',x.title||'Exercice')
+  if(x.body)add('p',x.body).style.whiteSpace='pre-wrap'
+  doc(x.url,'Ouvrir l’énoncé ↗',d)
+  const label=add('label','Ma réponse');label.style.display='block'
+  const area=add('textarea','',label);area.rows=7;area.required=true;area.style.cssText='display:block;width:100%;box-sizing:border-box;font:inherit'
+  add('small','Ta réponse reste ici jusqu’à la fermeture de cette fenêtre. Elle n’est pas transmise au professeur.').style.display='block'
+  if(x.answer){
+   const check=add('button','Comparer au corrigé');check.type='button'
+   const result=add('div');result.hidden=true
+   check.onclick=()=>{
+    area.setCustomValidity(area.value.trim()?'':'Écris ta réponse.')
+    if(!area.reportValidity())return
+    if(!result.childNodes.length){
+     if(/^https?:\/\/\S+$/i.test(x.answer))doc(x.answer,'Ouvrir le corrigé ↗',result)
+     else add('p',x.answer,result).style.whiteSpace='pre-wrap'
+    }
+    result.hidden=!result.hidden
+    check.textContent=result.hidden?'Comparer au corrigé':'Masquer le corrigé'
+   }
+   area.oninput=()=>area.setCustomValidity('')
+  }else add('p','Aucun corrigé disponible pour cet exercice.')
+  d.onclose=()=>d.remove();document.body.append(d);d.showModal()
+ })
  function online(x){
-  if(!/^6e-ch4-[1-8]$/.test(x.id)||x.url!=='entrainement/'+x.id+'.pdf'||x.answer!=='entrainement/'+x.id+'-corrige.pdf')return ''
-  return '<a href="entrainement/matiere.html#'+x.id+'" target="_blank" rel="noopener noreferrer">Faire en ligne ↗</a>'
+  if(/^(?:[RICT][123]|ch1-[IS][123]|6e-ch4-[1-8])$/.test(x.id)&&x.url==='entrainement/'+x.id+'.pdf'&&x.answer==='entrainement/'+x.id+'-corrige.pdf'){
+   const page=x.id.startsWith('6e-')?'matiere':'genetique'
+   return '<a href="entrainement/'+page+'.html#'+x.id+'" target="_blank" rel="noopener noreferrer">Faire en ligne ↗</a>'
+  }
+  return writeButton(x)
  }
  function card(x){
   return `<section class="training-card"><small>${x.chapter===transformations&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${online(x)}${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
@@ -216,5 +266,5 @@ window.Entrainement=(()=>{
   }).catch(()=>{})
  }
  function plain(html){const t=document.createElement('template');t.innerHTML=html||'';return t.content.textContent.trim()}
- return {attach,open,plain,matches,supplements}
+ return {attach,open,plain,matches,supplements,writeButton}
 })()
