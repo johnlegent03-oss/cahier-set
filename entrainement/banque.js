@@ -48,8 +48,12 @@ window.Entrainement=(()=>{
  }
  const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
  const link=(u,t)=>/^(https:\/\/|entrainement\/(?:(?:[RICT]|ch1-[IS])[123]|6e-ch4-[1-8])(-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ function online(x){
+  if(!/^6e-ch4-[1-8]$/.test(x.id)||x.url!=='entrainement/'+x.id+'.pdf'||x.answer!=='entrainement/'+x.id+'-corrige.pdf')return ''
+  return '<a href="entrainement/matiere.html#'+x.id+'" target="_blank" rel="noopener noreferrer">Faire en ligne ↗</a>'
+ }
  function card(x){
-  return `<section class="training-card"><small>${x.chapter===transformations&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
+  return `<section class="training-card"><small>${x.chapter===transformations&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${online(x)}${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
  }
  function render(node,items){
   const {level,title,name,choice,number}=node.dataset
