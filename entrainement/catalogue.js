@@ -286,4 +286,93 @@ window.ExercicesInitiaux=[
     "url": "entrainement/6e-ch4-8.pdf",
     "answer": "entrainement/6e-ch4-8-corrige.pdf"
   }
-]
+,
+  {
+    "id": "5e-resp-1",
+    "title": "Des branchies aux lamelles repliées",
+    "minutes": "10 min",
+    "skill": "Interpréter des résultats",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-1.pdf",
+    "answer": "entrainement/5e-resp-1-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-2",
+    "title": "Deux déchets, deux sorties",
+    "minutes": "12 min",
+    "skill": "Interpréter des résultats",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-2.pdf",
+    "answer": "entrainement/5e-resp-2-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-3",
+    "title": "Que prélève un muscle ?",
+    "minutes": "10 min",
+    "skill": "Construire un tableau",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-3.pdf",
+    "answer": "entrainement/5e-resp-3-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-4",
+    "title": "Le sang circule-t-il toujours dans des vaisseaux ?",
+    "minutes": "15 min",
+    "skill": "Construire un tableau",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-4.pdf",
+    "answer": "entrainement/5e-resp-4-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-5",
+    "title": "De l’air ou de l’eau jusqu’au sang",
+    "minutes": "8 min",
+    "skill": "Rechercher des informations utiles",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-5.pdf",
+    "answer": "entrainement/5e-resp-5-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-6",
+    "title": "Le trajet d’un glucose marqué",
+    "minutes": "12 min",
+    "skill": "Rechercher des informations utiles",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-6.pdf",
+    "answer": "entrainement/5e-resp-6-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-7",
+    "title": "Combien de dioxygène le muscle prélève-t-il ?",
+    "minutes": "12 min",
+    "skill": "Utiliser l’outil numérique",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-7.pdf",
+    "answer": "entrainement/5e-resp-7-corrige.pdf"
+  },
+  {
+    "id": "5e-resp-8",
+    "title": "Quel organe retire de l’urée du sang ?",
+    "minutes": "15 min",
+    "skill": "Utiliser l’outil numérique",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Respiration et circulation",
+    "url": "entrainement/5e-resp-8.pdf",
+    "answer": "entrainement/5e-resp-8-corrige.pdf"
+  }
+];
