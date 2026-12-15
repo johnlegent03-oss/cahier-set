@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:0 20px 35px}
   #printArea .print-meta{color:#6b7b7d;font-size:12px}
   #printArea .print-section{break-inside:avoid;margin:14px 0}
   #printArea .print-box{border:1px solid #d8e3df;border-radius:10px;padding:10px;margin:8px 0}
-  #printArea .rich-output img{display:block;max-width:100%!important;width:auto!important;height:auto!important;max-height:250mm;object-fit:contain;break-inside:avoid;page-break-inside:avoid}
+  #printArea .rich-output img{display:block;max-width:100%!important;height:auto!important;max-height:250mm;object-fit:contain;break-inside:avoid;page-break-inside:avoid}
   #printArea .print-date{font-size:11px;font-weight:700;color:#397466;margin-bottom:5px}
   #printArea .print-pdf{border:1px dashed #9dbdb5;padding:8px;margin-top:7px;font-size:11px}
   #printArea a{color:inherit;text-decoration:none}
@@ -589,6 +589,31 @@ body>header{display:none!important}main#content{max-width:none!important;padding
 }
 </style>
 <link rel="stylesheet" href="svt-fonts.css?v=1">
+<style id="chapter-print-rich-flow">
+@media print {
+  /* Les objets déplacés dans l'éditeur doivent participer au flux paginé. */
+  #printArea .rich-output img {
+    display:block!important;max-width:100%!important;height:auto!important;
+    max-height:210mm!important;object-fit:contain;break-inside:avoid;page-break-inside:avoid;
+  }
+  #printArea .rich-output .print-flow-object {
+    position:static!important;inset:auto!important;z-index:auto!important;
+    float:none!important;display:block!important;box-sizing:border-box!important;
+    min-width:0!important;max-width:100%!important;margin:7pt auto!important;
+  }
+  #printArea .rich-output .print-flow-object:not(img) {
+    height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;break-inside:auto;page-break-inside:auto;
+  }
+  #printArea .rich-output .print-flow-parent {
+    height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+  }
+  #printArea .rich-output details:not([open])>:not(summary){display:block!important}
+  #printArea .print-entry,#printArea .print-revision-item {
+    break-inside:auto;page-break-inside:auto;
+  }
+}
+</style>
 </head>
 <body>
 <header><div class="head">
@@ -1072,9 +1097,65 @@ function addExportLogos(root){
     else{const text=document.createElement('span');text.textContent='SVT · John Legent';brand.appendChild(text);target.insertBefore(brand,target.firstChild);}
   });
 }
+// L'export est une copie : ne jamais modifier les positions du cahier affiché.
+function prepareChapterPrintFlow(root){
+  for(const rich of root.querySelectorAll('.rich-output')){
+    rich.querySelectorAll('details').forEach(el=>{el.open=true;});
+    const groups=new Map();
+    for(const el of rich.querySelectorAll('img[style],div[style],span[style]')){
+      if(el.style.position!=='absolute')continue;
+      const parent=el.parentElement;
+      if(!groups.has(parent))groups.set(parent,[]);
+      groups.get(parent).push(el);
+    }
+    const coord=(el,key)=>parseFloat(el.style[key])||0;
+    for(const [parent,objects] of groups){
+      parent.classList.add('print-flow-parent');
+      // Garder l'ordre de lecture vertical puis horizontal des objets déplacés.
+      const byTop=objects.slice().sort((a,b)=>coord(a,'top')-coord(b,'top'));
+      const ordered=[];
+      while(byTop.length){
+        const top=coord(byTop[0],'top');
+        const row=[];
+        while(byTop.length&&coord(byTop[0],'top')-top<=12)row.push(byTop.shift());
+        row.sort((a,b)=>coord(a,'left')-coord(b,'left'));
+        ordered.push(...row);
+      }
+      // Garder les autres éléments du cours à leur emplacement dans le DOM.
+      const slots=objects.map(el=>{
+        const slot=document.createComment('print-flow');
+        el.replaceWith(slot);
+        return slot;
+      });
+      ordered.forEach((el,i)=>{
+        el.classList.add('print-flow-object');
+        for(const prop of ['position','left','top','z-index'])el.style.removeProperty(prop);
+        slots[i].replaceWith(el);
+      });
+    }
+  }
+}
+async function waitForChapterPrintImages(root){
+  const images=[...root.querySelectorAll('img')];
+  images.forEach(img=>{img.loading='eager';});
+  let timer;
+  try{
+    await Promise.race([
+      Promise.all(images.map(img=>typeof img.decode==='function'?img.decode().catch(()=>{}):new Promise(resolve=>{
+        if(img.complete){resolve();return;}
+        img.addEventListener('load',resolve,{once:true});
+        img.addEventListener('error',resolve,{once:true});
+      }))),
+      new Promise(resolve=>{timer=setTimeout(resolve,10000);})
+    ]);
+  }finally{clearTimeout(timer);}
+}
+
 async function printDocumentWithLogo(root,prepare){
   try{
+    prepareChapterPrintFlow(root);
     addExportLogos(root);
+    await waitForChapterPrintImages(root);
     await Promise.all([...root.querySelectorAll('.svt-export-brand img')].map(image=>image.decode?image.decode():new Promise((resolve,reject)=>{
       if(image.complete){image.naturalWidth?resolve():reject(new Error('Logo non chargé.'));return;}
       image.onload=resolve;image.onerror=()=>reject(new Error('Logo non chargé.'));
