@@ -18,11 +18,23 @@
   for(const [g,names] of groups)html+='<optgroup label="'+esc(g)+'">'+names.map(n=>'<option value="'+esc(n)+'"'+(n===chosen?' selected':'')+'>'+esc(n)+'</option>').join('')+'</optgroup>';
   return html;
  }
- function editorRow(item,level,bank=[]){const options=packs(level),ids=new Set(item.exercices||[]),missing=[...ids].filter(id=>!options.some(p=>p.id===id));return '<div class="fold-edit-row" data-items="'+esc(JSON.stringify(item.specific||[]))+'"><label>Compétence <select class="fold-skill">'+skillOptions(bank,level,item.nom)+'</select></label>'+Carnet.buttons(item.specific)+(String(level).startsWith('3')?'<label>Banque · Génétique<select class="training-choice">'+Object.entries({'':'Automatique',R:'R · Rechercher',I:'I · Interpréter',C:'C · Échiquier de croisement',T:'T · Texte explicatif',off:'Ne pas associer'}).map(([v,t])=>'<option value="'+v+'" '+(item.training===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'')+'<details><summary>Choisir les exercices associés ('+ids.size+')</summary>'+options.map(p=>'<label class="fold-option"><input type="checkbox" class="fold-pack" value="'+esc(p.id)+'" '+(ids.has(p.id)?'checked':'')+'> <span>'+esc(p.title)+'<small>'+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.skill||'')+'</small></span></label>').join('')+missing.map(id=>'<label class="fold-option"><input class="fold-pack" type="checkbox" value="'+esc(id)+'" checked> '+esc(id)+' (indisponible)</label>').join('')+'</details><button type="button" class="fold-remove">Retirer cette compétence</button></div>';}
- function editor(items,level){return '<div class="editbox fold-editor" id="chapterSkills"><label>🎯 Compétences et remédiation</label><p class="muted">Choisis les compétences dans la banque officielle des évaluations. La fiche méthode est associée automatiquement. Ajoute les exercices du chapitre ou choisis des remédiations. Les choix sont enregistrés avec le chapitre.</p><p class="muted fold-bank-status" role="status" aria-live="polite">Chargement de la banque de compétences…</p><div class="fold-rows">'+normalize(items).map(x=>editorRow(x,level)).join('')+'</div><button type="button" class="fold-add" disabled>＋ Ajouter une compétence</button> <button type="button" class="fold-bank-retry" hidden>↻ Recharger la banque</button></div>';}
- function mountEditor(root,level,save,loadBank){
+ function editorRow(item,level,bank=[]){const options=packs(level),ids=new Set(item.exercices||[]),missing=[...ids].filter(id=>!options.some(p=>p.id===id));return '<div class="fold-edit-row" data-items="'+esc(JSON.stringify(item.specific||[]))+'"><label>Compétence <select class="fold-skill">'+skillOptions(bank,level,item.nom)+'</select></label>'+Carnet.buttons(item.specific)+(String(level).startsWith('3')?'<label>Banque · Génétique<select class="training-choice">'+Object.entries({'':'Automatique',R:'R · Rechercher',I:'I · Interpréter',C:'C · Échiquier de croisement',T:'T · Texte explicatif',off:'Ne pas associer'}).map(([v,t])=>'<option value="'+v+'" '+(item.training===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>':'')+'<details><summary>Remédiations sélectionnées ('+ids.size+')</summary>'+options.map(p=>'<label class="fold-option"><input type="checkbox" class="fold-pack" value="'+esc(p.id)+'" '+(ids.has(p.id)?'checked':'')+'> <span>'+esc(p.title)+'<small>'+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.skill||'')+'</small></span></label>').join('')+missing.map(id=>'<label class="fold-option"><input class="fold-pack" type="checkbox" value="'+esc(id)+'" checked> '+esc(id)+' (indisponible)</label>').join('')+'</details><button type="button" class="fold-remove">Retirer cette compétence</button></div>';}
+ function editor(items,level){return '<div class="editbox fold-editor" id="chapterSkills"><label>🎯 Compétences et remédiation</label><p class="muted">Choisis les compétences dans la banque officielle des évaluations. La fiche méthode et les exercices de la banque sont associés automatiquement. Tu peux aussi ajouter tes propres exercices ou choisir des remédiations. Les choix sont enregistrés avec le chapitre.</p><p class="muted fold-bank-status" role="status" aria-live="polite">Chargement de la banque de compétences…</p><div class="fold-rows">'+normalize(items).map(x=>editorRow(x,level)).join('')+'</div><button type="button" class="fold-add" disabled>＋ Ajouter une compétence</button> <button type="button" class="fold-bank-retry" hidden>↻ Recharger la banque</button></div>';}
+ function mountEditor(root,level,save,loadBank,context={}){
   if(!root)return;
   let bank=[],loading=false;
+  function showTraining(row){
+   row.querySelector('.auto-training')?.remove();
+   const name=row.querySelector('.fold-skill').value;
+   if(!name)return;
+   const box=document.createElement('details');
+   box.className='auto-training';
+   box.innerHTML='<summary>Exercices automatiques</summary><div data-training="chapter"></div>';
+   Object.assign(box.dataset,{name,level,number:context.number||'',title:Entrainement.plain(context.title),choice:row.querySelector('.training-choice')?.value||''});
+   row.querySelector('.specific').before(box);
+   Entrainement.attach(box);
+  }
+  root.querySelectorAll('.fold-edit-row').forEach(showTraining);
   const status=root.querySelector('.fold-bank-status'),add=root.querySelector('.fold-add'),retry=root.querySelector('.fold-bank-retry');
   async function refresh(){
    if(loading)return;loading=true;add.disabled=true;retry.hidden=true;status.textContent='Chargement de la banque de compétences…';
@@ -49,8 +61,8 @@
    else if(e.target.closest('.fold-remove')){e.target.closest('.fold-edit-row').remove();save();}
   });
   root.addEventListener('change',e=>{
-   if(e.target.matches('.fold-pack')){const d=e.target.closest('details');d.querySelector('summary').textContent='Choisir les exercices associés ('+d.querySelectorAll('.fold-pack:checked').length+')';save();}
-   else if(e.target.matches('.fold-skill,.training-choice'))save();
+   if(e.target.matches('.fold-pack')){const d=e.target.closest('details');d.querySelector('summary').textContent='Remédiations sélectionnées ('+d.querySelectorAll('.fold-pack:checked').length+')';save();}
+   else if(e.target.matches('.fold-skill,.training-choice')){showTraining(e.target.closest('.fold-edit-row'));save();}
   });
   refresh();
  }

@@ -115,6 +115,10 @@ window.Entrainement=(()=>{
   for(const slot of node.querySelectorAll('[data-training]')){
    const rows=list.filter(x=>!!x.chapter===(slot.dataset.training==='chapter'))
    slot.innerHTML=rows.map(card).join('')
+   if(node.classList.contains('auto-training')){
+    node.hidden=!rows.length
+    node.querySelector('summary').textContent='Exercices automatiques ('+rows.length+')'
+   }
    if(rows.length&&slot.dataset.training==='chapter'){
     const msg=node.nextElementSibling
     if(msg?.matches('.fold-muted'))msg.hidden=true

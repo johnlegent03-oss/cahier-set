@@ -76,14 +76,16 @@ function starter(n){
   const node=e.target.querySelector('.carnet')
   if(!node)return
   const n=node.dataset.name
-  node.innerHTML='<h4>1 · Je découvre la méthode</h4>'+sheet(automatic(n))+'<p>Chargement des exercices…</p>'
+  node.innerHTML='<h4>1 · Je découvre la méthode</h4><div class="method-view"></div><h4>2 · Exercices du chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(x=>material(x,true)).join('')
+  const methodView=node.querySelector('.method-view')
+  Entrainement.attach(node)
+  methodView.innerHTML=sheet(automatic(n))
   let data,warning=''
   try{data=await load(n)}catch{warning='Banque inaccessible · contenu de base'}
   const [method]=data||starter(n)
   const card=sheet(method.sheet||(method.url?'':automatic(n)))
   const extra=method.body||method.url?material(method):''
-  node.innerHTML=warning+'<h4>1 · Je découvre la méthode</h4>'+(card+extra||'Fiche à venir.')+'<h4>2 · Exercices du chapitre</h4><div data-training="chapter"></div>'+clean(JSON.parse(node.dataset.items)).map(x=>material(x,true)).join('')
-  Entrainement.attach(node)
+  methodView.innerHTML=warning+(card+extra||'Fiche à venir.')
  },true)
  function fields(x={},method=false,n=""){
   return `<fieldset>${method?picker(x,n):`<label>Titre<input name="title" value="${esc(x.title)}"></label>`}
@@ -184,7 +186,7 @@ function starter(n){
    await fill()
   }catch(err){status.textContent='Ouverture impossible · '+err.message}
  }
- const label=a=>'Exercices du chapitre ('+(a?.length||0)+')'
+ const label=a=>'Ajouts manuels ('+(a?.length||0)+')'
  const buttons=a=>'<button type="button" class="common">Carnet du scientifique · Fiche méthode</button><button type="button" class="specific">'+label(a)+'</button>'
  return {view,edit,buttons,clean}
 })();

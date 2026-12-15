@@ -683,10 +683,10 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <script src="config.js"></script>
 <script src="remediation-bank.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
-<script src="entrainement/catalogue.js?v=2"></script>
-<script src="entrainement/banque.js?v=2"></script>
-<script src="carnet.js?v=4"></script>
-<script src="chapter-fold.js?v=9"></script>
+<script src="entrainement/catalogue.js?v=20261215-5e2a"></script>
+<script src="entrainement/banque.js?v=20261215-5e2a"></script>
+<script src="carnet.js?v=20261215-5e2a"></script>
+<script src="chapter-fold.js?v=20261215-5e2a"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="trame-model.js?v=1"></script>
@@ -2793,7 +2793,7 @@ function editChapter(i,skipLocalRecovery=false){
       const {data,error}=await sb.from("ProfessorCompetencies").select("nom,niveau").order("niveau").order("nom");
       if(error)throw new Error(error.message);
       return data||[];
-    });
+    },{number:currentClassData.contenu.chapitres.slice(0,i+1).filter(c=>!c.archive).length,title:ch.titre});
     setProfChapterFold(profFoldState.key===classe+':'+i&&profFoldState.open);
     document.getElementById('chTitre')?.addEventListener('input',()=>ChapterFold.updateEditorTitle(document.getElementById('profChapterFold')));
     if(!skipLocalRecovery)recoverLocalChapterBackup(i);
