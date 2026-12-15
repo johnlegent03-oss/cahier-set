@@ -931,6 +931,7 @@ async function home(){
     const inner=`<section class="welcome-card">
       <p class="eyebrow">BIENVENUE${classe?` · CLASSE ${esc(classe)}`:''}</p>
       <h2>Ton cahier numérique de SVT</h2>
+      ${classe==='6e3'?'<p><a href="methodes.html" style="display:inline-block;background:#14685d;color:white;padding:10px 16px;border-radius:12px;font-weight:700">Apprendre à apprendre · Vie de classe</a></p>':''}
       <p>Retrouve ici tes chapitres, les activités réalisées en classe, les documents et les outils pour réviser.</p>
       <p class="student-slogan">La curiosité pour boussole, la nature pour inspiration, la connaissance pour horizon.</p>
     </section>
