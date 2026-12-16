@@ -6,12 +6,13 @@ function getMasteryFromValidatedCriteria(validatedCount){
   return {code:"MI",label:"Maîtrise insuffisante",cls:"mi"};
 }
 ;
-const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.sessionStorage}});
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});
 let mfaBusy = false;
 let mfaCheckPromise = null;
 let mfaAuthGeneration = 0;
 
 function mfaRender(title, html) {
+  document.getElementById("mfaDeadline").hidden=true;
   label.textContent = "Espace professeur";
   logoutBtn?.classList.add("hidden");
   globalHome?.classList.remove("show");
@@ -31,6 +32,7 @@ function mfaIsCurrent(generation, userId) {
 }
 
 function mfaHideProfSpace() {
+  document.getElementById("mfaDeadline").hidden=true;
   logoutBtn?.classList.add("hidden");
   globalHome?.classList.remove("show");
 }
@@ -102,6 +104,28 @@ async function mfaGetVerifiedFactor() {
   return (data?.totp || []).find(f => f.status === "verified") || null;
 }
 
+async function mfaCheckDeadline(generation,userId,optIn){
+  if(!mfaIsCurrent(generation,userId))return;
+  try{
+    const {data,error}=await sb.rpc("svt_mfa_window");
+    if(!mfaIsCurrent(generation,userId))return;
+    if(error)throw error;
+    if(!data?.valid){
+      const result=await sb.auth.signOut({scope:"local"});
+      if(result.error)throw result.error;
+      mfaRequestLogin("La période de validation est terminée. Reconnecte-toi puis saisis un nouveau code.");
+      return;
+    }
+    if(!window.svtSession)throw Error("Recharge la page pour activer la gestion de session.");
+    const remembered=window.svtSession.validated(data,optIn);
+    const info=document.getElementById("mfaDeadline");
+    info.hidden=!remembered;
+    if(remembered)info.textContent="Appareil reconnu jusqu’au "+new Date(data.until_ms).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    if(optIn&&!remembered)alert("Ce navigateur refuse la mémorisation. La connexion reste limitée à cet onglet.");
+    mfaEnterProfSpace(generation,userId);
+  }catch(error){mfaShowFailure(error,generation);}
+}
+
 function mfaEnterProfSpace(generation, userId) {
   if (!mfaIsCurrent(generation, userId)) return;
   logoutBtn?.classList.remove("hidden");
@@ -136,7 +160,7 @@ async function mfaShowEnrollment(generation, userId) {
       <div class="editbox">
         <label>Code à 6 chiffres</label>
         <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-        <button id="mfaVerifyBtn" class="primary" style="width:100%;margin-top:5px;">Valider</button>
+        <label style="display:flex;align-items:flex-start;gap:10px;margin:14px 0;font-weight:600;cursor:pointer"><input id="mfaTrust" type="checkbox" autocomplete="off" style="width:20px;height:20px;min-height:0;flex:none;margin:1px 0"> Faire confiance à cet appareil pendant 7 jours</label><p class="small-note">Uniquement sur un appareil personnel. La connexion restera active dans ce navigateur, même après sa fermeture. La déconnexion met fin à cette autorisation.</p><button id="mfaVerifyBtn" class="primary" style="width:100%;margin-top:5px;">Valider</button>
       </div>
       <div id="mfaStatus" class="status" style="margin-top:10px;"></div>
     `);
@@ -162,7 +186,7 @@ async function mfaShowEnrollment(generation, userId) {
         if (error) throw new Error(error.message);
 
         status.textContent = "Double validation activée.";
-        mfaEnterProfSpace(generation, userId);
+        await mfaCheckDeadline(generation,userId,document.getElementById('mfaTrust')?.checked===true);
       } catch (e) {
         await mfaHandleVerificationError(e, status, btn, generation, userId);
       }
@@ -185,7 +209,7 @@ async function mfaShowChallenge(factor, generation, userId) {
     <div class="editbox">
       <label>Code à 6 chiffres</label>
       <input id="mfaCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-      <button id="mfaVerifyBtn" class="primary" style="width:100%;margin-top:5px;">Valider</button>
+      <label style="display:flex;align-items:flex-start;gap:10px;margin:14px 0;font-weight:600;cursor:pointer"><input id="mfaTrust" type="checkbox" autocomplete="off" style="width:20px;height:20px;min-height:0;flex:none;margin:1px 0"> Faire confiance à cet appareil pendant 7 jours</label><p class="small-note">Uniquement sur un appareil personnel. La connexion restera active dans ce navigateur, même après sa fermeture. La déconnexion met fin à cette autorisation.</p><button id="mfaVerifyBtn" class="primary" style="width:100%;margin-top:5px;">Valider</button>
     </div>
     <div id="mfaStatus" class="status" style="margin-top:10px;"></div>
   `);
@@ -210,7 +234,7 @@ async function mfaShowChallenge(factor, generation, userId) {
       });
       if (error) throw new Error(error.message);
 
-      mfaEnterProfSpace(generation, userId);
+      await mfaCheckDeadline(generation,userId,document.getElementById('mfaTrust')?.checked===true);
     } catch (e) {
       await mfaHandleVerificationError(e, status, btn, generation, userId);
     }
@@ -251,7 +275,7 @@ async function checkProfSpaceIfMfaReady(generation) {
       return;
     }
 
-    mfaEnterProfSpace(generation, userId);
+    await mfaCheckDeadline(generation,userId,false);
   } catch (e) {
     mfaShowFailure(e, generation);
   }
