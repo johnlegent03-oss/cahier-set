@@ -669,6 +669,107 @@ function trackingUniqueGroupedRows(rows){
   });
   return [...selected.values()];
 }
+function mareeGridKey(criteria){
+  const layout=JSON.stringify(criteria.map(c=>[c.questionNumero,c.nom,c.indicateurs.map(it=>it.nom)]));
+  let h=2166136261;
+  for(let i=0;i<layout.length;i++)h=Math.imul(h^layout.charCodeAt(i),16777619);
+  return h>>>0;
+}
+// La marée noire • grilles papier et banque numérique v2.
+// Les tâches de renforcement sont ajoutées à la fin de chaque groupe.
+// Le numéro de question seul ne suffit pas pour attribuer un indicateur.
+function mareeVariant(ev){
+  if(!Array.isArray(ev?.criteres)||!/^La marée noire\b/i.test(ev.titre||''))return '';
+  return ({2146642783:'normal',1264675115:'amenage',1894017417:'ulis'})[mareeGridKey(criteriaFromLegacy(ev))]||'';
+}
+function secondeChanceSkills(ev,r){
+  const initial=r?.criteriaStats||{}, m=r?.secondeChance;
+  const unchanged={stats:initial,changes:[],levels:{}};
+  if(!m?.approved||r.rattrapageNumerique||trackingSecondChance20(r)===null||!Array.isArray(m.details))return unchanged;
+  const variant=mareeVariant(ev);
+  if(!variant)return unchanged;
+  const ulis=variant==='ulis', adapted=variant==='amenage';
+  const sizes=ulis?[2,1,1,2,2,2,1,1,1,1]:[2,2,6,4,4,5];
+  if(!Array.isArray(m.questions)||m.questions.length!==sizes.length)return unchanged;
+  const groups=sizes.map(()=>[]);
+  for(const [i,d] of m.details.entries()){
+    if(d?.id!=='i'+(i+1)||!groups[d.group-1]||typeof d.ok!=='boolean')return unchanged;
+    groups[d.group-1].push(d.ok);
+  }
+  if(groups.some((g,i)=>g.length<sizes[i]||g.length>sizes[i]+1))return unchanged;
+  const criteria=criteriaFromLegacy(ev),stats={...initial},changes=[],levels={};
+  // Ne modifier ni les points, ni les cases de l'original. Les preuves
+  // numériques complètent les indicateurs acquis, au seuil habituel de 2/3.
+  const evidence={...r.points};
+  function credit(index,...proofs){
+    const c=criteria[index];
+    if(c.indicateurs.length!==proofs.length)return;
+    proofs.forEach((ok,j)=>{if(ok)evidence[c.id+'_'+j]=true});
+  }
+  if(ulis){
+    const [[mass,vol],[kg],[units],[ml,g],[v,w],[factor,result],[mix],[misc],[oil],[reason]]=groups;
+    credit(0,mass&&vol);credit(1,mass,vol);credit(2,mass&&vol);
+    credit(3,kg);credit(4,kg);credit(5,kg);
+    credit(6,g,ml);credit(7,g,ml);credit(8,g&&ml);
+    credit(9,v&&w);credit(10,v&&w);credit(11,v&&w);
+    credit(13,factor,factor&&result);
+    for(const [i,ok] of [[15,mix],[21,misc],[24,oil]]){
+      credit(i,ok);credit(i+1,ok);credit(i+2,ok);
+    }
+    credit(18,units);credit(19,units,units);credit(20,units);
+    credit(28,reason);credit(29,reason);
+  }else{
+    for(const i of [0,4]){
+      const [definition,unit]=groups[i/4];
+      credit(i,definition&&unit);credit(i+1,definition,unit);
+      credit(i+2,definition);credit(i+3,definition&&unit);
+    }
+    const [a,b,c,d,e,f]=groups[2];
+    credit(8,d&&e&&f,a&&b&&c);credit(9,d,e,f,a,b,c);credit(11,a&&b&&c&&d&&e&&f);
+    const [v,w,mass,justify]=groups[3];
+    if(adapted)credit(13,v&&w,mass,false);
+    else {credit(12,v&&w);credit(13,v&&w);}
+    credit(14,v&&w);credit(15,justify);
+    const [litres,k,result,expression]=groups[4];
+    credit(16,litres);credit(17,litres,k,k&&result,result,false);credit(19,expression);
+    const [mix,misc,oil,water,reason]=groups[5];
+    if(adapted){
+      credit(21,mix,misc,oil,water,reason);
+      credit(23,mix&&misc&&oil&&water&&reason);
+    }else{
+      credit(21,misc&&reason,misc&&mix&&reason,reason);
+      credit(22,misc&&reason);
+    }
+    credit(20,mix&&misc&&oil&&water&&reason);
+    // Ni rédaction libre, ni écriture des unités, ni autonomie déduites d'un QCM.
+  }
+  // Réutiliser les liaisons automatiques configurées dans la grille papier.
+  const rules=depRules(ev),prior=depResolve(r.points,rules),effective=depResolve(evidence,rules);
+  for(const c of criteria){
+    const st=initial[c.id],count=c.indicateurs.length;
+    if(!st||st.validated||!count||Number(st.count)!==count)continue;
+    const checked=c.indicateurs.filter((it,j)=>{
+      const key=c.id+'_'+j;
+      return evidence[key]||(!prior[key]&&effective[key]);
+    }).length;
+    if(checked*3<2*count)continue;
+    stats[c.id]={...st,validated:true,checked,percent:Math.round(100*checked/count)};
+    changes.push('Q'+c.questionNumero+' · '+c.nom);
+  }
+  for(const [i,g] of groups.entries()){
+    const list=criteria.filter(c=>c.questionNumero===i+1);
+    const code=s=>getMasteryFromValidatedCriteria(list.filter(c=>s[c.id]?.validated).length).code;
+    levels[i+1]=code(initial)+' → '+code(stats);
+  }
+  return {stats,changes,levels};
+}
+function secondeChanceSkillsHtml(ev,r){
+  const {levels,changes}=secondeChanceSkills(ev,r);
+  if(!levels[1])return '<div class="small-note">Compétences initiales conservées · correspondance à vérifier</div>';
+  return '<details class="small-note"><summary>Compétences · '+changes.length+' critère(s) supplémentaire(s)</summary>'+
+    Object.entries(levels).map(([q,label])=>'Q'+q+' · '+label).join('<br>')+
+    (changes.length?'<hr>'+changes.map(esc).join('<br>'):'')+'</details>';
+}
 function trackingSecondChance20(r){
   const m=r?.secondeChance;
   if(!m?.approved||r.note===null||r.note===undefined||r.note===""||Number(m.sourceNote)!==Number(r.note))return null;
@@ -796,7 +897,7 @@ function trackingCompetencyRows(rows){
   const out=[];
   rows.forEach(c=>{
     if(c.resultat?.rattrapageNumerique)return;
-    const ev=c.evaluation, stats=c.resultat?.criteriaStats||{};
+    const ev=c.evaluation, stats=secondeChanceSkills(ev,c.resultat).stats;
     if(isHistoricalEvaluation(ev)){
       const meta=historicalMeta(ev);
       const masteryCode=c.resultat?.masteryCode||"";
@@ -813,8 +914,8 @@ function trackingCompetencyRows(rows){
       groups[gid].total++;
       if(stats[cr.id]?.validated)groups[gid].validated++;
     });
-    Object.values(groups).forEach(g=>{
-      const mastery=getMasteryFromValidatedCriteria(g.validated);
+    Object.entries(groups).forEach(([gid,g])=>{
+      const mastery=mareeVariant(ev)?masteryForCompetencyQuestions(crits.filter(cr=>(cr.competenceId||"comp1")===gid),stats).mastery:getMasteryFromValidatedCriteria(g.validated);
       out.push({date:c.created_at,evaluation:ev.titre,competence:g.nom,validated:g.validated,total:g.total,mastery});
     });
   });
@@ -1602,7 +1703,7 @@ function classTrackingRows(){
     if(!byStudent[studentKey])byStudent[studentKey]={id:c.eleveId?String(c.eleveId):"",name,sortKey:c.sortKey||name.toLocaleLowerCase("fr"),evaluations:[],competencies:[]};
     byStudent[studentKey].evaluations.push(c);
     if(c.resultat?.rattrapageNumerique)return;
-    const stats=c.resultat?.criteriaStats||{};
+    const stats=secondeChanceSkills(c.evaluation,c.resultat).stats;
     if(isHistoricalEvaluation(c.evaluation)){
       const meta=historicalMeta(c.evaluation);
       const mastery=getMasteryByCode(c.resultat?.masteryCode||"");
@@ -1617,12 +1718,12 @@ function classTrackingRows(){
         groups[gid].total++;
         if(stats[cr.id]?.validated)groups[gid].validated++;
       });
-      Object.values(groups).forEach(g=>{
+      Object.entries(groups).forEach(([gid,g])=>{
         byStudent[studentKey].competencies.push({
           competence:g.nom,
           validated:g.validated,
           total:g.total,
-          mastery:getMasteryFromValidatedCriteria(g.validated)
+          mastery:mareeVariant(c.evaluation)?masteryForCompetencyQuestions(crits.filter(cr=>(cr.competenceId||"comp1")===gid),stats).mastery:getMasteryFromValidatedCriteria(g.validated)
         });
       });
     }
@@ -2971,7 +3072,7 @@ async function loadEvaluationStatistics(evaluations, classe){
       corrections.forEach(c => {
         if(c.resultat?.rattrapageNumerique)return;
         const stats =
-          c.resultat?.criteriaStats || {};
+          secondeChanceSkills(ev,c.resultat).stats;
         const r = masteryForCompetencyQuestions(
           comp.criteres,
           stats
@@ -3511,7 +3612,7 @@ async function generateChapterBilanPDF(chapitre, classe){
               if(c.resultat?.rattrapageNumerique)return;
               const m=masteryForCompetencyQuestions(
                 comp.criteres,
-                c.resultat?.criteriaStats||{}
+                secondeChanceSkills(ev,c.resultat).stats
               ).mastery;
               if(m)competencyMap[key].masteryValues.push(masteryValue(m.code));
             });
@@ -6188,11 +6289,12 @@ function secondeChanceComparison(ev,c,classe){
  if(!m?.approved||trackingSecondChance20(r)===null||!Array.isArray(m.questions)||!m.questions.length)return null;
  const n=v=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:2});
  const names=m.questions.length===10?['Masse et volume','Unité de masse','Unités de volume','Conversions','Proportionnalité','Calcul de masse','Mélange','Miscibilité','Comparer les masses','Expliquer']:['Masse','Volume','Conversions','Proportionnalité','Calcul de masse','Mélanges et raisonnement'];
- const rows=m.questions.map(q=>'<tr><td>Q'+esc(q.number)+' · '+esc(names[q.number-1]||'')+'</td><td>'+n(q.max)+'</td><td>'+n(q.initial)+'</td><td>'+n(q.second)+'</td><td>+'+n(q.gain)+'</td><td>'+n(q.retained)+'</td></tr>').join('');
+ const {levels}=secondeChanceSkills(ev,r);
+ const rows=m.questions.map(q=>'<tr><td>Q'+esc(q.number)+' · '+esc(names[q.number-1]||'')+'</td><td>'+n(q.max)+'</td><td>'+n(q.initial)+'</td><td>'+n(q.second)+'</td><td>+'+n(q.gain)+'</td><td>'+n(q.retained)+'</td>'+(levels[1]?'<td>'+levels[q.number]+'</td>':'')+'</tr>').join('');
  const rate=Number.isFinite(Number(m.rate))?n(Number(m.rate)*100)+' %':'Selon la règle validée';
  const rounded=m.rounding==='ceil-half-v1',raw=rounded?Number(m.rawRetained20):Number(m.retained20);
  const roundingText=rounded?' Note calculée : '+n(raw)+'/20 → note retenue : '+n(m.retained20)+'/20 (arrondi au demi-point supérieur).':' Totaux calculés avant arrondi.';
- return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th></tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(raw)+'</td></tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis.'+roundingText+'</footer></article>';
+ return '<article class="sc-slip"><header><strong>Seconde chance — '+esc(String(ev.titre||'Évaluation').replace(/\s*[-—–:]\s*(?:Sujet\s+)?(?:ULIS|am[ée]nag[ée]e?|standard|normal)\s*$/i,''))+'</strong><div>'+esc(c.eleve||'Élève')+' · '+esc(classe||c.classe||ev.classe||'')+'</div></header><div class="sc-totals"><div>Note initiale<strong>'+n(m.initial20)+'/20</strong></div><div>Seconde chance<strong>'+n(m.second20)+'/20</strong></div><div>Points récupérés<strong>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</strong></div><div>Note retenue<strong>'+n(m.retained20)+'/20</strong></div></div><table><thead><tr><th>Notion</th><th>Barème</th><th>Avant</th><th>Après</th><th>Gain retenu</th><th>Retenu</th>'+(levels[1]?'<th>Maîtrise avant → retenue</th>':'')+'</tr></thead><tbody>'+rows+'<tr class="sc-total"><td>Total</td><td>20</td><td>'+n(m.initial20)+'</td><td>'+n(m.second20)+'</td><td>+'+n(m.recovered20??Number(m.retained20)-Number(m.initial20))+'</td><td>'+n(raw)+'</td>'+(levels[1]?'<td>—</td>':'')+'</tr></tbody></table><footer>Récupération : '+rate+' de la progression positive par question. Les points initiaux restent acquis.'+roundingText+'</footer></article>';
 }
 function secondeChancePrintStatus(tab,message,error=false){
  if(!tab||tab.closed){if(error)alert(message);return;}
@@ -6207,7 +6309,7 @@ function secondeChanceOpenPrint(cards,targetTab=null,warning=''){
  if(!cards.length){secondeChancePrintStatus(targetTab,'Aucune grille comparative validée disponible. Valide les notes dans Seconde chance.',true);return;}
  const tab=targetTab||window.open('about:blank','_blank');if(!tab||tab.closed){alert('Autorise les nouveaux onglets pour imprimer.');return;}
  const sheets=[];for(let i=0;i<cards.length;i+=2)sheets.push('<section class="sc-sheet">'+cards.slice(i,i+2).join('')+'</section>');
- tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@import url(svt-fonts.css);@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Nunito,Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1.5mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
+ tab.document.open();tab.document.write('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Grilles comparatives – Seconde chance</title><style>@import url(svt-fonts.css);@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{font:12px Nunito,Arial,sans-serif;color:#111;background:#eee;margin:0}.sc-toolbar{position:sticky;top:0;padding:12px;background:white;text-align:center}.sc-toolbar button{font:inherit;padding:8px 14px}.sc-warning{max-width:760px;margin:8px auto 0;color:#8a4c00;font-weight:bold}.sc-sheet{width:194mm;min-height:270mm;background:white;margin:10px auto;padding:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:4mm;break-after:page}.sc-sheet:last-child{break-after:auto}.sc-slip{border:1px solid #888;padding:4mm;break-inside:avoid;align-self:start}.sc-slip header{font-size:12px;margin-bottom:2mm}.sc-slip header strong{font-size:15px}.sc-totals{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm;margin:2mm 0;text-align:center}.sc-totals div{border:1px solid #aaa;padding:2mm;font-size:10px}.sc-totals strong{display:block;font-size:15px;margin-top:1mm}.sc-slip table{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.2}.sc-slip td,.sc-slip th{border:1px solid #aaa;padding:1mm;text-align:center}.sc-slip td:first-child,.sc-slip th:first-child{text-align:left}.sc-slip th,.sc-total{background:#eee;font-weight:bold}.sc-slip footer{font-size:10px;margin-top:2mm}@media print{body{background:white;margin:0}.sc-toolbar{display:none}.sc-sheet{margin:0;width:100%;min-height:270mm;break-inside:avoid}.sc-slip th,.sc-total{background:white}}</style><body><div class="sc-toolbar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button>'+(warning?'<p class="sc-warning">'+esc(warning)+'</p>':'')+'</div>'+sheets.join('')+'</body></html>');tab.document.close();tab.focus();
 }
 function openSecondeChanceSelection(){
   const ctx=copiesBoardState;
@@ -6318,7 +6420,7 @@ function copiesBoardRenderRows(){
     const raw=r.corr?.resultat?.note??r.corr?.resultat?.score;
     const note=r.corr&&raw!==''&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw).toLocaleString('fr-FR')+' / '+Number(source?.total||0).toLocaleString('fr-FR'):'—';
     const sc=trackingSecondChance20(r.corr?.resultat),meta=r.corr?.resultat?.secondeChance;
-    const scHtml=r.corr?.resultat?.rattrapageNumerique?`<div><strong>Rattrapage numérique : ${esc(note)}</strong></div>`:sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
+    const scHtml=r.corr?.resultat?.rattrapageNumerique?`<div><strong>Rattrapage numérique : ${esc(note)}</strong></div>`:sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>${secondeChanceSkillsHtml(source,r.corr.resultat)}`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
     const sameSubject=source?String(source.id)===String(ctx.ev.id):true;
     return `<tr data-copies-student="${esc(st.id)}"><td><strong>${esc(studentDisplayName(st))}</strong></td>
       <td><span class="copies-state ${r.closed?'copies-closed':r.corr?'copies-done':r.draft?'copies-draft':'copies-todo'}">${esc(state)}</span>${r.conflict?'<p class="small-note copies-warning">Une copie existe : ancien statut à vérifier.</p>':''}${r.drafts.length>1?`<p class="small-note">${r.drafts.length} brouillons locaux ; le plus récent sera proposé.</p>`:''}</td>
@@ -7583,6 +7685,7 @@ async function generateEvaluationSummaryPDF(evalId,includeAllChapterTypes=false)
         ];
       }
       const resultat=correction.resultat||{};
+      const retainedStats=secondeChanceSkills(evaluation,resultat).stats;
       if(!resultat.criteriaStats){
         return [];
       }
@@ -7610,7 +7713,7 @@ async function generateEvaluationSummaryPDF(evalId,includeAllChapterTypes=false)
             return;
           }
           const validated=questionCriteria.filter(cr=>
-            !!resultat.criteriaStats?.[cr.id]?.validated
+            !!retainedStats?.[cr.id]?.validated
           ).length;
           const mastery=
             getMasteryFromValidatedCriteria(validated);
