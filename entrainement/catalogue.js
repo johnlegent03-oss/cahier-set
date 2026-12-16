@@ -375,4 +375,93 @@ window.ExercicesInitiaux=[
     "url": "entrainement/5e-resp-8.pdf",
     "answer": "entrainement/5e-resp-8-corrige.pdf"
   }
+,
+  {
+    "id": "6e-ch3-1",
+    "title": "Une balance pour le jus de pomme",
+    "minutes": "7 min",
+    "skill": "Utiliser des instruments de mesure",
+    "rank": 2,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-1.pdf",
+    "answer": "entrainement/6e-ch3-1-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-2",
+    "title": "Au niveau du ménisque",
+    "minutes": "8 min",
+    "skill": "Utiliser des instruments de mesure",
+    "rank": 3,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-2.pdf",
+    "answer": "entrainement/6e-ch3-2-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-3",
+    "title": "Le volume d’une bille",
+    "minutes": "8 min",
+    "skill": "Utiliser des mesures et des calculs",
+    "rank": 2,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-3.pdf",
+    "answer": "entrainement/6e-ch3-3-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-4",
+    "title": "Assez d’huile pour la recette ?",
+    "minutes": "12 min",
+    "skill": "Utiliser des mesures et des calculs",
+    "rank": 3,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-4.pdf",
+    "answer": "entrainement/6e-ch3-4-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-5",
+    "title": "Peser deux volumes identiques",
+    "minutes": "15 min",
+    "skill": "Mettre en œuvre un protocole expérimental",
+    "rank": 2,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-5.pdf",
+    "answer": "entrainement/6e-ch3-5-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-6",
+    "title": "Le test des deux tubes",
+    "minutes": "15 min",
+    "skill": "Mettre en œuvre un protocole expérimental",
+    "rank": 3,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-6.pdf",
+    "answer": "entrainement/6e-ch3-6-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-7",
+    "title": "Un seul liquide visible, une seule substance ?",
+    "minutes": "10 min",
+    "skill": "Interpréter des résultats",
+    "rank": 2,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-7.pdf",
+    "answer": "entrainement/6e-ch3-7-corrige.pdf"
+  },
+  {
+    "id": "6e-ch3-8",
+    "title": "Le liquide le plus lourd passe-t-il toujours en bas ?",
+    "minutes": "12 min",
+    "skill": "Interpréter des résultats",
+    "rank": 3,
+    "level": "6",
+    "chapter": "Chapitre 3 · Masse, volume et mélanges",
+    "url": "entrainement/6e-ch3-8.pdf",
+    "answer": "entrainement/6e-ch3-8-corrige.pdf"
+  }
 ];
