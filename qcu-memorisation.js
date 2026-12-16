@@ -488,30 +488,54 @@ function planRotation(roster,n,seen,edges,count){
   return best;
 }
 const planDate=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
-function distributionHtml(model,days){
+function distributionHtml(model,days,bySubject=false){
   const {roster,classe,title,n}=model,cols=n<=8?2:n<=15?3:4;
+  const ordered=[...days].sort((a,b)=>a.date.localeCompare(b.date)||a.number-b.number);
+  const label=(day,i,list)=>`<section><h2>Sujet ${i+1}<small>× ${list.length}</small></h2><span class="qcu-label-meta">${esc(classe)} · ${esc(new Date(day.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}))}</span>${list.map(st=>`<div><i></i>${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")}</section>`;
+  const pages=bySubject?Array.from({length:n},(_,i)=>`<article class="qcu-subject-page" data-cols="${cols}"><header><span>RITUEL QCU · ${esc(classe)}</span><span>${esc(title)}</span></header>
+    <h1>Sujet ${i+1} · Listes par date</h1><p>Découpe et empile les listes dans l’ordre des dates, la première au-dessus.</p>
+    <main>${ordered.map(day=>label(day,i,roster.filter(st=>day.picks.get(String(st.id))===i))).join("")}</main></article>`).join(""):days.map(day=>{
+    const groups=Array.from({length:n},(_,i)=>roster.filter(st=>day.picks.get(String(st.id))===i));
+    return `<article><header><span>RITUEL QCU · ${esc(classe)}</span><span>${esc(title)} · ${day.number>n?"Rattrapage "+(day.number-n):"Séance "+day.number+"/"+n}</span></header>
+    <h1>${esc(planDate(day.date))}</h1><p>Coche chaque élève servi. Rends au professeur les sujets non distribués.</p>
+    <main>${groups.map((list,i)=>label(day,i,list)).join("")}</main>
+    <footer><b>${groups.flat().length} exemplaires à distribuer</b><span>Référent(e) _______________________</span></footer></article>`;
+  }).join("");
   return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Distribution · ${esc(classe)} · ${esc(title)}</title>
   <style>@page{size:A4 portrait;margin:11mm}*{box-sizing:border-box}body{margin:0;color:#163d34;font:12pt Arial,sans-serif}
   article{break-after:page}article:last-child{break-after:auto}header,footer,h2{display:flex;align-items:center;justify-content:space-between;gap:6px}
   header{border-top:5px solid #185342;padding-top:4mm;font-weight:bold}h1{font-size:23pt;margin:5mm 0 2mm}h1:first-letter{text-transform:uppercase}
   p{margin:2mm 0 6mm}main{display:grid;grid-template-columns:repeat(${cols},1fr);gap:3mm}
   section{border:1px solid #8aaba0;border-radius:3mm;overflow:hidden;break-inside:avoid}
+  .qcu-subject-page main{grid-auto-rows:1fr}
   h2{margin:0;padding:2mm 3mm;font-size:13pt;background:#e8f3ec;border-bottom:1px solid #8aaba0}small{font-size:10pt}
   .qcu-label-meta{display:block;padding:1mm 3mm;border-bottom:1px solid #d5e0dc;font-size:10pt;font-weight:bold;color:#163d34;line-height:1.15}
   div{display:flex;gap:2mm;align-items:center;padding:1.55mm 3mm;color:#162721;font-size:${n>8?10:12}pt;overflow-wrap:anywhere}
   i{border:1px solid #52675d;flex:0 0 3.5mm;height:3.5mm}footer{margin-top:5mm;border-top:1px solid;padding-top:3mm;font-size:10pt}
-  @media screen{body{max-width:188mm;margin:10mm auto}article{margin-bottom:20mm}}</style><body>`+days.map(day=>{
-    const groups=Array.from({length:n},(_,i)=>roster.filter(st=>day.picks.get(String(st.id))===i));
-    return `<article><header><span>RITUEL QCU · ${esc(classe)}</span><span>${esc(title)} · ${day.number>n?"Rattrapage "+(day.number-n):"Séance "+day.number+"/"+n}</span></header>
-    <h1>${esc(planDate(day.date))}</h1><p>Coche chaque élève servi. Rends au professeur les sujets non distribués.</p>
-    <main>${groups.map((list,i)=>`<section><h2>Sujet ${i+1}<small>× ${list.length}</small></h2><span class="qcu-label-meta">${esc(classe)} · ${esc(new Date(day.date+"T12:00:00").toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}))}</span>${list.map(st=>`<div><i></i>${esc(st.prenom)} ${esc(st.nom)}</div>`).join("")}</section>`).join("")}</main>
-    <footer><b>${groups.flat().length} exemplaires à distribuer</b><span>Référent(e) _______________________</span></footer></article>`;
-  }).join("")+"</body></html>";
+  @media screen{body{max-width:188mm;margin:10mm auto}article{margin-bottom:20mm}}</style><body>${pages}</body></html>`;
 }
-function printDistribution(model,days){
+function printDistribution(model,days,bySubject=false){
   const w=window.open("","_blank");
   if(!w)throw Error("Autorise les fenêtres pour imprimer les listes.");
-  w.document.write(distributionHtml(model,days));w.document.close();
+  w.document.write(distributionHtml(model,days,bySubject));w.document.close();
+  // Une pile par sujet, avec des étiquettes de même hauteur et sans coupure entre deux pages.
+  if(bySubject)for(const page of w.document.querySelectorAll(".qcu-subject-page")){
+    page.style.width="187mm";
+    const grid=page.querySelector("main"),cards=[...grid.children];
+    if(!cards.length)continue;
+    const height=Math.ceil(Math.max(...cards.map(card=>card.getBoundingClientRect().height)));
+    const gap=parseFloat(w.getComputedStyle(grid).rowGap)||0;
+    const overhead=page.offsetHeight-grid.offsetHeight;
+    const rows=Math.max(1,Math.floor((1010-overhead+gap)/(height+gap)));
+    const perPage=rows*Number(page.dataset.cols);
+    for(const card of cards)card.style.minHeight=height+"px";
+    let last=page;
+    for(let i=perPage;i<cards.length;i+=perPage){
+      const continuation=page.cloneNode(true);
+      continuation.querySelector("main").replaceChildren(...cards.slice(i,i+perPage));
+      last.after(continuation);last=continuation;
+    }
+  }
   for(const page of w.document.querySelectorAll("article")){
     page.style.width="187mm";
     if(page.offsetHeight>1020)page.style.zoom=String(1010/page.offsetHeight);
@@ -611,7 +635,7 @@ function initPlanner(){
     const {title,days,n,seat,roster,count,remaining,dates}=model;
     const hasPlan=completePlan(seat.plan,roster);
     host.innerHTML=`<h3>${esc(title)} · ${n} sujets · ${roster.length} élèves</h3>
-      ${days.length?`<button type="button" data-print="all">Imprimer toutes les listes enregistrées</button>
+      ${days.length?`<button type="button" data-print="all">Imprimer toutes les listes par sujet</button>
       ${days.map((d,i)=>`<div class="qmpLine"><b>${d.number>n?"Rattrapage":d.number+"/"+n} · ${esc(planDate(d.date))}</b>
       <span>${d.done||d.abs?d.done+" corrigé(s) · "+d.abs+" absent(s)":d.date<localDateISO()?"À vérifier":"Programmée"}</span>
       <button type="button" data-print="${i}">Imprimer</button>
@@ -632,7 +656,7 @@ function initPlanner(){
     const button=ev.target.closest("button");if(!button||!model)return;
     const a=button.dataset,{days,n,roster,classe,sets,source,seat,seen,count}=model;
     busy(async()=>{
-      if(a.print!=null)return printDistribution(model,a.print==="all"?days:[days[Number(a.print)]]);
+      if(a.print!=null)return printDistribution(model,a.print==="all"?days:[days[Number(a.print)]],a.print==="all");
       if(a.edit!=null){
         const d=days[Number(a.edit)];
         button.parentNode.insertAdjacentHTML("beforeend",`<label>Nouvelle date <input type="date" value="${d.date}"></label><button type="button" data-move="${a.edit}">Enregistrer la date</button>`);
@@ -981,7 +1005,7 @@ async function projectRitual(){
          <button type="button" id="qmTabResults" role="tab" aria-controls="qmPanelResults" aria-selected="false" tabindex="-1">Résultats</button>
        </div>
        <section id="qmPanelPlan" role="tabpanel" aria-labelledby="qmTabPlan" hidden style="display:none!important">
-        <h3>Planification des rituels</h3><p>Prépare les séances du mémo puis imprime une liste datée par séance pour le référent.</p>
+        <h3>Planification des rituels</h3><p>Prépare les séances du mémo puis imprime les listes datées, par sujet pour les pochettes ou par séance.</p>
         <fieldset id="qmPlanField"><div class="qmpLine"><label>Classe<select id="qmPlanClass"></select></label>
         <label>Mémo ou séance de départ<select id="qmPlanMemo"><option value="">Choisir une classe</option></select></label>
         <button type="button" id="qmPlanRefresh">Actualiser</button></div><div id="qmPlanBody"></div></fieldset><p role="status" id="qmPlanMsg"></p>
