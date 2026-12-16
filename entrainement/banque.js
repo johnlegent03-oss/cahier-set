@@ -4,6 +4,7 @@ window.Entrainement=(()=>{
  const esc=s=>String(s??'').replace(/[<>&"']/g,c=>'&#'+c.charCodeAt(0)+';')
  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
  const masses='Chapitre 3 · Masse, volume et mélanges'
+ const digestion='Chapitre 1 · La digestion'
  const respiration='Respiration et circulation'
  const transmission='Chapitre 1 · Transmission de l’information génétique'
  const transformations='Chapitre 4 · Les transformations de la matière'
@@ -21,6 +22,7 @@ window.Entrainement=(()=>{
   if(/schema.*fonction/.test(n))return 'S'
   if(/echiquier|croisement/.test(n))return 'C'
   if(/texte explicatif|texte scientifique|rediger.*expli/.test(n))return 'T'
+  if(/mettre en lien|mise en lien|mettre en relation|relier des informations/.test(n))return 'liens'
   if(/recherch|prelev|extraire|selectionn/.test(n))return 'R'
   if(/interpret|conclu/.test(n)&&!/graphique|tableau/.test(n))return 'I'
   return n
@@ -34,6 +36,7 @@ window.Entrainement=(()=>{
  function matches(x,level,title,name,number){
   if(x.level!==String(level).trim()[0]||family(name)!==family(x.skill))return false
   if(!x.chapter?.trim())return false
+  if(x.chapter===digestion)return x.level==='5'&&Number(number)===1
   if(x.chapter===masses)return x.level==='6'&&Number(number)===3
   if(x.chapter===transformations)return fourth(level,number)
   if(x.chapter===transmission)return first(level,number)
@@ -55,7 +58,7 @@ window.Entrainement=(()=>{
   return a
  }
  const merge=a=>[...new Map([...initial,...a||[]].map(x=>[x.id,x])).values()]
- const link=(u,t)=>/^(https:\/\/|entrainement\/(?:(?:[RICT]|ch1-[IS])[123]|6e-ch[34]-[1-8]|5e-resp-[1-8])(-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
+ const link=(u,t)=>/^(https:\/\/|entrainement\/(?:(?:[RICT]|ch1-[IS])[123]|6e-ch[34]-[1-8]|5e-(?:resp|dig)-[1-8])(-corrige)?\.pdf$)/.test(u)?`<a target="_blank" rel="noopener noreferrer" href="${esc(u)}">${t} ↗</a>`:''
  function writeButton(x){
   return '<button type="button" class="training-write" data-exercise="'+esc(JSON.stringify({title:x.title,body:x.body,url:x.url,answer:x.answer}))+'">Faire en ligne</button>'
  }
@@ -104,14 +107,14 @@ window.Entrainement=(()=>{
   d.onclose=()=>d.remove();document.body.append(d);d.showModal()
  })
  function online(x){
-  if(/^(?:[RICT][123]|ch1-[IS][123]|6e-ch[34]-[1-8]|5e-resp-[1-8])$/.test(x.id)&&x.url==='entrainement/'+x.id+'.pdf'&&x.answer==='entrainement/'+x.id+'-corrige.pdf'){
-   const page=x.id.startsWith('6e-ch3-')?'masses':x.id.startsWith('5e-resp-')?'respiration':x.id.startsWith('6e-')?'matiere':'genetique'
+  if(/^(?:[RICT][123]|ch1-[IS][123]|6e-ch[34]-[1-8]|5e-(?:resp|dig)-[1-8])$/.test(x.id)&&x.url==='entrainement/'+x.id+'.pdf'&&x.answer==='entrainement/'+x.id+'-corrige.pdf'){
+   const page=x.id.startsWith('5e-dig-')?'digestion':x.id.startsWith('6e-ch3-')?'masses':x.id.startsWith('5e-resp-')?'respiration':x.id.startsWith('6e-')?'matiere':'genetique'
    return '<a href="entrainement/'+page+'.html#'+x.id+'" target="_blank" rel="noopener noreferrer">Faire en ligne ↗</a>'
   }
   return writeButton(x)
  }
  function card(x){
-  return `<section class="training-card"><small>${(x.chapter===masses||x.chapter===transformations||x.chapter===respiration)&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${online(x)}${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
+  return `<section class="training-card"><small>${(x.chapter===digestion||x.chapter===masses||x.chapter===transformations||x.chapter===respiration)&&x.rank===3?'Approfondissement':labels[x.rank]||''} · ${esc(x.minutes||x.level+'e')}</small><strong>${esc(x.title)}</strong>${online(x)}${link(x.url,'Ouvrir l’énoncé')}${x.answer?'<details><summary>Voir la correction</summary>'+link(x.answer,'Ouvrir le corrigé')+'</details>':''}</section>`
  }
  function render(node,items){
   const {level,title,name,choice,number}=node.dataset

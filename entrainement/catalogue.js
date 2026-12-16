@@ -464,4 +464,93 @@ window.ExercicesInitiaux=[
     "url": "entrainement/6e-ch3-8.pdf",
     "answer": "entrainement/6e-ch3-8-corrige.pdf"
   }
+,
+  {
+    "id": "5e-dig-1",
+    "title": "Le trajet d’une bouchée de pain",
+    "minutes": "8 min",
+    "skill": "Rechercher des informations utiles",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-1.pdf",
+    "answer": "entrainement/5e-dig-1-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-2",
+    "title": "Du grain de riz au nutriment",
+    "minutes": "10 min",
+    "skill": "Rechercher des informations utiles",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-2.pdf",
+    "answer": "entrainement/5e-dig-2-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-3",
+    "title": "Que change la présence de lactase ?",
+    "minutes": "10 min",
+    "skill": "Interpréter des résultats",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-3.pdf",
+    "answer": "entrainement/5e-dig-3-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-4",
+    "title": "Du glucose dans le sang après le repas",
+    "minutes": "12 min",
+    "skill": "Interpréter des résultats",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-4.pdf",
+    "answer": "entrainement/5e-dig-4-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-5",
+    "title": "Mâcher aide-t-il les enzymes ?",
+    "minutes": "10 min",
+    "skill": "Mettre en lien des informations",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-5.pdf",
+    "answer": "entrainement/5e-dig-5-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-6",
+    "title": "Du blanc d’œuf jusqu’au muscle",
+    "minutes": "12 min",
+    "skill": "Mettre en lien des informations",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-6.pdf",
+    "answer": "entrainement/5e-dig-6-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-7",
+    "title": "Modéliser la mastication",
+    "minutes": "12 min",
+    "skill": "Mettre en œuvre un protocole expérimental",
+    "rank": 2,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-7.pdf",
+    "answer": "entrainement/5e-dig-7-corrige.pdf"
+  },
+  {
+    "id": "5e-dig-8",
+    "title": "Suivre la disparition de l’amidon",
+    "minutes": "15 min",
+    "skill": "Mettre en œuvre un protocole expérimental",
+    "rank": 3,
+    "level": "5",
+    "chapter": "Chapitre 1 · La digestion",
+    "url": "entrainement/5e-dig-8.pdf",
+    "answer": "entrainement/5e-dig-8-corrige.pdf"
+  }
 ];
