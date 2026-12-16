@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr" data-qcu-reader>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10382f"><meta name="referrer" content="no-referrer">
+<title>Scanner QCU · SVT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173c33;background:#f4f6ed;font:16px/1.45 system-ui,sans-serif}
+main{max-width:540px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 30px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+a{color:inherit}h1{font-size:30px;letter-spacing:-1px;margin:26px 0 8px}h2{font-size:21px;margin:0}
+form,section{background:white;border:1px solid #d5e0d4;padding:18px;border-radius:20px;margin-top:16px}
+input,select,button{font:inherit;border:1px solid #aebfb7;border-radius:12px;padding:12px;color:inherit;background:white;min-height:46px}
+label{display:block;margin:10px 0}input,select,.wide{display:block;width:100%;margin-top:5px}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.55}.primary{background:#175a45;color:white;border:0}
+[hidden]{display:none!important}#status{font-weight:600;overflow-wrap:anywhere}#counter{font-size:20px}
+#camera{position:fixed;inset:0;background:#071e18;color:white;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:5;overflow:auto}
+#camera .row{padding:10px 14px}#camera button{color:#143c31;background:#f4f7ed}
+#video{width:100%;min-height:110px;flex:1;object-fit:contain;background:#05120f}
+#hint{padding:14px;font-weight:600;background:#123d32;margin:0}#review{color:#173c33;margin:6px 12px 12px;padding:12px}
+#answers{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}select{padding:6px}#camera #send{background:#175a45;color:white}
+</style></head>
+<body><main>
+<header><a href="prof.html">← Espace professeur</a><button id="logout" hidden>Déconnexion</button></header>
+<h1>Scanner QCU</h1>
+<form id="login" hidden><h2>Compte scanner</h2><p>Utilise le compte dédié au téléphone.</p>
+<label>Adresse e-mail<input id="email" type="email" autocomplete="username" required></label>
+<label>Mot de passe<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="wide primary">Se connecter</button></form>
+<section id="panel" hidden><div class="row"><h2 id="title">En attente du rituel</h2><b id="counter"></b></div>
+<p id="guide">Sur l’ordinateur, sélectionne la séance dans Rituel QCU et clique sur « Activer le téléphone ».</p>
+<button class="wide primary" id="start" hidden>Ouvrir la caméra</button>
+<button class="wide" id="refresh">Actualiser la séance</button>
+<button class="wide" id="finish" hidden>Terminer la séance mobile</button></section>
+<p id="status" role="status">Connexion…</p>
+<div id="camera" hidden><div class="row"><strong id="count"></strong><button id="stop">Fermer la caméra</button></div>
+<video id="video" playsinline muted autoplay></video>
+<p id="hint" role="status"></p>
+<section id="review" hidden><b>Vérifie les réponses sur la carte</b><div id="answers"></div>
+<small>Le tiret indique une réponse vide.</small><div class="row"><button id="retry">Relire</button><button id="send">Envoyer</button></div></section>
+</div></main>
+<script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="qcu-memorisation.js?v=20261216-mobile1"></script>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),video=$("video"),reader=window.qcuReader;
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{storageKey:"svt-qcu-scanner-v1",detectSessionInUrl:false,persistSession:true}});
+let state=null,stream=null,timer,waiting,version=0,candidate=null,pending=null,busy=false,previous="",feedback=0;
+const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true});
+const status=s=>$("status").textContent=s,hint=s=>$("hint").textContent=s;
+async function rpc(name,args={}){
+ const {data,error}=await db.rpc("qcu_mobile_"+name,args);
+ if(error||!data)throw Error(error?.message||"Réponse indisponible");
+ return data;
+}
+function lock(value){
+ busy=value;
+ for(const id of ["refresh","start","logout","finish","retry","send","stop"])$(id).disabled=value;
+ $("login").querySelector("button").disabled=value;
+}
+function counts(data){
+ $("counter").textContent=data.done+" / "+data.total;
+ $("count").textContent=data.classe+" · "+$("counter").textContent;
+}
+function stop(){
+ ++version;clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());stream=null;
+ video.srcObject=null;pending=candidate=null;previous="";feedback=0;
+ $("camera").hidden=$("review").hidden=true;
+}
+async function refresh(){
+ if(busy||stream)return;
+ clearTimeout(waiting);lock(true);state=null;
+ $("start").hidden=$("finish").hidden=true;
+ $("counter").textContent="";$("title").textContent="En attente du rituel";$("guide").hidden=false;
+ try{
+  const {data,error}=await db.auth.getSession();if(error)throw error;
+  $("login").hidden=!!data.session;$("panel").hidden=$("logout").hidden=!data.session;
+  if(!data.session){status("");return;}
+  const result=await rpc("state");
+  if(result.status!=="ready"){
+   status("Recherche automatique de la séance…");
+   waiting=setTimeout(refresh,6000);return;
+  }
+  state=result;counts(state);$("title").textContent="Classe "+state.classe;
+  $("guide").hidden=true;$("start").hidden=$("finish").hidden=false;
+  status("Cadre la carte entière avec ses quatre repères. Les copies sont transmises à l’ordinateur pour correction.");
+ }catch(e){status(e.message+" · Actualise ou reconnecte le compte scanner.");}
+ finally{lock(false);}
+}
+$("login").onsubmit=async e=>{
+ e.preventDefault();if(busy)return;lock(true);status("Connexion…");
+ try{
+  const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+  if(error)throw error;
+ }catch(e){status("Connexion impossible. Vérifie le compte scanner et la connexion internet.");return;}
+ finally{$("password").value="";lock(false);}
+ await refresh();
+};
+$("logout").onclick=async()=>{
+ clearTimeout(waiting);stop();lock(true);
+ try{const {error}=await db.auth.signOut({scope:"local"});if(error)throw error;}
+ catch(e){status(e.message);return;}finally{lock(false);}
+ await refresh();
+};
+$("refresh").onclick=refresh;
+$("finish").onclick=async()=>{
+ if(!state||busy)return;
+ lock(true);try{await rpc("finish",{p_session:state.session});}
+ catch(e){status(e.message);return;}finally{lock(false);}
+ await refresh();status("Séance mobile terminée. Vérifie la récupération des copies sur l’ordinateur.");
+};
+function schedule(delay=320){
+ clearTimeout(timer);
+ if(stream&&!pending&&!busy)timer=setTimeout(read,delay);
+}
+function review(scan){
+ pending=scan;candidate=null;$("review").hidden=false;
+ $("answers").replaceChildren();
+ scan.answers.forEach((v,i)=>{
+  const l=document.createElement("label"),s=document.createElement("select");
+  l.textContent="Q"+(i+1);
+  for(const a of ["","A","B","C","D"])s.add(new Option(a||"—",a));
+  s.value=v;if(scan.confidence[i]!=="bonne")s.style.background="#ffe6aa";
+  l.appendChild(s);$("answers").appendChild(l);
+ });
+ hint("Vérifie les cases jaunes avant l’envoi.");
+}
+async function submit(scan,manual){
+ if(busy||!stream||scan.session!==state?.session)return;
+ const token=version;lock(true);hint("Transmission…");
+ try{
+  const result=await rpc("submit",{p_session:scan.session,p_student:scan.id,p_answers:scan.answers,p_manual:manual});
+  if(!["saved","duplicate"].includes(result.status))throw Error("Envoi non confirmé");
+  if(version!==token)return;
+  counts(result);previous=scan.id;pending=candidate=null;$("review").hidden=true;
+  const message=result.status==="saved"?"✓ Carte transmise":"Carte déjà reçue";
+  hint(message+" · Présente la suivante.");status(message+" · Vérifie les corrections sur l’ordinateur.");
+  feedback=Date.now()+1400;if(result.status==="saved")navigator.vibrate?.(70);
+ }catch(e){
+  if(token!==version)return;
+  review(scan);hint("Envoi non confirmé. "+e.message+" Vérifie la séance ou réessaie.");
+ }finally{lock(false);if(token===version)schedule(600);}
+}
+function read(){
+ if(!stream||pending||busy)return;
+ try{
+  if(video.readyState<2||!video.videoWidth)return;
+  const scale=Math.min(1,1600/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.drawImage(video,0,0,w,h);
+  const image=ctx.getImageData(0,0,w,h),{qr,sheet}=reader.readQcuFrame(image);
+  const id=qr?.data?.trim();
+  if(!id||id.length>128){candidate=null;if(Date.now()>feedback)hint("Cadre la carte entière, QR code visible.");return;}
+  if(id===previous){hint("Carte déjà transmise · Présente la suivante.");return;}
+  const scan={...reader.detectBubbleAnswers(image,qr,sheet),id,session:state.session};
+  const key=JSON.stringify([id,scan.answers,scan.confidence]),now=Date.now();
+  if(candidate?.key!==key||now-candidate.time>5000){
+   candidate={key,time:now};hint("Carte détectée · Maintiens-la immobile.");return;
+  }
+  if(reader.confidentScan(scan))void submit(scan,false);else review(scan);
+ }catch(e){candidate=null;if(Date.now()>feedback)hint("Recadre les quatre repères et évite les reflets.");}
+ finally{schedule();}
+}
+$("send").onclick=()=>{
+ if(!pending)return;
+ const answers=[...$("answers").querySelectorAll("select")].map(s=>s.value);
+ if(answers.every(a=>!a)){hint("Aucune réponse. Relis la fiche ou vérifie les cases.");return;}
+ void submit({...pending,answers},true);
+};
+$("retry").onclick=()=>{pending=candidate=null;$("review").hidden=true;hint("Présente la carte de nouveau.");schedule();};
+$("start").onclick=async()=>{
+ if(!state||busy)return;
+ const token=++version;lock(true);status("Ouverture de la caméra…");
+ try{
+  if(!reader||!navigator.mediaDevices?.getUserMedia)throw Error("Caméra indisponible. Recharge la page dans Safari.");
+  await reader.ensureJsQr();
+  const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+  if(token!==version){media.getTracks().forEach(t=>t.stop());return;}
+  stream=media;$("camera").hidden=false;video.srcObject=media;await video.play();
+  hint("Cadre la carte entière.");status("");
+ }catch(e){stop();status("Caméra indisponible. "+e.message);}
+ finally{lock(false);schedule();}
+};
+$("stop").onclick=()=>{stop();refresh();};
+window.addEventListener("pagehide",()=>{clearTimeout(waiting);stop();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){clearTimeout(waiting);stop();}else refresh();});
+refresh();
+})();
+</script></body></html>
