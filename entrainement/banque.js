@@ -138,16 +138,66 @@ window.Entrainement=(()=>{
   cache.then(rows=>render(node,rows))
  }
  const opts=(values,selected)=>[...new Set(values)].map(v=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(v)}</option>`).join('')
+ async function ensurePDF(){
+  if(window.PDFLib)return
+  await new Promise((ok,no)=>{
+   const s=document.createElement('script')
+   s.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+   s.onload=ok;s.onerror=()=>no(Error('Chargement du module PDF impossible. Réessaie après avoir vérifié ta connexion.'))
+   document.head.append(s)
+  })
+ }
+ async function exportBank(items,key,compact,report){
+  await ensurePDF()
+  const {PDFDocument,PageSizes}=window.PDFLib
+  const pdf=await PDFDocument.create()
+  const [w,h]=PageSizes.A4
+  let half=null
+  for(const [index,item] of items.entries()){
+   report('Préparation du PDF · '+(index+1)+' / '+items.length+' · '+item.title)
+   const source=item[key]
+   try{
+    if(!/^(https:\/\/|entrainement\/[^/]+\.pdf$)/.test(source))throw Error()
+    const res=await fetch(source,{signal:AbortSignal.timeout?.(45000)})
+    if(!res.ok)throw Error()
+    const doc=await PDFDocument.load(await res.arrayBuffer())
+    if(!doc.getPageCount())throw Error()
+    const page=doc.getPage(0)
+    const box=page.getCropBox()
+    // Only pair single half-A4 sheets. Other documents keep their original pages.
+    if(compact&&doc.getPageCount()===1&&page.getRotation().angle===0&&Math.abs(box.width-w)<4&&Math.abs(box.height-h/2)<4){
+     const block=await pdf.embedPage(page,{left:box.x,bottom:box.y,right:box.x+box.width,top:box.y+box.height})
+     const target=half||pdf.addPage([w,h])
+     target.drawPage(block,{x:0,y:half?0:h/2,width:w,height:h/2})
+     half=half?null:target
+    }else{
+     half=null
+     const pages=await pdf.copyPages(doc,doc.getPageIndices())
+     pages.forEach(p=>pdf.addPage(p))
+    }
+   }catch{
+    throw Error('Impossible de lire le PDF de « '+item.title+' ». Vérifie le document ou décoche cette fiche puis réessaie.')
+   }
+  }
+  const title=key==='url'?'Exercices':'Corrigés'
+  const common=k=>items.every(x=>x[k]===items[0][k])?items[0][k]:''
+  const level=common('level')
+  const name=[title,level?level+'e':'',common('chapter'),common('skill')].filter(Boolean).join(' - ')
+  pdf.setTitle(name)
+  report('Assemblage des pages…')
+  const blob=new Blob([await pdf.save()],{type:'application/pdf'})
+  const url=URL.createObjectURL(blob)
+  const a=document.createElement('a')
+  a.href=url
+  a.download=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').slice(0,125)+'.pdf'
+  document.body.append(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),90000)
+  report(title+' · PDF généré · '+pdf.getPageCount()+' page(s).')
+ }
  async function split(file,double){
   if(!file?.size)return []
   if(!double)return [file]
-  if(!window.PDFLib){
-   await new Promise((ok,no)=>{
-    const s=document.createElement('script')
-    s.src='https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'
-    s.onload=ok;s.onerror=()=>no(Error('Chargement du découpage PDF impossible.'));document.head.append(s)
-   })
-  }
+  await ensurePDF()
   const pdf=await PDFLib.PDFDocument.load(await file.arrayBuffer())
   const files=[]
   for(const p of pdf.getPages()){
@@ -188,11 +238,58 @@ window.Entrainement=(()=>{
    main.innerHTML='<button class="new" type="button">＋ Ajouter ou importer</button> <a href="atelier.html" target="_blank" rel="noopener">Atelier pédagogique ↗</a><div class="training-grid">'+
     Object.entries({level:'Niveau',chapter:'Chapitre',skill:'Compétence',rank:'Difficulté'}).map(([k,t])=>`<label>${t}<select data-key="${k}"><option value="">Tous</option>${opts(rows.map(x=>value(x,k)),filters[k])}</select></label>`).join('')+'</div><p class="count"></p><div class="training-grid results"></div>'
    function value(x,k){return k==='rank'?labels[x.rank]:k==='level'?x.level+'e':x[k]||'Général'}
+   const chosen=new Set(rows.filter(x=>!x.hidden).map(x=>x.id))
+   let visible=[]
+   q('.count').outerHTML=`<section class="pdf-tools" aria-label="Export PDF">
+    <strong>Exporter en PDF</strong>
+    <p class="count" aria-live="polite"></p>
+    <div class="pdf-controls">
+     <button type="button" class="pick-all">Tout cocher</button>
+     <button type="button" class="pick-none">Tout décocher</button>
+     <select class="pdf-layout" aria-label="Mise en page PDF"><option value="compact">2 demi-fiches par page A4</option><option value="original">Pages d’origine</option></select>
+    </div>
+    <p>Seules les fiches cochées parmi les résultats filtrés seront exportées. Les documents pleine page gardent leur format.</p>
+    <div class="pdf-controls"><button type="button" class="export-subjects">Énoncés PDF</button><button type="button" class="export-solutions">Corrigés PDF</button></div>
+    <div class="pdf-progress" role="status"></div>
+   </section>`
+   const selection=()=>visible.filter(x=>chosen.has(x.id))
+   const report=s=>q('.pdf-progress').textContent=s
+   function counts(){
+    const a=selection(),answers=a.filter(x=>x.answer).length
+    q('.count').textContent=a.length+' / '+visible.length+' fiches sélectionnées · '+answers+' corrigé(s) disponible(s)'+(a.length>answers?' · Les fiches sans corrigé sont exclues du PDF des corrigés.':'')
+    q('.export-subjects').disabled=!a.length
+    q('.export-solutions').disabled=!answers
+    q('.pick-all').disabled=a.length===visible.length
+    q('.pick-none').disabled=!a.length
+    report('')
+   }
+   function pick(all){
+    visible.forEach(x=>all?chosen.add(x.id):chosen.delete(x.id))
+    main.querySelectorAll('.pdf-check input').forEach(el=>el.checked=all)
+    counts()
+   }
+   q('.pick-all').onclick=()=>pick(true)
+   q('.pick-none').onclick=()=>pick(false)
+   async function download(key){
+    const items=selection().filter(x=>key==='url'||x.answer)
+    if(busy||!items.length)return
+    busy=main.inert=true
+    try{await exportBank(items,key,q('.pdf-layout').value==='compact',report)}
+    catch(e){report(e.message||'La création du PDF a échoué.')}
+    finally{busy=main.inert=false}
+   }
+   q('.export-subjects').onclick=()=>download('url')
+   q('.export-solutions').onclick=()=>download('answer')
    function draw(){
-    const visible=rows.filter(x=>Object.entries(filters).every(([k,v])=>!v||value(x,k)===v))
-    q('.count').textContent=visible.length+' exercice(s)'
-    q('.results').innerHTML=visible.map(x=>`<div><small>${esc(x.level)}e · ${esc(x.chapter||'Général')} · ${esc(x.skill)}</small>${card(x)}<button type="button" ${canWrite?'':'disabled'}>${x.hidden?'Masqué · ':''}Modifier</button></div>`).join('')
-    q('.results').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>editor(visible[i]))
+    visible=rows.filter(x=>Object.entries(filters).every(([k,v])=>!v||value(x,k)===v))
+    q('.results').innerHTML=visible.map(x=>`<div><label class="pdf-check"><input type="checkbox" ${chosen.has(x.id)?'checked':''} aria-label="Inclure ${esc(x.title)} dans le PDF">Inclure dans le PDF</label><small>${esc(x.level)}e · ${esc(x.chapter||'Général')} · ${esc(x.skill)}</small>${card(x)}<button class="edit-entry" type="button" ${canWrite?'':'disabled'}>${x.hidden?'Masqué · ':''}Modifier</button></div>`).join('')
+    q('.results').querySelectorAll('.edit-entry').forEach((b,i)=>b.onclick=()=>editor(visible[i]))
+    q('.results').querySelectorAll('.pdf-check input').forEach((el,i)=>el.onchange=()=>{
+     if(el.checked)chosen.add(visible[i].id)
+     else chosen.delete(visible[i].id)
+     counts()
+    })
+    counts()
    }
    main.querySelectorAll('[data-key]').forEach(s=>s.onchange=()=>{filters[s.dataset.key]=s.value;draw()})
    q('.new').disabled=!canWrite
@@ -268,10 +365,14 @@ window.Entrainement=(()=>{
    }
   }
   list()
+  main.inert=true
+  let timer
   try{
-   original=await read();rows=merge(original);canWrite=true;status.textContent=''
+   original=await Promise.race([read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Délai dépassé')),15000)})])
+   rows=merge(original);canWrite=true;status.textContent=''
    list()
   }catch{status.textContent='Banque initiale en lecture seule. Vérifie la connexion puis rouvre la banque.'}
+  finally{clearTimeout(timer);main.inert=false}
   Promise.all([sb.from('ProfessorCompetencies').select('nom'),sb.from('Cahier').select('contenu')]).then(([a,b])=>{
    skills.push(...(a.data||[]).map(s=>s.nom))
    for(const c of b.data||[]){
@@ -283,3 +384,4 @@ window.Entrainement=(()=>{
  function plain(html){const t=document.createElement('template');t.innerHTML=html||'';return t.content.textContent.trim()}
  return {attach,open,plain,matches,supplements,writeButton}
 })()
+

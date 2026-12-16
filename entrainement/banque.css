@@ -8,3 +8,13 @@ dialog.training-bank{width:min(920px,94vw);max-width:94vw;background:#fffcf4}
 .training-bank summary,.training-card summary{cursor:pointer}
 .training-bank [role=status]{position:sticky;bottom:0;background:#fffcf4}
 .training-bank button:disabled{opacity:.55}
+
+.training-bank .pdf-tools{margin:12px 0;padding:14px;border:1px solid #c5d8ca;background:#edf5ee;border-radius:12px;color:#164634}
+.training-bank .pdf-tools p{margin:4px 0 10px}
+.training-bank .pdf-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.training-bank .pdf-controls>*{width:auto;max-width:100%;margin:0}
+.training-bank .pdf-controls select{flex:1 1 190px}
+.training-bank .pdf-check{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:.88rem;margin:0 0 8px;color:#15583e;font-weight:700}
+.training-bank .pdf-check input{width:18px;height:18px;margin:0;accent-color:#15583e}
+.training-bank .pdf-progress{margin-top:8px;font-size:.94rem}
+.training-bank .pdf-progress:empty{display:none}
