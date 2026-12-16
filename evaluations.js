@@ -5777,18 +5777,54 @@ function depValidate(items){
  active.add(x.uid);d.sources.forEach(id=>visit(map.get(id)));active.delete(x.uid);done.add(x.uid)}
  items.forEach(visit)
 }
+// Keep the original selection in the draft until the teacher replaces or clears it.
+function depEditorState(q){
+ const rows=[...q.querySelectorAll('.indicator-row')].filter(row=>row.querySelector('.indicator-name').value.trim());
+ const ids=new Set(rows.map(row=>row.dataset.indicatorUid));
+ const broken=rows.filter(row=>depFields(row).dependency?.sources.some(id=>!ids.has(id)));
+ return {rows,broken};
+}
+function depRefreshEditor(editor){
+ const pending=[];
+ for(const q of editor.querySelectorAll('.question-editor')){
+  const {broken}=depEditorState(q);
+  for(const row of q.querySelectorAll('.indicator-row')){
+   const btn=row.querySelector('.dep-configure'),rule=depFields(row).dependency;
+   if(!btn)continue;
+   const missing=broken.includes(row);
+   const label=missing?'⚠ Déclencheur manquant · Reconfigurer':rule?'⚡ Automatique : '+rule.minimum+'/'+rule.sources.length:'⚡ Validation automatique';
+   if(btn.textContent!==label)btn.textContent=label;
+   if(missing)pending.push(row);
+  }
+ }
+ return pending;
+}
+function depPrepareSave(){
+ const editor=document.getElementById('competenciesEditor');
+ const pending=depRefreshEditor(editor);
+ if(!pending.length)return true;
+ const names=pending.map(row=>'• '+row.querySelector('.indicator-name').value).join('\n');
+ if(!confirm('Un déclencheur manque pour les indicateurs suivants\n'+names+'\n\nOK pour enregistrer ces indicateurs en validation manuelle. Annuler pour choisir de nouveaux déclencheurs.')){
+  pending[0].querySelector('.dep-configure').focus();
+  return false;
+ }
+ pending.forEach(row=>row.dataset.dependency='null');
+ depRefreshEditor(editor);
+ return true;
+}
 function depConfigure(btn){
  const row=btn.closest('.indicator-row'),q=row.closest('.question-editor');if(!q){alert('Configure cette règle dans une question de l’évaluation.');return}
- const rows=[...q.querySelectorAll('.indicator-row')],others=rows.filter(x=>x!==row),old=depFields(row).dependency;
- if(!others.length){alert('Ajoute d’abord les autres indicateurs.');return}
+ if(!row.querySelector('.indicator-name').value.trim()){alert('Nomme d’abord cet indicateur.');return}
+ const {rows,broken}=depEditorState(q),others=rows.filter(x=>x!==row),old=depFields(row).dependency;
+ if(!others.length&&!old){alert('Ajoute et nomme d’abord les autres indicateurs.');return}
  const choices=others.map((x,i)=>(i+1)+'. '+x.closest('.criterion-editor').querySelector('.criterion-name').value+' — '+x.querySelector('.indicator-name').value).join('\n');
  const answer=prompt('Indicateurs déclencheurs : numéros séparés par des virgules. Vide = supprimer la règle.\n'+choices,old?old.sources.map(id=>others.findIndex(x=>x.dataset.indicatorUid===id)+1).filter(n=>n>0).join(','):'');
  if(answer===null)return;let rule=null;
  if(answer.trim()){const nums=[...new Set(answer.split(',').map(x=>Number(x.trim())))];if(nums.some(n=>!Number.isInteger(n)||n<1||n>others.length)){alert('Numéros invalides.');return}
- const threshold=nums.length===1?'1':prompt('Nombre minimal de déclencheurs cochés (1 = OU, '+nums.length+' = ET)',String(old?.minimum||nums.length));if(threshold===null)return;
+ const threshold=nums.length===1?'1':prompt('Nombre minimal de déclencheurs cochés (1 = OU, '+nums.length+' = ET)',String(Math.min(old?.minimum||nums.length,nums.length)));if(threshold===null)return;
  rule={sources:nums.map(n=>others[n-1].dataset.indicatorUid),minimum:Number(threshold)}}
  const previous=row.dataset.dependency;row.dataset.dependency=JSON.stringify(rule);
- try{depValidate(rows.map(depFields))}catch(e){row.dataset.dependency=previous;alert(e.message);return}
+ try{depValidate(rows.map(x=>x!==row&&broken.includes(x)?{uid:x.dataset.indicatorUid}:depFields(x)))}catch(e){row.dataset.dependency=previous;alert(e.message);return}
  btn.textContent=rule?'⚡ Automatique : '+rule.minimum+'/'+rule.sources.length:'⚡ Validation automatique';
  row.querySelector('.indicator-name').dispatchEvent(new Event('input',{bubbles:true}))
 }
@@ -5816,7 +5852,7 @@ function indicatorEditor(item={}){
       <input class="indicator-points" type="number" min="0" step="0.5" value="${esc(item.points??1)}" title="Points de cet indicateur">
       <button class="danger" onclick="this.closest('.indicator-row').remove()">×</button>
     </div>
-    <button type="button" onclick="depConfigure(this)">${item.dependency?`⚡ Automatique : ${item.dependency.minimum}/${item.dependency.sources.length}`:"⚡ Validation automatique"}</button>
+    <button type="button" class="dep-configure" onclick="depConfigure(this)">${item.dependency?`⚡ Automatique : ${item.dependency.minimum}/${item.dependency.sources.length}`:"⚡ Validation automatique"}</button>
   </div>`;
 }
 function updateEvaluationTotal(){
@@ -5913,7 +5949,9 @@ function editEvaluationObject(ev){
 updateEvaluationTotal();
   const editor=document.getElementById("competenciesEditor");
   if(editor){
-    const observer=new MutationObserver(()=>updateEvaluationTotal());
+    depRefreshEditor(editor);
+    editor.addEventListener('input',e=>{if(e.target.matches('.indicator-name'))depRefreshEditor(editor)});
+    const observer=new MutationObserver(()=>{updateEvaluationTotal();depRefreshEditor(editor)});
     observer.observe(editor,{childList:true,subtree:true});
   }
   editor?.addEventListener("input",e=>{if(e.target.classList.contains("indicator-points"))updateEvaluationTotal();});
@@ -5999,6 +6037,7 @@ return {
 async function saveEvaluationFromEditor(id){
   if(window.__savingEvaluation)return;
   if(!localDraftCanValidate())return;
+  if(!depPrepareSave())return;
   id=id||localDraftSession?.evaluationId||null;
   const localDraftTicket=localDraftBeforeSave();
   if(!localDraftCanValidate())return;
