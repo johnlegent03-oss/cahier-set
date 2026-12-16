@@ -257,7 +257,11 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   check.onchange=()=>{onlyWrong=check.checked;draw();};document.body.append(modal);draw();
  }
  function proposal(p,result,c=originals.get(String(p.correctionId))){
-  if(p.catchup){if(!Number.isFinite(result.note)||result.note<0||result.note>20)throw Error('Note numérique invalide.');return {retained:result.note,rawRetained:result.note,gain:null,catchup:true};}
+  if(p.catchup){
+   const data=catchupSkills(evals.find(e=>String(e.id)===String(p.evId)),result);
+   if(!data.skills.length)throw Error('Correspondance du sujet numérique ou barème à vérifier.');
+   return {retained:result.note,rawRetained:result.note,gain:null,catchup:true};
+  }
   if(!c)throw Error('Correction initiale introuvable.');
   const r=c.resultat||{};
   if(String(c.evaluation_id)!==String(p.evId)||String(c.eleve_id)!==String(p.sid)||r.note===null||r.note===undefined||r.note===''||Math.abs(Number(r.note)-p.initial)>1e-7)throw Error('La correction initiale a changé ou n’est pas identifiée.');
@@ -274,10 +278,10 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
  async function apply(p,result,expected){
   if(p.catchup){
    const current=await load(),fresh=current?.plans?.find(x=>x.token===p.token);
-   if(!fresh||JSON.stringify(fresh.reviewDecisions||{})!==JSON.stringify(p.reviewDecisions||{}))throw Error('Relecture modifiée : actualise les copies.');
+   if(!fresh?.catchup||String(fresh.sid)!==String(p.sid)||String(fresh.evId)!==String(p.evId)||fresh.validatedCatchupAt!==p.validatedCatchupAt||JSON.stringify(fresh.reviewDecisions||{})!==JSON.stringify(p.reviewDecisions||{}))throw Error('Relecture modifiée : actualise les copies.');
    const copy=await sb.from('svt_sc_submissions').select('answers').eq('token',p.token).single();
    if(copy.error||!copy.data)throw Error(copy.error?.message||'Copie numérique introuvable.');
-   const actual=reviewedResult(p.tasks,copy.data.answers||{},fresh.reviewDecisions||{});
+   const actual=reviewedResult(fresh.tasks,copy.data.answers||{},fresh.reviewDecisions||{});
    if(JSON.stringify(actual)!==JSON.stringify(result)||actual.note!==expected.retained)throw Error('La copie a changé : actualise les copies.');
    const ev=evals.find(e=>String(e.id)===String(p.evId));
    if(!ev||Number(ev.total)!==20||actualBars(criteriaFromLegacy(ev),window.secondeChanceBank.bars[p.variant]).some((v,i)=>Math.abs(v-p.bars[i])>1e-7))throw Error('Barème modifié : contrôle nécessaire.');
@@ -289,19 +293,20 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
    if(read.error)throw Error(read.error.message);
    const studentName=names.get(p.sid);
    const existing=(read.data||[]).filter(x=>String(x.eleve_id)===String(p.sid)||(!x.eleve_id&&indicatorNameKey(x.eleve)===indicatorNameKey(studentName)));
+   if(!studentName)throw Error('Élève introuvable dans cette classe.');
    if(existing.length>1||existing.some(x=>x.resultat?.rattrapageNumerique?.token!==p.token||String(x.evaluation_id)!==String(p.evId)))throw Error('Une autre correction existe déjà : aucune note remplacée.');
    const absence=await sb.from('EvaluationAbsences').select('*').eq('classe',cl).eq('eleve_id',p.sid);
    if(absence.error)throw Error(absence.error.message);
    const matches=(absence.data||[]).filter(a=>absenceMatches(a,ev,evals,cl));
    if(matches.some(a=>a.statut==='non_evalue'))throw Error('Élève marqué Non évalué : annule ce statut avant validation.');
-   const meta={token:p.token,validatedAt:new Date().toISOString(),note:actual.note,automatic20:actual.automaticNote,teacherDecisions:fresh.reviewDecisions||{},details:actual.details};
+   const meta={skillRule:'questions-50-75-100-v1',token:p.token,validatedAt:new Date().toISOString(),note:actual.note,automatic20:actual.automaticNote,teacherDecisions:fresh.reviewDecisions||{},details:actual.details};
    const payload={evaluation_id:p.evId,eleve_id:p.sid,eleve:studentName,resultat:{note:actual.note,rattrapageNumerique:meta}};
    const old=existing[0];
    const query=old?sb.from('EvaluationCorrections').update(payload).eq('id',old.id).eq('resultat->rattrapageNumerique->>validatedAt',old.resultat.rattrapageNumerique.validatedAt):sb.from('EvaluationCorrections').insert(payload);
    const saved=await query.select('id,resultat').single();
    if(saved.error||saved.data?.resultat?.rattrapageNumerique?.validatedAt!==meta.validatedAt)throw Error(saved.error?.message||'Note de rattrapage non confirmée.');
    studentTrackingCache=[];studentTrackingLoadedAt=0;evaluationStatisticsCache={};
-   const next={...current,plans:current.plans.map(x=>x.token===p.token?{...x,validatedCatchup:meta.note,validatedCatchupAt:meta.validatedAt}:x)};
+   const next={...current,plans:current.plans.map(x=>x.token===p.token?{...x,validatedDecisions:meta.teacherDecisions,validatedCatchup:meta.note,validatedCatchupAt:meta.validatedAt}:x)};
    await store(next);session=next;
    if(matches.length){const clean=await sb.from('EvaluationAbsences').delete().in('id',matches.map(a=>a.id));if(clean.error)throw Error('Note enregistrée, mais ancien statut à annuler manuellement : '+clean.error.message);}
    return actual.note;
@@ -401,6 +406,13 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
     if(Object.keys(decisionsFor(p)).length)cell.append(node('p','Relecture professeur : '+Object.keys(decisionsFor(p)).length+' décision(s) · automatique '+fmt(r.automaticNote)+'/20'));
     if(entry.error)cell.append(node('p','À vérifier : '+entry.error));
     if(old?.approved)cell.append(node('p','Déjà validée : '+fmt(Number(old.retained20))+'/20 · taux enregistré : '+Math.round(Number(old.rate)*100)+' %'+(Number(old.rate)!==recoveryRate?' (à recalculer)':'')));
+    if(calc&&p.catchup){
+     const data=catchupSkills(evals.find(e=>String(e.id)===String(p.evId)),r);
+     const box=node('details');box.append(node('summary','Compétences du rattrapage'));
+     box.append(node('p','Par question, MI sous 50 %, MF dès 50 %, MS dès 75 %, TBM à 100 %. Moyenne des niveaux par compétence.'));
+     for(const q of data.questions)box.append(node('p','Q'+q.n+' · '+q.nom+' · '+fmt(q.earned)+' / '+fmt(q.max)+' · '+q.mastery.code));
+     cell.append(node('p',catchupSummary(data)),box);
+    }
     if(calc&&!p.catchup){
      const compare=node('details');compare.append(node('summary','Progression question par question'));
      const t=node('table');t.className='mastery-table';const h=node('tr');['Question','Barème','Initiale','Seconde chance','Gain retenu','Note finale'].forEach(x=>h.append(node('th',x)));t.append(h);
@@ -421,15 +433,35 @@ window.openSecondeChance=async function({panel,rows,names,cl,evals,store,load}){
   }
   const scroll=node('div');scroll.style.overflowX='auto';scroll.append(table);view.append(scroll);
   if(session.excluded?.length)view.append(node('p','Non inclus : '+session.excluded.map(x=>(names.get(x.sid)||x.sid)+' ('+x.reason+')').join(' ; ')));
-  if(valid.length)btn(view,'Valider toutes les notes recalculées',async()=>{
-   const lower=valid.filter(({p,calc})=>{const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;return old?.approved&&Number(old.retained20)>calc.retained;}).length;
-   if(!confirm('Valider les '+valid.length+' notes avec la règle des '+Math.round(recoveryRate*100)+' % par question ? Les notes initiales et les grilles restent conservées.'+(lower?' '+lower+' note(s) déjà validée(s) seront diminuées par rapport à une validation antérieure.':'')))return;
-   const errors=[];let ok=0;for(const {p,r,calc} of valid){try{await apply(p,r,calc);ok++;}catch(e){errors.push((names.get(p.sid)||p.sid)+' : '+e.message);}}
-   validationStatus=ok+'/'+valid.length+' notes confirmées en base à '+Math.round(recoveryRate*100)+' %.'+(errors.length?' Échecs : '+errors.join(' | '):'');
-   try{await reload();}catch(e){validationStatus+=' Relecture impossible : '+e.message;}
+  const pending=valid.filter(({p,calc})=>{
+   const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;
+   return !old?.approved||old.token!==p.token||Number(old.rate)!==recoveryRate||old.retained20!==calc.retained||
+    old.sourcePoints!==sourceHash(originals.get(String(p.correctionId)).resultat)||
+    JSON.stringify(old.teacherDecisions||{})!==JSON.stringify(decisionsFor(p))||old.rounding!==calc.rounding;
+  });
+  const first=catchupValid.filter(({p,calc})=>!p.validatedCatchupAt||p.validatedCatchup!==calc.retained||
+   JSON.stringify(p.validatedDecisions||{})!==JSON.stringify(p.reviewDecisions||{}));
+  const batch=[...first,...pending];
+  if(catchupValid.length)view.append(node('p','Rattrapages rendus · '+catchupValid.length+' dont '+first.length+' à valider à note intégrale. Les absents sans copie restent absents.'));
+  if(batch.length)btn(view,'Valider les notes en attente ('+batch.length+')',async()=>{
+   const lower=batch.filter(({p,calc})=>{
+    const old=originals.get(String(p.correctionId))?.resultat?.secondeChance;
+    return p.catchup?p.validatedCatchupAt&&p.validatedCatchup>calc.retained:old?.approved&&Number(old.retained20)>calc.retained;
+   }).length;
+   const recap=[pending.length?pending.length+' seconde(s) chance à '+Math.round(recoveryRate*100)+' % des progrès par question.':'',
+    first.length?first.length+' rattrapage(s) à note intégrale avec compétences. '+first.map(({p,calc})=>(names.get(p.sid)||p.sid)+' · '+fmt(calc.retained)+'/20').join(', '):'',
+    lower?lower+' note(s) déjà validée(s) seront diminuées.':''].filter(Boolean).join('\n');
+   if(!confirm('Valider les notes en attente ?\n'+recap))return;
+   const errors=[];let ok=0,full=0;
+   for(const {p,r,calc} of batch){
+    try{await apply(p,r,calc);ok++;if(p.catchup)full++;}
+    catch(e){errors.push((names.get(p.sid)||p.sid)+' · '+e.message);}
+   }
+   validationStatus=ok+'/'+batch.length+' notes confirmées, dont '+full+' rattrapage(s) à note intégrale.'+(errors.length?' À vérifier · '+errors.join(' | '):'');
+   try{await reload();}catch(e){validationStatus+=' Relecture impossible · '+e.message;}
    render();alert(validationStatus);
   });
-  if(catchupValid.length)view.append(node('p','Rattrapages : valider individuellement les notes intégrales, sans calcul de progression.'));
+  else if(results.length&&!results.some(x=>x.error))view.append(node('p','Toutes les notes proposées sont validées.'));
   if(session.published)btn(view,'Copier la liste des liens élèves',async()=>{await navigator.clipboard.writeText(session.plans.map(p=>(names.get(p.sid)||p.sid)+' : '+studentLink(p.token)).join('\n'));alert('Liste copiée. Transmettre chaque lien uniquement à son élève.');});
  }
  try{await reload();}catch(e){view.append(node('p','Vérifie que seconde-chance.sql a été exécuté. '+e.message));return;}
