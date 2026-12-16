@@ -682,6 +682,45 @@ function mareeVariant(ev){
   if(!Array.isArray(ev?.criteres)||!/^La marée noire\b/i.test(ev.titre||''))return '';
   return ({2146642783:'normal',1264675115:'amenage',1894017417:'ulis'})[mareeGridKey(criteriaFromLegacy(ev))]||'';
 }
+// Première passation numérique. Conserver les crédits partiels et la relecture.
+// Une question = une occurrence, indépendamment de son barème.
+function catchupSkills(ev,result){
+  const empty={questions:[],skills:[]};
+  if(!ev||!mareeVariant(ev)||!Array.isArray(result?.details))return empty;
+  const byNumber=new Map(), ids=new Set();
+  for(const c of criteriaFromLegacy(ev)){
+    const n=c.questionNumero;
+    if(!byNumber.has(n))byNumber.set(n,{n,id:c.competenceId,nom:c.competenceNom,bar:0,max:0,earned:0});
+    const q=byNumber.get(n);
+    if(q.id!==c.competenceId)return empty;
+    for(const it of c.indicateurs)q.bar+=Number(it.points||0);
+  }
+  for(const d of result.details){
+    const q=byNumber.get(Number(d?.group));
+    if(!q||!d.id||ids.has(d.id)||!Number.isFinite(d.max)||d.max<=0||!Number.isFinite(d.earned)||d.earned<0||d.earned>d.max+1e-7)return empty;
+    ids.add(d.id);q.max+=d.max;q.earned+=d.earned;
+  }
+  const questions=[...byNumber.values()].sort((a,b)=>a.n-b.n),groups=new Map();
+  if(questions.some(q=>!(q.max>0)||Math.abs(q.bar-q.max)>1e-7)||
+     Math.abs(questions.reduce((sum,q)=>sum+q.max,0)-20)>1e-7||
+     !Number.isFinite(result.note)||Math.abs(questions.reduce((sum,q)=>sum+q.earned,0)-result.note)>.005001)return empty;
+  for(const q of questions){
+    const ratio=q.earned/q.max+1e-9;
+    q.mastery=getMasteryByCode(ratio>=1?'TBM':ratio>=.75?'MS':ratio>=.5?'MF':'MI');
+    if(!groups.has(q.id))groups.set(q.id,{id:q.id,competence:q.nom,values:[]});
+    groups.get(q.id).values.push(masteryValue(q.mastery.code));
+  }
+  const skills=[...groups.values()].map(({id,competence,values})=>({id,competence,validated:null,total:null,
+    mastery:masteryFromAverage(values.reduce((a,b)=>a+b,0)/values.length)}));
+  return {questions,skills};
+}
+function catchupSummary(data){
+  return data.skills.map(s=>s.competence+' — '+s.mastery.code).join(' · ')||'Compétences à vérifier';
+}
+function reportSkill(ev,result,criteria){
+  if(result?.rattrapageNumerique)return catchupSkills(ev,result.rattrapageNumerique).skills.find(s=>s.id===criteria[0]?.competenceId)?.mastery;
+  return masteryForCompetencyQuestions(criteria,secondeChanceSkills(ev,result).stats).mastery;
+}
 function secondeChanceSkills(ev,r){
   const initial=r?.criteriaStats||{}, m=r?.secondeChance;
   const unchanged={stats:initial,changes:[],levels:{}};
@@ -896,7 +935,11 @@ function normalizeTrackingStudentName(value){
 function trackingCompetencyRows(rows){
   const out=[];
   rows.forEach(c=>{
-    if(c.resultat?.rattrapageNumerique)return;
+    if(c.resultat?.rattrapageNumerique){
+      for(const skill of catchupSkills(c.evaluation,c.resultat.rattrapageNumerique).skills)
+        out.push({...skill,date:c.created_at,evaluation:c.evaluation.titre});
+      return;
+    }
     const ev=c.evaluation, stats=secondeChanceSkills(ev,c.resultat).stats;
     if(isHistoricalEvaluation(ev)){
       const meta=historicalMeta(ev);
@@ -1702,7 +1745,10 @@ function classTrackingRows(){
     const studentKey=c.eleveId?String(c.eleveId):name;
     if(!byStudent[studentKey])byStudent[studentKey]={id:c.eleveId?String(c.eleveId):"",name,sortKey:c.sortKey||name.toLocaleLowerCase("fr"),evaluations:[],competencies:[]};
     byStudent[studentKey].evaluations.push(c);
-    if(c.resultat?.rattrapageNumerique)return;
+    if(c.resultat?.rattrapageNumerique){
+      byStudent[studentKey].competencies.push(...catchupSkills(c.evaluation,c.resultat.rattrapageNumerique).skills);
+      return;
+    }
     const stats=secondeChanceSkills(c.evaluation,c.resultat).stats;
     if(isHistoricalEvaluation(c.evaluation)){
       const meta=historicalMeta(c.evaluation);
@@ -3070,13 +3116,7 @@ async function loadEvaluationStatistics(evaluations, classe){
     Object.entries(groups).forEach(([gid,comp]) => {
       const values = [];
       corrections.forEach(c => {
-        if(c.resultat?.rattrapageNumerique)return;
-        const stats =
-          secondeChanceSkills(ev,c.resultat).stats;
-        const r = masteryForCompetencyQuestions(
-          comp.criteres,
-          stats
-        );
+        const r={mastery:reportSkill(ev,c.resultat,comp.criteres)};
         if(r.mastery){
           values.push({
             studentId: c.eleve_id
@@ -3609,11 +3649,7 @@ async function generateChapterBilanPDF(chapitre, classe){
           corrections
             .filter(c=>String(c.evaluation_id)===String(ev.id))
             .forEach(c=>{
-              if(c.resultat?.rattrapageNumerique)return;
-              const m=masteryForCompetencyQuestions(
-                comp.criteres,
-                secondeChanceSkills(ev,c.resultat).stats
-              ).mastery;
+              const m=reportSkill(ev,c.resultat,comp.criteres);
               if(m)competencyMap[key].masteryValues.push(masteryValue(m.code));
             });
         });
@@ -6420,7 +6456,7 @@ function copiesBoardRenderRows(){
     const raw=r.corr?.resultat?.note??r.corr?.resultat?.score;
     const note=r.corr&&raw!==''&&raw!==null&&raw!==undefined&&Number.isFinite(Number(raw))?Number(raw).toLocaleString('fr-FR')+' / '+Number(source?.total||0).toLocaleString('fr-FR'):'—';
     const sc=trackingSecondChance20(r.corr?.resultat),meta=r.corr?.resultat?.secondeChance;
-    const scHtml=r.corr?.resultat?.rattrapageNumerique?`<div><strong>Rattrapage numérique : ${esc(note)}</strong></div>`:sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>${secondeChanceSkillsHtml(source,r.corr.resultat)}`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
+    const scHtml=r.corr?.resultat?.rattrapageNumerique?`<div><strong>Rattrapage numérique : ${esc(note)}</strong></div><div class="small-note">${esc(catchupSummary(catchupSkills(source,r.corr.resultat.rattrapageNumerique)))}</div>`:sc!==null?`<div><strong>Note retenue : ${esc(sc.toLocaleString('fr-FR'))} / 20</strong></div><div class="small-note">Initiale : ${esc(note)} · Seconde chance : ${esc(Number(meta.second20).toLocaleString('fr-FR'))}/20 · Gain total : +${esc((sc-Number(meta.initial20)).toLocaleString('fr-FR',{maximumFractionDigits:2}))} pt(s) · Taux validé : ${esc(Number(meta.rate)*100)} %</div>${secondeChanceSkillsHtml(source,r.corr.resultat)}`:meta?.approved?'<div class="small-note">Seconde chance à revérifier : grille initiale modifiée.</div>':'';
     const sameSubject=source?String(source.id)===String(ctx.ev.id):true;
     return `<tr data-copies-student="${esc(st.id)}"><td><strong>${esc(studentDisplayName(st))}</strong></td>
       <td><span class="copies-state ${r.closed?'copies-closed':r.corr?'copies-done':r.draft?'copies-draft':'copies-todo'}">${esc(state)}</span>${r.conflict?'<p class="small-note copies-warning">Une copie existe : ancien statut à vérifier.</p>':''}${r.drafts.length>1?`<p class="small-note">${r.drafts.length} brouillons locaux ; le plus récent sera proposé.</p>`:''}</td>
@@ -7685,6 +7721,11 @@ async function generateEvaluationSummaryPDF(evalId,includeAllChapterTypes=false)
         ];
       }
       const resultat=correction.resultat||{};
+      if(resultat.rattrapageNumerique){
+        const nums=new Set(competency.evaluations.filter(g=>String(g.evaluationId)===String(evaluation.id))
+          .flatMap(g=>g.criteres.map(c=>Number(c.questionNumero))));
+        return catchupSkills(evaluation,resultat.rattrapageNumerique).questions.filter(q=>nums.has(q.n)).map(q=>masteryValues[q.mastery.code]);
+      }
       const retainedStats=secondeChanceSkills(evaluation,resultat).stats;
       if(!resultat.criteriaStats){
         return [];
@@ -8285,7 +8326,8 @@ function correctionGridHtml(ev,c,selectedClass=""){
     const meta=r.rattrapageNumerique,details=meta.details||[],groups=new Map();
     for(const d of details){const g=groups.get(d.group)||{earned:0,max:0};g.earned+=Number(d.earned||0);g.max+=Number(d.max||0);groups.set(d.group,g);}
     const fmt=n=>Number(n.toFixed(2)).toLocaleString('fr-FR');
-    return '<div class="print-page svt-a4-grid"><div class="svt-a4-content"><h1>'+safe(ev.titre)+'</h1><p>'+safe(c.eleve)+' — '+safe(selectedClass||ev.classe)+'</p><h2>Rattrapage numérique — '+safe(r.note)+' / 20</h2><p>Première évaluation. Note intégrale, sans récupération de points. Les indicateurs de la grille papier ne sont pas évalués par équivalence.</p><table><thead><tr><th>Question</th><th>Points obtenus</th><th>Barème</th></tr></thead><tbody>'+[...groups].sort(([a],[b])=>Number(a)-Number(b)).map(([n,g])=>'<tr><td>Q'+safe(n)+'</td><td>'+fmt(g.earned)+'</td><td>'+fmt(g.max)+'</td></tr>').join('')+'</tbody></table></div></div>';
+    const data=catchupSkills(ev,meta);
+    return '<div class="print-page svt-a4-grid"><div class="svt-a4-content"><h1>'+safe(ev.titre)+'</h1><p>'+safe(c.eleve)+' — '+safe(selectedClass||ev.classe)+'</p><h2>Rattrapage numérique — '+safe(r.note)+' / 20</h2><p>Première évaluation. Note intégrale, sans récupération de points. Niveaux par question selon les points obtenus (MF dès 50 %, MS dès 75 %, TBM à 100 %). Chaque question compte autant dans sa compétence.</p><p><strong>'+safe(catchupSummary(data))+'</strong></p><table><thead><tr><th>Question</th><th>Points obtenus</th><th>Barème</th><th>Maîtrise</th></tr></thead><tbody>'+[...groups].sort(([a],[b])=>Number(a)-Number(b)).map(([n,g])=>'<tr><td>Q'+safe(n)+'</td><td>'+fmt(g.earned)+'</td><td>'+fmt(g.max)+'</td><td>'+(data.questions.find(q=>q.n===Number(n))?.mastery.code||'—')+'</td></tr>').join('')+'</tbody></table></div></div>';
   }
   const crits=criteriaFromLegacy(ev);
   const escPrint=v=>String(v??"").replace(
