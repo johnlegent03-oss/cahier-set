@@ -807,9 +807,46 @@ async function projectRitual(){
   let quickRevision=0,quickBusy=false;
   function quickPrefs(classe){try{return JSON.parse(localStorage.getItem("qcu-quick:"+window.qcuMemoUserId+":"+classe)||"{}")||{};}catch{return {};}}
   function quickLevel(classe){return levels.find(l=>String(classe).toLowerCase().startsWith(l))||"";}
+  function setupMobileTransfer(){
+    const activate=$("qmMobileActivate"),recover=$("qmMobileRecover"),note=$("qmMobileNote");
+    let timer=null,working=false,active="",until=0,total=0;
+    async function transfer(start,auto=false){
+      if(working||!note.isConnected)return;
+      const id=auto?active:$("qmQuickSession").value;
+      if(!id)return;
+      const label=$("qmQuickClass").value+" · "+$("qmQuickSession").selectedOptions[0].textContent;
+      if(auto&&($("qmQuickSession").value!==id||Date.now()>until)){
+        clearInterval(timer);active="";note.textContent="Suivi interrompu. Sélectionne la séance et récupère les copies restantes.";return;
+      }
+      if(auto&&document.hidden)return;
+      if(camera||currentScan||scanSaving){note.textContent="Arrête la caméra de cet appareil avant la récupération.";return;}
+      working=true;activate.disabled=recover.disabled=true;
+      try{
+        if(start){
+          const {data,error}=await client().rpc("qcu_mobile_activate",{p_session:id});
+          if(error)throw error;
+          if(data?.status!=="ready")throw Error("Aucun compte scanner associé.");
+          clearInterval(timer);active=id;total=0;until=Date.now()+7200000;
+          timer=setInterval(()=>{
+            if(!note.isConnected){clearInterval(timer);return;}
+            transfer(false,true);
+          },8000);
+        }
+        const {data,error}=await client().rpc("qcu_mobile_drain",{p_session:id});
+        if(error||!data)throw error||Error("Récupération non confirmée.");
+        if(active===id)total+=data.imported;
+        note.textContent=label+" · "+(active===id?"Suivi actif · "+total+" copie(s) intégrée(s) depuis l’activation":data.imported+" copie(s) intégrée(s)")+" · "+data.remaining+" en attente."+(data.blocked?" Vérifie les absences, les corrigés et les réponses existantes.":"");
+        if(data.imported&&session?.id===id&&!camera&&!currentScan)await loadSubjectRoster();
+      }catch(e){note.textContent=label+" · "+(active===id?"Récupération à vérifier. ":"")+(e.message||String(e));}
+      finally{working=false;activate.disabled=recover.disabled=!$("qmQuickSession")?.value;}
+    }
+    activate.onclick=()=>transfer(true);
+    recover.onclick=()=>transfer(false);
+  }
+
   function quickButtons(){
     const ready=!!$("qmQuickSession")?.value&&!quickBusy;
-    for(const id of ["qmQuickNext","qmQuickPrint","qmQuickProject","qmQuickScan"])if($(id))$(id).disabled=!ready;
+    for(const id of ["qmQuickNext","qmQuickPrint","qmQuickProject","qmQuickScan","qmMobileActivate","qmMobileRecover"])if($(id))$(id).disabled=!ready;
     $("qmQuickCreate").disabled=quickBusy||!$("qmQuickClass").value||!$("qmQuickChapters").querySelector("input:checked");
   }
   function quickLock(busy){
@@ -1017,6 +1054,12 @@ async function projectRitual(){
          <div style="border-top:1px solid #d5e4de;margin-top:16px;padding-top:12px">
            <label>Reprendre une session<select id="qmQuickSession" disabled><option value="">Choisir une classe</option></select></label>
            <div id="qmQuickActions"><button id="qmQuickNext" type="button" disabled>Séance suivante du mémo</button><button id="qmQuickPrint" type="button" disabled>Imprimer</button><button id="qmQuickProject" type="button" disabled>Projeter</button><button id="qmQuickScan" class="primary" type="button" disabled>📷 Scanner</button></div>
+           <div style="padding:12px;border:1px solid #cadccf;border-radius:12px;margin:12px 0">
+           <strong>Scanner sur téléphone</strong>
+           <p class="muted">Active la séance sélectionnée pour 2 h. Sur le téléphone, ouvre « Scanner QCU » dans l’espace professeur. Laisse cet onglet visible pour intégrer les copies automatiquement.</p>
+           <button type="button" class="primary" id="qmMobileActivate" disabled>Activer le téléphone</button>
+           <button type="button" id="qmMobileRecover" disabled>Récupérer les copies</button>
+           <p id="qmMobileNote" role="status">Après une interruption, sélectionne la même séance et récupère les copies.</p></div>
            <p id="qmQuickMsg" class="muted" aria-live="polite">Choisis une classe.</p>
          </div>
            <div style="border-top:1px solid #d5e4de;margin-top:12px;padding-top:12px"><strong>Nouveau QCU</strong></div>
@@ -1177,6 +1220,7 @@ async function projectRitual(){
     $("qmQuickPrint").onclick=()=>quickActivate("print");
     $("qmQuickProject").onclick=()=>quickActivate("project");
     $("qmQuickScan").onclick=()=>quickActivate("scan");
+    if(ritual)setupMobileTransfer();
     $("qmCsv").onchange = importCsv;
     $("qmCreate").onclick = prepareSubjects;
     $("qmMemoSave").onclick = saveMemo;
@@ -2862,6 +2906,10 @@ async function projectRitual(){
     }
   }
 
+  if(document.documentElement?.hasAttribute?.("data-qcu-reader")){
+    window.qcuReader={readQcuFrame,detectBubbleAnswers,confidentScan,ensureJsQr};
+    return;
+  }
   window.openQcuMemo=open;
   window.addEventListener("pagehide",stopCamera);
 
