@@ -670,7 +670,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <div id="printOverlay" aria-hidden="true"></div>
 <header><div class="head">
   <div class="brand"><div class="logo"><img src="logo-svt.PNG" alt="Logo SVT" width="48" height="48" decoding="async"></div><div><h1>Cahier numérique de SVT</h1><p id="label">Éditeur professeur</p></div></div>
-  <nav class="workspace-actions" aria-label="Navigation entre les espaces professeur"><button type="button" class="workspace-link" onclick="openEvaluationsSpace()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15V9"/></svg>Évaluations et suivi</button><button type="button" class="workspace-link" onclick="Entrainement.open()">📚 Banque d’exercices</button><button type="button" class="workspace-link" onclick="openAtelierSpace()">🧩 Atelier pédagogique</button><button type="button" class="workspace-link" onclick="openPlanningSpace()">▦ Planning</button><button type="button" class="workspace-link" onclick="openTrameSpace()">📚 Trame pédagogique</button><button type="button" class="workspace-link" onclick="openQrSpace()">▦ QR codes élèves</button>
+  <nav class="workspace-actions" aria-label="Navigation entre les espaces professeur"><button type="button" class="workspace-link" onclick="openScannerSpace()">📷 Scanner QCU</button><button type="button" class="workspace-link" onclick="openEvaluationsSpace()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15V9"/></svg>Évaluations et suivi</button><button type="button" class="workspace-link" onclick="Entrainement.open()">📚 Banque d’exercices</button><button type="button" class="workspace-link" onclick="openAtelierSpace()">🧩 Atelier pédagogique</button><button type="button" class="workspace-link" onclick="openPlanningSpace()">▦ Planning</button><button type="button" class="workspace-link" onclick="openTrameSpace()">📚 Trame pédagogique</button><button type="button" class="workspace-link" onclick="openQrSpace()">▦ QR codes élèves</button>
     <button id="logoutBtn" class="hidden" onclick="logout()">Se déconnecter</button></nav>
 </div></header>
 <button id="globalHome" class="global-home" type="button" onclick="home()">🏠 Accueil</button>
@@ -1021,7 +1021,7 @@ let navScrollTimer=null;
 window.addEventListener("scroll",()=>{clearTimeout(navScrollTimer);navScrollTimer=setTimeout(saveNav,250)},{passive:true});
 function buildQuickNav(){
   const q=document.getElementById('quickNav');if(!q)return;
-  const opts=['<option value="home">🏠 Accueil des cahiers</option>','<option value="evaluations">↗ Évaluations et suivi — espace séparé</option>','<option value="planning">▦ Planning professeur</option>','<option value="trame">📚 Trame pédagogique</option>'];
+  const opts=['<option value="home">🏠 Accueil des cahiers</option>','<option value="scanner">📷 Scanner QCU</option>','<option value="evaluations">↗ Évaluations et suivi — espace séparé</option>','<option value="planning">▦ Planning professeur</option>','<option value="trame">📚 Trame pédagogique</option>'];
   Object.keys(CLASSES).forEach(n=>{
     opts.push(`<option value="level:${esc(n)}">🧪 ${esc(n)} — toutes les classes</option>`);
     CLASSES[n].forEach(c=>opts.push(`<option value="class:${esc(c)}">&nbsp;&nbsp;↳ ${esc(c)}</option>`));
@@ -1034,6 +1034,10 @@ async function openAtelierSpace(){
   const saved=await flushPendingAutosave();
   if(saved===false){alert('Le cahier n’a pas pu être enregistré. Corrige l’erreur avant de quitter cette page.');updateQuickNav();return;}
   saveNav();location.href='atelier.html';
+}
+async function openScannerSpace(){
+  if(await flushPendingAutosave()===false){alert("Enregistre le cahier avant de quitter la page.");return;}
+  saveNav();location.href="scanner-qcu.html";
 }
 async function openEvaluationsSpace(){
   const saved=await flushPendingAutosave();
@@ -1059,6 +1063,7 @@ async function quickNavigate(value){
   if(!value)return;
   if(value==='planning'){await openPlanningSpace();return;}
  if(value==='trame'){await openTrameSpace();return;}
+  if(value==='scanner'){await openScannerSpace();return;}
   if(value==='evaluations'){await openEvaluationsSpace();return;}
   if(value==='home'){await home();return;}
   if(value.startsWith('level:')){await openNiveau(value.slice(6));return;}
@@ -2219,7 +2224,7 @@ async function init(){
 }
 function login(){
   label.textContent="Éditeur professeur";
-  content.innerHTML=`<section class="hero login"><span class="eyebrow">Espace sécurisé</span><h2>👨‍🏫 Éditeur professeur</h2><p class="muted">Connecte-toi pour modifier les cahiers de tes classes.</p><div class="editbox"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="ton adresse e-mail"><label>Mot de passe</label><input id="password" type="password" autocomplete="current-password" placeholder="Mot de passe"><button class="primary" style="width:100%;margin-top:5px" onclick="doLogin()">Se connecter</button><div id="loginStatus" class="status" style="margin-top:10px"></div></div></section>`;
+  content.innerHTML=`<section class="hero login"><span class="eyebrow">Espace sécurisé</span><h2>👨‍🏫 Éditeur professeur</h2><p class="muted">Connecte-toi pour modifier les cahiers de tes classes.</p><div class="editbox"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="ton adresse e-mail"><label>Mot de passe</label><input id="password" type="password" autocomplete="current-password" placeholder="Mot de passe"><button class="primary" style="width:100%;margin-top:5px" onclick="doLogin()">Se connecter</button><div id="loginStatus" class="status" style="margin-top:10px"></div></div><p><a href="scanner-qcu.html">📷 Scanner QCU · accès téléphone</a></p></section>`;
 }
 async function doLogin(){
 
