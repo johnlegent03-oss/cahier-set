@@ -32,7 +32,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 </nav>
 <link rel="stylesheet" href="chapter-fold.css?v=2">
 <link rel="stylesheet" href="cahier-charte.css?v=3">
-<script src="config.js"></script>
+<script src="config.js"></script><script src="session-eleve.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
 <script src="entrainement/catalogue.js?v=20261216-dig1"></script>
 <script src="entrainement/banque.js?v=20261216-dig1"></script>
@@ -304,9 +304,28 @@ function trainingHtml(){
  return out+'</section>'+reviewAdviceHtml();
 }
 
+function loginForm(message=''){
+ $('tabs').classList.add('hidden');
+ app.innerHTML='<section class="panel" style="max-width:460px;margin:6vh auto;padding:clamp(18px,5vw,36px)"><small>MON ESPACE PERSONNEL</small><h2>Bienvenue !</h2><form id="enter"><label for="secret">Ton code personnel</label><input id="secret" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required maxlength="20" style="display:block;width:100%;font:600 19px monospace;letter-spacing:1px;padding:14px;border:1px solid #79988a;border-radius:12px;margin:10px 0"><label><input type="checkbox" id="showCode"> Afficher le code</label><p><button style="background:#195443;color:white;border:0;border-radius:12px;padding:14px;width:100%;font:inherit;cursor:pointer">Ouvrir mon espace →</button></p><p id="warn" role="alert"></p></form><p>Les tirets sont facultatifs. Si tu as perdu ton code, demande à ton professeur de le remplacer.</p><a href="index.html">← Cahier de la classe</a></section>';
+ $('warn').textContent=message;
+ $('showCode').onchange=e=>$('secret').type=e.target.checked?'text':'password';
+ $('enter').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await SVTCompte.login($('secret').value);$('secret').value='';await openAccount()}catch(err){$('warn').textContent=err.message;b.disabled=false}};
+}
+async function openAccount(){
+ portal=(await SVTCompte.call('portal')).data;render();
+}
+function accountPanel(){
+ if(!SVTCompte.get())return '';
+ let html='<div style="text-align:right;margin:10px"><button onclick="SVTCompte.exit()" style="font:inherit;padding:8px 14px;border:1px solid;border-radius:10px;color:#754036;background:white;cursor:pointer">Me déconnecter</button></div>';
+ if(activeTab==='accueil'&&portal.runs){
+  const last=portal.runs[0];
+  html+='<section class="panel"><h2>Mes activités</h2><h3>Le Luméon · Laboratoire des méthodes</h3><p>Essaie une méthode de mémorisation et compare tes résultats. Ce travail ne compte pas dans ta moyenne.</p><a style="display:inline-block;padding:12px 16px;background:#195443;color:white;border-radius:10px" href="lumeon-compte.html">'+(!last?'Commencer':last.score===null?'Reprendre mon travail':'Essayer une autre méthode')+' →</a>'+portal.runs.map(r=>'<p>Essai '+Number(r.attempt)+' · Méthode '+(Number(r.state.m)+1)+' · '+(r.score===null?'En cours':Number(r.score)+' / 20')+'</p>').join('')+'</section>';
+ }
+ return html;
+}
 function render(){
  if(publicPractice){app.innerHTML=remediationRun?remRunHtml():'<section class="panel"><h2>Entraînement terminé</h2><p>Tu peux fermer cet onglet pour retourner à ton cahier.</p></section>';$('tabs').classList.add('hidden');return;}
- const s=portal.student;let html='<section class="welcome"><small>Bienvenue dans ton carnet de progression</small><h2>'+esc(s.prenom)+' '+esc(s.nom)+'</h2><span class="tag">'+esc(s.classe)+'</span></section>';
+ const s=portal.student;let html=accountPanel()+'<section class="welcome"><small>Bienvenue dans ton carnet de progression</small><h2>'+esc(s.prenom)+' '+esc(s.nom)+'</h2><span class="tag">'+esc(s.classe)+'</span></section>';
  if(activeTab==='accueil')html+=homeProgress();
  else if(activeTab==='entrainement')html+=trainingHtml();
  else if(activeTab==='cahier'){
@@ -320,10 +339,10 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 (async()=>{
  try{
   const params=new URLSearchParams(location.hash.replace(/^#/,'')),token=params.get('token')||'';
-  if(!token){const q=new URLSearchParams(location.search),id=q.get('practice'),level=q.get('level');if(id&&/^[653]$/.test(level||'')&&availablePacks(window.REMEDIATION_BANK||[],level).some(p=>p.id===id)){publicPractice=true;portal={student:{classe:level},corrections:[]};startRem(id);return;}throw Error('QR code manquant. Scanne le QR code individuel remis par ton professeur.');}
+  if(!token){const q=new URLSearchParams(location.search),id=q.get('practice'),level=q.get('level');if(id&&/^[653]$/.test(level||'')&&availablePacks(window.REMEDIATION_BANK||[],level).some(p=>p.id===id)){publicPractice=true;portal={student:{classe:level},corrections:[]};startRem(id);return;}if(SVTCompte.get())await openAccount();else loginForm();return;}
   // Efface le jeton de la barre d'adresse dès sa lecture.
   history.replaceState(null,'',location.pathname);
   portal=await api(token);render();
- }catch(e){app.innerHTML='<section class="error"><h2>Accès indisponible</h2><p>'+esc(e.message)+'</p><p>Vérifie le QR code ou demande à ton professeur de le renouveler.</p></section>';}
+ }catch(e){loginForm(e.message);}
 })();
 </script></body></html>

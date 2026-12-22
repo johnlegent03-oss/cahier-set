@@ -1,0 +1,97 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Le Luméon • Laboratoire des méthodes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4eb;color:#173c39;font:17px/1.53 'Segoe UI',sans-serif}header{background:#113f3d;color:white}header div,main{max-width:1120px;margin:auto;padding:18px 24px}header div,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header b{letter-spacing:1px}main{padding-bottom:60px}nav{display:flex;gap:6px;margin:6px 0 24px}nav span{flex:1;border-top:5px solid #d5ded2;padding-top:7px;font-size:14px;color:#51665f}nav .on{border-color:#127869;color:#075b50;font-weight:bold}article,aside{background:white;border:1px solid #d6dfd5;padding:24px;border-radius:20px;margin-bottom:16px;overflow-wrap:anywhere}aside{background:#e2eee3}h1,h2,h3,p{margin:0 0 14px}h1,h2{font-family:Georgia,serif;line-height:1.13}h1{font-size:clamp(34px,5vw,58px)}h2{font-size:30px}small,time{font-size:14px;font-weight:700;letter-spacing:1px}small{color:#17665a}time{color:#ffda8a;font-variant-numeric:tabular-nums}button,input,textarea,select{font:inherit;border-radius:10px;padding:10px 14px;border:1px solid #9aafa6;max-width:100%}button{background:#11695e;color:white;font-weight:650;cursor:pointer;border:none;margin:5px 3px 5px 0}button:hover{background:#084941}.alt{background:#dfede6;color:#104b45}.alt:hover{background:#c9e6d6}input,textarea,select{background:#fff;color:#143a39}textarea{width:100%;display:block;resize:vertical;margin:6px 0 14px}input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#147365}label{display:block;margin:10px 0;font-weight:600}label input:not([type=checkbox]){width:100%;display:block;margin-top:6px}.grid,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.hero{background:#103e40;color:white;padding:36px;border-radius:22px;position:relative;overflow:hidden;margin-bottom:20px}.hero p,.hero h1,.hero small{position:relative;max-width:63%}.hero small{color:#ffdb8d}.hero svg{position:absolute;height:100%;right:0;top:0}.lesson{font-size:18px;line-height:1.62}.word{padding:1px 0;cursor:pointer;background:transparent;color:inherit;font-weight:inherit;margin:0;border-radius:3px}.word:hover{background:#ffefd0}.lit{background:#ffda75}.paper{white-space:pre-wrap;background:#f3f5ef;padding:14px;border-radius:10px;margin-bottom:12px}.map{background:linear-gradient(40deg,transparent 49.6%,#6aa893 49.6% 50.4%,transparent 50.4%),linear-gradient(-40deg,transparent 49.6%,#6aa893 49.6% 50.4%,transparent 50.4%)}.map>div{background:#e6f1e7;border-radius:12px;padding:8px}.map input{width:100%}.map b{grid-column:1/-1;text-align:center;background:#125f55;color:white;border-radius:40px;padding:6px 18px;justify-self:center}.card{text-align:center;background:#fff2cd;padding:30px 15px;border-radius:15px;white-space:pre-wrap}.score{font:bold 40px Georgia;color:#09695e}#clock{display:none}header{position:sticky;top:0;z-index:2}details{margin-top:14px}summary{cursor:pointer;font-weight:bold}.foot{font-size:14px;color:#49615a;margin-top:18px}@media(max-width:780px){.grid{grid-template-columns:1fr}.hero svg{opacity:.22}.hero p,.hero h1,.hero small{max-width:100%}main,article,.hero,aside{padding:16px}nav span{font-size:12px}nav{overflow:auto}header{position:static}}@media print{header,button,nav,.foot{display:none}article,aside{break-inside:avoid}body{font-size:13px}main{padding:0}}
+</style>
+<header><div><b>✧ &nbsp; LABO DES MÉTHODES &nbsp; · &nbsp; 6ᵉ</b><time id="clock"></time></div></header><main id="app"></main>
+<div style="max-width:920px;margin:12px auto;padding:0 12px"><a href="eleve.html">← Mon espace</a> <button class="alt" id="sync" onclick="flush()" aria-live="polite">Sauvegarde automatique</button> <button class="alt" onclick="SVTCompte.exit()">Me déconnecter</button></div><script src="config.js"></script><script src="session-eleve.js"></script><script>
+const $=id=>document.getElementById(id), app=$('app'), methods=['La relecture','Le surlignage','La fiche de révision','La carte mentale','Les cartes mémoire','La feuille blanche'],
+lesson=['Le Luméon est un animal qui vit dans les forêts de la planète Néboria. Il possède quatre pattes, trois crêtes dorsales et une fourrure bleue.','Il se nourrit de fruits appelés zorbes et de petits insectes. Il est donc omnivore.','Le Luméon est un animal nocturne : il se déplace principalement la nuit. Ses grandes oreilles lui permettent de repérer ses proies dans l’obscurité.','La femelle pond deux œufs tous les six mois. Les petits sont appelés des lumis.','Lorsque la température descend en dessous de 5 °C, le Luméon se réfugie dans une grotte pour se protéger du froid.'],
+tips=['Relis plusieurs fois le texte en silence. Reviens sur les passages difficiles. Garde la leçon visible, sans écrire ni te tester.','Clique sur les mots essentiels, puis relis la leçon en t’aidant des mots coloriés. Clique à nouveau pour retirer la couleur. Garde le texte visible.','Résume la leçon en utilisant des titres, des mots-clés et des phrases courtes. Relis ta fiche. Évite de tout recopier.','Donne un titre à chaque branche utile, puis ajoute des mots-clés. Regroupe les idées qui vont ensemble et relis ta carte.','Crée plusieurs cartes. Lance ensuite une série sans la leçon. Réponds dans ta tête avant de retourner chaque carte. Recommence celles qui te posent problème.','Cache la leçon et écris tout ce dont tu te souviens. Compare ensuite avec le texte. Ajoute les oublis dans la zone verte puis fais un nouvel essai.'],
+questions=['Sur quelle planète vit le Luméon ?','Dans quel milieu vit-il ?','Combien possède-t-il de crêtes dorsales ?','Comment appelle-t-on ses petits ?','Combien d’œufs la femelle pond-elle et à quelle fréquence ?','Indique son régime alimentaire et justifie ta réponse avec deux informations.','Il fait 2 °C. Que va faire le Luméon ? Justifie ta réponse en utilisant la température et explique à quoi sert ce comportement.'],
+rubric=[[['Néboria',2]],[['La forêt',2]],[['Trois crêtes dorsales',2]],[['Les lumis',2]],[['Deux œufs',1],['Tous les six mois (deux fois par an)',1]],[['Il est omnivore.',1],['Il mange des fruits, les zorbes.',2],['Il mange aussi des insectes.',2]],[['Il se réfugie dans une grotte.',2],['2 °C est inférieur au seuil de 5 °C.',2],['Il se protège du froid.',1]]],
+escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
+btn=(t,f,a=false)=>'<button type="button" class="'+(a?'alt':'')+'" onclick="'+f+'">'+t+'</button>';
+let s={step:0,data:{},cards:[],marks:{},round:1,reads:0};
+let attempt=1,revision=0,seed=0,dirty=false,saving=false,delay;
+const statusLine=$('sync');
+function save(){
+ if(!s.step)return;
+ dirty=true;statusLine.textContent='Enregistrement…';clearTimeout(delay);
+ delay=setTimeout(flush,s.step===7?0:450);
+}
+async function flush(){
+ if(saving||!dirty)return;
+ saving=true;
+ try{
+  while(dirty){
+   dirty=false;
+   const r=await SVTCompte.call('save',{activity:'lumeon',state:s,attempt,revision});
+   revision=r.revision;
+  }
+  statusLine.textContent=s.step===7?'Bilan transmis ✓':'Travail enregistré ✓';
+ }catch(e){dirty=true;statusLine.textContent='Non enregistré · '+e.message+' · Réessayer'}
+ finally{saving=false}
+}
+addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue=true}});
+async function begin(){
+ if(!SVTCompte.get()){location.replace('eleve.html');return}
+ try{
+ const r=await SVTCompte.call('load',{activity:'lumeon'});
+ seed=r.seed;
+ if(r.last){
+  if(r.last.score===null){s=r.last.state;revision=r.last.revision;attempt=r.last.attempt}
+  else attempt=r.last.attempt+1;
+ }
+ if(attempt>50){app.textContent='Tu as terminé les 50 essais disponibles.';return}
+ render();
+ }catch(e){app.textContent=e.message}
+}
+function v(k){return escapeText(s.data[k]||'')}
+function area(k,label,n=3){return '<label>'+label+'<textarea id="'+k+'" rows="'+n+'" data-key="'+k+'">'+v(k)+'</textarea></label>'}
+app.oninput=e=>{let k=e.target.dataset.key;if(k){s.data[k]=e.target.value;save()}}
+function go(step,minutes=0){s.step=step;s.end=minutes?Date.now()+minutes*60000:0;save();render();window.scrollTo(0,0)}
+function tick(){let c=$('clock');c.style.display=s.end?'block':'none';if(!s.end)return;let n=Math.ceil((s.end-Date.now())/1000);c.textContent=n>0?'Temps indicatif · '+Math.floor(n/60)+':'+String(n%60).padStart(2,'0'):'Temps écoulé · Termine cette étape'}
+setInterval(tick,500)
+function launch(e){e.preventDefault();s.post=attempt;s.m=$('method').value===''?(seed+attempt-1)%6:Number($('method').value);go(1,2)}
+function home(){return `<div class="hero"><svg viewBox="0 0 400 300" aria-hidden="true"><defs><linearGradient id="p" x2="0.3" y2="1"><stop stop-color="#ffe4a0"/><stop offset="1" stop-color="#f39064"/></linearGradient><path id="tree" d="M0 0l-16 40h8l-17 36h50L8 40h8Z"/></defs><circle cx="238" cy="134" r="95" fill="url(#p)"/><ellipse cx="238" cy="134" rx="157" ry="27" transform="rotate(-23 238 134)" fill="none" stroke="#fff1ce" stroke-width="3"/><g fill="#fff2ce"><path d="M82 34l4 14 14 4-14 4-4 14-4-14-14-4 14-4zM361 18l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/><circle cx="145" cy="22" r="3"/><circle cx="355" cy="144" r="3"/></g><path fill="#438478" d="M0 300L150 164 206 205 283 130 400 230V300"/><path fill="#25665d" d="M0 300L122 222 208 246 370 163 400 205V300"/><g fill="#0b3236">${Array.from({length:18},(_,i)=>'<use href="#tree" transform="translate('+(i*22+35)+' '+(215+Math.sin(i*3)*25)+') scale(1.6)"/>').join('')}</g></svg><small>MISSION 01 &nbsp; / &nbsp; APPRENDRE À APPRENDRE</small><h1>Le mystère du Luméon</h1><p>Une créature inventée, six façons d’apprendre. Aujourd’hui, tu vas en essayer une et découvrir ce que tu arrives à retenir.</p></div>
+<article><h2>À toi de jouer</h2><p>Travaille seul, sans papier et sans autre onglet. Le test ne compte pas dans ta moyenne. Le minuteur te guide et tu passes toi-même à l’étape suivante.</p><form onsubmit="launch(event)"><div class="grid"><label>Attribution de la méthode<br><select id="method" style="width:100%;margin-top:6px"><option value="">Automatique · essai ${attempt}</option>${methods.map((m,i)=>'<option value="'+i+'">'+(i+1)+' · '+m+'</option>').join('')}</select></label></div><p>Laisse « Automatique » sauf indication de ton professeur.</p><button>Découvrir ma mission →</button></form></article>`}
+function textLesson(mark=false){return '<article class="lesson"><small>LEÇON FICTIVE</small><h2>Le Luméon, animal mystérieux</h2>'+lesson.map((p,i)=>'<p>'+(mark?p.split(' ').map((w,j)=>'<button class="word '+(s.marks[i*100+j]?'lit':'')+'" aria-pressed="'+!!s.marks[i*100+j]+'" onclick="markWord(this,'+(i*100+j)+')">'+w+'</button>').join(' '):p)+'</p>').join('')+'</article>'}
+function markWord(el,k){s.marks[k]=!s.marks[k];el.classList.toggle('lit');el.setAttribute('aria-pressed',s.marks[k]);save()}
+function change(mode){s.mode=mode;save();render()}
+function addCard(){let q=$('front').value.trim(),a=$('back').value.trim();if(!q||!a)return alert('Complète les deux faces de la carte.');s.cards.push([q,a]);s.data.front=s.data.back='';change('');$('front').focus()}
+function train(){s.queue=s.cards.map((_,i)=>i);change('ask')}
+function nextCard(again){let id=s.queue.shift();if(again)s.queue.push(id);change(s.queue.length?'ask':'done')}
+function work(){
+let m=s.m,mode=s.mode,hidden=false,tool='';
+if(m===0)tool='<h3>Mes relectures</h3><p>Après chaque lecture complète, clique ici.</p>'+btn('J’ai terminé une lecture · '+s.reads,'s.reads++;change(0)')+'<p>Prends le temps de comprendre chaque phrase.</p>';
+if(m===1)tool='<h3>Mon surligneur</h3><p>Un mot important est un mot qui t’aide à retrouver une idée. Si tout est jaune, que repères-tu encore ?</p>'+btn('Effacer le surlignage','s.marks={};change(0)',true);
+if(m===2)tool=area('notes','Ma fiche de révision',14);
+if(m===3)tool='<div class="pair map">'+Array.from({length:6},(_,i)=>(i===2?'<b>Le Luméon</b>':'')+'<div><input aria-label="Titre de la branche '+(i+1)+'" placeholder="Branche '+(i+1)+'" data-key="b'+i+'" value="'+v('b'+i)+'">'+area('w'+i,'Mots-clés',2)+'</div>').join('')+'</div>';
+if(m===4){
+hidden=mode==='ask'||mode==='show';
+if(hidden){let c=s.cards[s.queue[0]];tool='<p>Cartes restantes · '+s.queue.length+'</p><div class="card"><h2>'+escapeText(c[0])+'</h2>'+(mode==='ask'?btn('Retourner la carte',"change(&quot;show&quot;)"):'<p>'+escapeText(c[1])+'</p>'+btn('À revoir','nextCard(true)',true)+btn('Je savais','nextCard(false)'))+'</div>'+btn('Retour aux cartes',"change(0)",true)}
+else tool=(mode==='done'?'<h3>Série terminée !</h3>':'')+area('front','Recto · Ma question',2)+area('back','Verso · Ma réponse',2)+btn('Ajouter la carte','addCard()')+(s.cards.length?btn('Me tester ('+s.cards.length+')','train()'):'')+s.cards.map((c,i)=>'<details><summary>'+escapeText(c[0])+'</summary>'+escapeText(c[1])+btn('Supprimer','s.cards.splice('+i+',1);change(0)',true)+'</details>').join('')
+}
+if(m===5){hidden=mode==='write';tool='<h3>Essai '+s.round+'</h3>'+(hidden?area('rec'+s.round,'Ce que je retrouve de mémoire',9)+btn('Comparer avec la leçon','change(2)'):mode===2?'<div class="paper">'+v('rec'+s.round)+'</div><aside>'+area('fix'+s.round,'Mes oublis ou corrections')+'</aside>'+btn('Nouvel essai sans leçon','s.round++;change(&quot;write&quot;)'):btn('Cacher la leçon et commencer','change(&quot;write&quot;)'))}
+return '<aside><small>13 MIN · MÉTHODE '+(m+1)+'</small><h2>'+methods[m]+'</h2>'+tips[m]+'</aside><div class="'+(hidden?'':'grid')+'">'+(hidden?'':textLesson(m===1))+'<article>'+tool+'</article></div>'+btn('Terminer l’apprentissage →','go(3)')}
+function test(){return '<h2>Que sais-tu du Luméon ?</h2><p>10 min · Réponds sans aide. Si tu ne sais pas, passe à la question suivante.</p>'+questions.map((q,i)=>'<article><small>'+(i<5?'RESTITUER · 2 PTS':'EXPLIQUER · 5 PTS')+'</small>'+area('q'+i,(i+1)+'. '+q,i<5?2:4)+'</article>').join('')+btn('Valider mes réponses →','validateTest()')}
+function validateTest(){let n=questions.filter((_,i)=>!(s.data['q'+i]||'').trim()).length;if(confirm((n?n+' réponse(s) vide(s). ':'')+'Tes réponses seront bloquées. Passer à la correction ?'))go(5,8)}
+function points(){return rubric.map((r,i)=>r.reduce((a,c,j)=>a+(s.data['p'+i+j]?c[1]:0),0))}
+function total(){return points().reduce((a,b)=>a+b,0)}
+function check(el,key){s.data[key]=el.checked;save();$('sum').textContent=total()+' / 20'}
+function correct(){return '<h2>Corrige ton test</h2><p>Coche uniquement les idées présentes dans ta réponse, même si les mots sont différents. En cas de doute, demande au professeur.</p>'+questions.map((q,i)=>'<article><b>'+(i+1)+'. '+q+'</b><div class="paper">'+(v('q'+i)||'Sans réponse')+'</div>'+rubric[i].map(([t,p],j)=>'<label><input type="checkbox" '+(s.data['p'+i+j]?'checked ':'')+((s.data['q'+i]||'').trim()?'':'disabled ')+'onchange="check(this,&quot;p'+i+j+'&quot;)"> '+t+' (+'+p+')</label>').join('')+'</article>').join('')+'<div class="bar"><span class="score" id="sum">'+total()+' / 20</span>'+btn('Analyser mon résultat →','go(6)')+'</div>'}
+function result(){let a=points().slice(0,5).reduce((a,b)=>a+b,0);return '<article><small>ESSAI '+s.post+' · MÉTHODE '+(s.m+1)+'</small><h2>'+methods[s.m]+'</h2><div class="grid"><div>Ma prévision<div class="score">'+v('guess')+' / 20</div></div><div>Mon résultat<div class="score">'+total()+' / 20</div></div></div><p>Restituer · '+a+' / 10 &nbsp; &nbsp; Expliquer · '+(total()-a)+' / 10</p>Ce résultat indique ce que tu as retenu aujourd’hui. Pour savoir ce qui reste en mémoire, il faudra réessayer dans quelques jours.</article>'}
+function finish(e){e.preventDefault();go(7)}
+function page(){switch(s.step){
+case 0:return home();
+case 1:return '<aside><small>MÉTHODE '+(s.m+1)+' · '+methods[s.m].toUpperCase()+'</small><h2>Lis une première fois en silence</h2>Prends deux minutes pour découvrir le texte. Tu utiliseras ensuite ta méthode pendant treize minutes.</aside>'+textLesson()+btn('Commencer ma méthode →','go(2,13)');
+case 2:return work();
+case 3:return '<article><h2>À ton avis, combien as-tu retenu ?</h2><p>La leçon et ton travail sont maintenant cachés. Estime ton résultat avant de découvrir les questions.</p><form onsubmit="event.preventDefault();s.data.guess=$( &quot;guess&quot; ).value;go(4,10)"><label>Je pense obtenir sur 20<input id="guess" type="number" required min="0" max="20"></label><button>Commencer le test →</button></form></article>';
+case 4:return test();
+case 5:return correct();
+case 6:return result()+btn('Revoir ma correction','go(5)',true)+'<article><h2>Que retiens-tu de cette expérience ?</h2><form onsubmit="finish(event)">'+area('reflection',['Qu’as-tu eu du mal à retrouver sans le texte ?','Quels mots surlignés t’ont aidé ?','En quoi ta fiche t’a-t-elle aidé ou gêné ?','Quelles idées as-tu réussi à relier ?','Quelles cartes as-tu dû recommencer ?','Qu’as-tu retrouvé après plusieurs essais ?'][s.m])+area('gap','Compare ta prévision et ton résultat. Qu’est-ce qui t’a surpris ?')+'<aside><h3>Une piste pour ta prochaine leçon</h3>Lis et repère les idées importantes. Organise-les avec tes mots. Cache le cours, essaie de répondre à des questions, puis vérifie et corrige tes oublis. Recommence demain et quelques jours plus tard.</aside>'+area('plan','Quelle leçon vas-tu travailler cette semaine ? Comment et quand vas-tu te tester ?')+'<button>Terminer mon bilan →</button></form></article>';
+case 7:return '<h2>Mon bilan • Le Luméon</h2>'+result()+'<article><h3>Mon expérience</h3><div class="paper">'+v('reflection')+'<br>'+v('gap')+'</div><h3>Mon engagement pour la semaine</h3><div class="paper">'+v('plan')+'</div></article><p>Montre ce bilan à ton professeur. Vérifie que ton bilan a bien été transmis.</p>'+btn('Imprimer ou enregistrer en PDF','window.print()')+btn('Autre méthode','location.reload()',true);
+}}
+function render(){app.innerHTML='<nav>'+['Départ','Lecture','Méthode','Prévision','Test','Correction','Bilan','Fin'].map((t,i)=>'<span class="'+(i<=s.step?'on':'')+'">'+t+'</span>').join('')+'</nav>'+page()+'<div class="foot">Travail individuel · Ton professeur peut consulter tes réponses.</div>';if(s.step===6)app.querySelectorAll('textarea').forEach(t=>t.required=true);tick()}
+begin()
+</script></html>

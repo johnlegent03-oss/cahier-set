@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comptes élèves — Cahier numérique de SVT</title>
+<style>
+:root{--bg:#f4f5eb;--card:#fffef8;--ink:#304b37;--muted:#71806d;--green:#426849;--line:#d9e2d1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Nunito,Arial,sans-serif}
+header{padding:22px max(18px,calc((100% - 1000px)/2));background:#e8efdf;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(22px,4vw,30px);margin:0}header p{margin:5px 0;color:var(--muted)}
+main{max-width:1000px;margin:24px auto;padding:0 16px}.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:18px;box-shadow:0 4px 16px #253d2410}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}select,button{font:inherit;border-radius:10px;padding:11px 14px;border:1px solid var(--line)}select{background:white;min-width:180px;flex:1}
+button{background:var(--green);color:white;border:0;font-weight:700;cursor:pointer}button.secondary{background:#e8efdf;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:wait}
+.note{color:var(--muted);font-size:13px}.error{color:#9a3028}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:18px}
+.qr-card{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+.qr-card canvas,.qr-card img{display:block;margin:10px auto;width:150px!important;height:150px!important}.qr-card strong{display:block;font-size:16px}.qr-card small{color:var(--muted)}
+#status{min-height:22px;margin-top:10px}.hidden{display:none!important}
+@media print{body{background:white}.noprint,header .note{display:none!important}main{max-width:none;margin:0;padding:0}.panel{border:0;box-shadow:none;padding:0}.grid{grid-template-columns:repeat(3,1fr);gap:8mm}.qr-card{border:1px solid #bbb;padding:8mm 4mm}.qr-card canvas,.qr-card img{width:34mm!important;height:34mm!important}header{padding:0 0 8mm;background:white;border:0}h1{font-size:18pt}}
+@media print{header,.row,.no-code,.noprint{display:none!important}.grid{grid-template-columns:repeat(3,1fr);gap:3mm}.qr-card{border:1px dashed gray;padding:4mm 1mm}}.code{font:bold 17px monospace;margin:10px auto;color:#164a39}.qr-card small{overflow-wrap:anywhere}.qr-card button{margin:4px;padding:7px;font-size:13px}details{text-align:left;overflow-wrap:anywhere}</style><link rel="stylesheet" href="svt-fonts.css?v=1">
+</head><body>
+<header><h1>Comptes élèves</h1><p>Cahier numérique de SVT · Gestion professeur</p></header>
+<main>
+<section class="panel noprint">
+ <h2><a href="prof.html">← Professeur</a> · Accès individuel</h2>
+ <p class="note">Les codes sont affichés une seule fois. Imprime les étiquettes avant de quitter cette classe. Un remplacement conserve les résultats et invalide le code précédent.</p>
+ <div class="row"><select id="classSelect"><option value="">Chargement des classes…</option></select><button id="generate">Créer les codes manquants</button><button id="print" class="secondary" disabled>Imprimer / Enregistrer en PDF</button></div>
+ <div id="status" class="note" role="status"></div>
+</section>
+<section class="panel"><div class="row"><h2 style="margin:0">Classe <span id="classLabel"></span></h2><span class="note" id="count"></span></div><div id="cards" class="grid"></div></section>
+</main>
+<script src="config.js"></script><script src="session-prof.js?v=1"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});
+const $=id=>document.getElementById(id), fn=SUPABASE_URL+'/functions/v1/student-accounts';
+async function invoke(action,body={}){
+ const {data:{session}}=await sb.auth.getSession(); if(!session)throw Error('Session professeur absente ou expirée. Reconnecte-toi dans prof.html.');
+ const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...body})});
+ const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Erreur serveur');return j;
+}
+async function init(){
+ const {data:{session}}=await sb.auth.getSession();if(!session){$('status').textContent='Connecte-toi d’abord dans ton interface professeur, puis ouvre cette page dans le même onglet.';$('status').className='error';$('generate').disabled=true;return;}
+ const {data,error}=await sb.from('Eleves').select('classe').order('classe');
+ if(error){$('status').textContent='Impossible de charger les classes : '+error.message;$('status').className='error';return;}
+ const classes=[...new Set((data||[]).map(x=>x.classe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
+ $('classSelect').innerHTML='<option value="">Choisir une classe…</option>'+classes.map(c=>'<option>'+esc(c)+'</option>').join('');
+ $('status').textContent=classes.length+' classe(s) trouvée(s).';
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let roster=[],codes=new Map(),classe='';
+const selection=$('classSelect');
+function draw(){
+ $('classLabel').textContent=classe;
+ $('count').textContent=roster.filter(s=>s.active).length+' / '+roster.length+' comptes actifs';
+ $('cards').innerHTML=roster.map(s=>{
+ const code=codes.get(s.id);
+ return '<article class="qr-card '+(code?'':'no-code')+'"><small>MON ESPACE SVT · '+esc(classe)+'</small><strong>'+esc(s.prenom)+' '+esc(s.nom)+'</strong><div class="code">'+(code|| (s.active?'Code actif':'Sans code'))+'</div>'+(code?'<small>Code confidentiel · À conserver<br>'+esc(location.host+location.pathname.replace(/comptes-eleves.html$/,''))+'</small>':'')+'<div class="noprint"><button data-op="reset" data-id="'+s.id+'">'+(s.active?'Remplacer':'Créer')+'</button>'+(s.active?'<button class="secondary" data-op="disable" data-id="'+s.id+'">Désactiver</button>':'')+
+ (classe==='6e3'?(s.runs.length?s.runs.map(r=>'<details><summary>Luméon · Essai '+Number(r.attempt)+' · '+(r.score===null?'En cours':Number(r.score)+'/20')+'</summary><p>Méthode '+(Number(r.state.m)+1)+' · Autoévaluation</p>'+Array.from({length:7},(_,i)=>'<p>Q'+(i+1)+' · '+esc(r.state.data['q'+i]||'—')+'</p>').join('')+'<p>'+esc(r.state.data.reflection)+'</p><p>'+esc(r.state.data.plan)+'</p></details>').join(''):'<p>Luméon · Non commencé</p>'):'')+'</div></article>';
+ }).join('');
+ $('print').disabled=!codes.size;
+}
+async function run(action,id){
+ if(!classe)return;
+ const student=roster.find(s=>s.id===id);
+ if(action!=='list'&&!confirm(action==='issue'?'Créer uniquement les codes manquants de '+classe+' ?':(action==='disable'?'Désactiver':'Créer ou remplacer')+' le code de '+student.prenom+' '+student.nom+' ?'))return;
+ selection.disabled=true;$('generate').disabled=true;$('cards').inert=true;
+ $('status').textContent='Chargement…';
+ try{
+ const r=await invoke(action,{classe,id});
+ if(action==='list')roster=r.students;
+ else if(action==='disable'){codes.delete(id);student.active=false}
+ else for(const c of r.codes){codes.set(c.id,c.code);roster.find(s=>s.id===c.id).active=true}
+ draw();
+ $('status').textContent=codes.size?codes.size+' étiquette(s) à imprimer maintenant.':'Aucun nouveau code à imprimer.';
+ }catch(e){$('status').textContent=e.message}
+ finally{selection.disabled=false;$('generate').disabled=!roster.length;$('cards').inert=false}
+}
+selection.onchange=()=>{
+ if(codes.size&&!confirm('Quitter cette classe ? Les codes affichés ne pourront plus être consultés.')){selection.value=classe;return}
+ classe=selection.value;roster=[];codes.clear();draw();run('list');
+};
+$('cards').onclick=e=>{const b=e.target.closest('[data-op]');if(b)run(b.dataset.op,b.dataset.id)};
+$('generate').disabled=true;$('generate').onclick=()=>run('issue');
+$('print').onclick=()=>window.print();
+addEventListener('pagehide',()=>{codes.clear();$('cards').replaceChildren()});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+init();
+</script></body></html>
