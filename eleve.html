@@ -446,10 +446,14 @@ function lessonFile(src,label){
 }
 function activityContent(){
  const docs=portal.documents||[],last=portal.runs?.[0];
- const completed=docs.filter(d=>d.status==='done').length+(last&&last.score!=null?1:0);
- const total=docs.length+(portal.runs?1:0);
+ const completed=docs.filter(d=>d.status==='done').length+(last&&last.score!=null?1:0)+(portal.medilab?.[0]?.score!=null?1:0);
+ const total=docs.length+(portal.runs?1:0)+(portal.medilab?1:0);
  let html='<div class="dash-head"><h2>Mes activités</h2>'+(total?'<small>'+completed+' / '+total+' terminées</small>':'')+'</div>';
  if(!total)return html+'<p class="muted">Aucune activité interactive attribuée pour le moment.</p>';
+ if(portal.medilab){
+  const run=portal.medilab[0],sent=run?.score!=null;
+  html+='<article class="progress-row"><div class="dash-head"><strong>MÉDILAB · La blessure de Lucas</strong><span class="mark '+(sent?'TBM':run?'MF':'')+'">'+(sent?'Terminé':run?'En cours':'À faire')+'</span></div><p>Même ADN, mêmes défenses ? · Séance 1 · 60 min</p><p>Microscope réel ou virtuel. Tes réponses sont enregistrées pour ton professeur, sans note dans la moyenne.</p><a class="resource" href="Medilab_3e.html">'+(!run?'Commencer':sent?'Consulter mon rapport':'Reprendre mon enquête')+' →</a></article>';
+ }
  if(portal.runs){
   const done=last&&last.score!=null;
   const method=['Relecture','Surlignage','Fiche de révision','Carte mentale','Cartes mémoire','Feuille blanche'];

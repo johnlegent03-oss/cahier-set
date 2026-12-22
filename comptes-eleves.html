@@ -43,6 +43,13 @@ async function init(){
  $('classSelect').innerHTML='<option value="">Choisir une classe…</option>'+classes.map(c=>'<option>'+esc(c)+'</option>').join('');
  $('status').textContent=classes.length+' classe(s) trouvée(s).';
 }
+function medilabRuns(runs){
+ if(!runs?.length)return '<p>MÉDILAB · Non commencé</p>';
+ return runs.map(r=>{
+  const x=r.state,txt=[['hyp','Hypothèse'],['real','Observation sur lame réelle'],['role','Interprétation du bilan sanguin'],['why','Inflammation'],['pus','Phagocytose'],['end','Conclusion']];
+  return '<details><summary>MÉDILAB · '+(r.score===null?'En cours · '+Number(x.max)+'/6':'Rapport remis')+'</summary><p>'+esc(new Date(r.updated_at).toLocaleString('fr-FR'))+' · Microscope '+esc(x.mode)+'</p><p>Aides ouvertes dans '+Number(x.tips.length)+' rubrique(s) · Vérifications à reprendre : '+Object.values(x.errors).reduce((a,b)=>a+Number(b),0)+'</p>'+txt.filter(([k])=>x[k]&&(k!=='real'||x.mode==='réel')).map(([k,t])=>'<p style="white-space:pre-wrap;overflow-wrap:anywhere"><b>'+t+'</b><br>'+esc(x[k])+'</p>').join('')+'</details>'
+ }).join('')
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 let roster=[],codes=new Map(),classe='';
 const selection=$('classSelect');
@@ -52,7 +59,7 @@ function draw(){
  $('cards').innerHTML=roster.map(s=>{
  const code=codes.get(s.id);
  return '<article class="qr-card '+(code?'':'no-code')+'"><small>MON ESPACE SVT · '+esc(classe)+'</small><strong>'+esc(s.prenom)+' '+esc(s.nom)+'</strong><div class="code">'+(code|| (s.active?'Code actif':'Sans code'))+'</div>'+(code?'<small>Code confidentiel · À conserver<br>'+esc(location.host+location.pathname.replace(/comptes-eleves.html$/,'eleve.html'))+'</small>':'')+'<div class="noprint"><button data-op="reset" data-id="'+s.id+'">'+(s.active?'Remplacer':'Créer')+'</button>'+(s.active?'<button class="secondary" data-op="disable" data-id="'+s.id+'">Désactiver</button>':'')+
- (classe==='6e3'?(s.runs.length?s.runs.map(r=>'<details><summary>Luméon · Essai '+Number(r.attempt)+' · '+(r.score===null?'En cours':Number(r.score)+'/20')+'</summary><p>Méthode '+(Number(r.state.m)+1)+' · Autoévaluation</p>'+Array.from({length:7},(_,i)=>'<p>Q'+(i+1)+' · '+esc(r.state.data['q'+i]||'—')+'</p>').join('')+'<p>'+esc(r.state.data.reflection)+'</p><p>'+esc(r.state.data.plan)+'</p></details>').join(''):'<p>Luméon · Non commencé</p>'):'')+'</div></article>';
+ (['3e2','3e3'].includes(classe)?medilabRuns(s.runs):classe==='6e3'?(s.runs.length?s.runs.map(r=>'<details><summary>Luméon · Essai '+Number(r.attempt)+' · '+(r.score===null?'En cours':Number(r.score)+'/20')+'</summary><p>Méthode '+(Number(r.state.m)+1)+' · Autoévaluation</p>'+Array.from({length:7},(_,i)=>'<p>Q'+(i+1)+' · '+esc(r.state.data['q'+i]||'—')+'</p>').join('')+'<p>'+esc(r.state.data.reflection)+'</p><p>'+esc(r.state.data.plan)+'</p></details>').join(''):'<p>Luméon · Non commencé</p>'):'')+'</div></article>';
  }).join('');
  $('print').disabled=!codes.size;
 }

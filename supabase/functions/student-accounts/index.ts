@@ -213,14 +213,15 @@ Deno.serve(async (req) => {
       const session=await db(sessions().select("student_id,code_version,svt_accounts(code_hash)").eq("digest",digest).gt("expires",new Date().toISOString()).maybeSingle());
       if(!session||session.code_version!==session.svt_accounts?.code_hash)return denied();
       const id=session.student_id;
-      const activity="lumeon";
+      const activity=body.activity==="medilab"?"medilab":"lumeon";
       const mine=()=>runs().select("attempt,revision,state,score").eq("student_id",id).eq("activity",activity).order("attempt",{ascending:false});
       if(action==="portal"){
         const data=await studentAccess(session);
         const docs=await classDocuments(data.cahier);
         const states=docs.length?await db(runs().select("activity,state").eq("student_id",id).like("activity","html:%").eq("attempt",1)):[];
         const documents=docs.map(d=>({...d,status:states.find((x:any)=>x.activity===d.key)?.state?.status||"new"}));
-        return ok({data:{...data,documents,runs:data.student.classe==="6e3"?await db(mine()):null}});
+        const medilab=["3e2","3e3"].includes(data.student.classe)?await db(runs().select("attempt,score").eq("student_id",id).eq("activity","medilab").order("attempt",{ascending:false}).limit(1)):null;
+        return ok({data:{...data,documents,medilab,runs:data.student.classe==="6e3"?await db(mine()):null}});
       }
       if(action==="document-status"){
         if(!["started","done"].includes(body.status)||!/^html:[0-9a-f]{64}$/.test(body.key))return json({error:"Statut invalide."},400);
@@ -232,13 +233,29 @@ Deno.serve(async (req) => {
         return ok();
       }
       const st=await db(admin.from("Eleves").select("classe").eq("id",id).single());
-      if(st.classe!=="6e3"||body.activity!==activity)return json({error:"Activité non attribuée."},403);
+      if((activity==="medilab"?!["3e2","3e3"].includes(st.classe):st.classe!=="6e3")||body.activity!==activity)return json({error:"Activité non attribuée."},403);
       const last=(await db(mine().limit(1)))[0];
       if(action==="load")return ok({last,seed:parseInt(id.slice(0,4),16)%6});
       const {state,attempt,revision}=body;
-      if(!Number.isInteger(state?.step)||state.step<1||state.step>7||!Number.isInteger(state.m)||state.m<0||state.m>5||!state.data||JSON.stringify(state).length>60000)return json({error:"Brouillon invalide ou trop long."},400);
+      const lab=activity==="medilab";
+      if(lab){
+        const invalid=()=>json({error:"Brouillon MÉDILAB invalide."},400);
+        const integer=(n:any,hi:number)=>Number.isInteger(n)&&n>=0&&n<=hi;
+        const indices=(v:any,n:number)=>Array.isArray(v)&&v.length<=n&&new Set(v).size===v.length&&v.every(x=>integer(x,n-1));
+        if(!integer(state?.max,6)||!integer(state.step,Math.min(state.max,5))||!["virtuel","réel"].includes(state.mode)||JSON.stringify(state).length>12000||
+          !indices(state.tips,6)||!indices(state.order,4)||state.order.length!==4||!indices(state.hits,2)||!indices(state.seen,7)||
+          !integer(state.slide,1)||!integer(state.t,6)||!integer(state.focus,100)||!integer(state.p,3)||![1,2].includes(state.z)||
+          ![state.x,state.y].every(n=>Number.isFinite(n)&&Math.abs(n)<=100)||!state.errors||Object.values(state.errors).some(n=>!integer(n,100000))||
+          ["hyp","real","role","why","pus","end"].some(k=>state[k]!==undefined&&(typeof state[k]!=="string"||state[k].length>800)))return invalid();
+        const written=(k:string)=>(state[k]||"").trim().length>=12;
+        const valid=[written("hyp"),state.agent===1&&state.preuve===2&&state.infection===0,
+          (state.mode==="virtuel"?state.hits.length===2:state.called===true&&written("real"))&&state.up===1&&state.delta===0&&written("role"),
+          state.seen.length===7&&["2","2","0","1"].every((v,i)=>state["s"+i]===v)&&written("why"),
+          state.order.join("")==="0123"&&written("pus"),written("end")];
+        if(state.max===6&&!valid.every(Boolean))return invalid();
+      }else if(!Number.isInteger(state?.step)||state.step<1||state.step>7||!Number.isInteger(state.m)||state.m<0||state.m>5||!state.data||JSON.stringify(state).length>60000)return json({error:"Brouillon invalide ou trop long."},400);
       const conflict=()=>json({error:"Tentative déjà modifiée. Recharge la page."},409);
-      const score=state.step===7?[[2],[2],[2],[2],[1,1],[1,2,2],[2,2,1]].reduce((t,row,i)=>t+row.reduce((n,w,j)=>n+(state.data["p"+i+j]?w:0),0),0):null;
+      const score=lab?(state.max===6?6:null):state.step===7?[[2],[2],[2],[2],[1,1],[1,2,2],[2,2,1]].reduce((t,row,i)=>t+row.reduce((n,w,j)=>n+(state.data["p"+i+j]?w:0),0),0):null;
       const patch={state,score,updated_at:new Date().toISOString()};
       if(!revision){
         if(attempt!==(last?.attempt||0)+1||(last&&last.score===null)||attempt>50)return conflict();
@@ -256,7 +273,8 @@ Deno.serve(async (req) => {
     if(!ids.length)return json({error:"Classe introuvable."},400);
     if(action==="list"){
       const active=await db(accounts().select("student_id").in("student_id",ids));
-      const results=classe==="6e3"?await db(runs().select("student_id,attempt,score,state,updated_at").eq("activity","lumeon").in("student_id",ids).order("attempt")):[];
+      const assigned=classe==="6e3"?"lumeon":["3e2","3e3"].includes(classe)?"medilab":null;
+      const results=assigned?await db(runs().select("student_id,attempt,score,state,updated_at").eq("activity",assigned).in("student_id",ids).order("attempt")):[];
       return ok({students:students.map((s:any)=>({...s,active:active.some((a:any)=>a.student_id===s.id),runs:results.filter((a:any)=>a.student_id===s.id)}))});
     }
     if(action==="disable"&&ids.includes(body.id)){
