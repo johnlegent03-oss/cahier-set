@@ -133,6 +133,14 @@ window.Entrainement=(()=>{
   }
  }
  function attach(node){
+  if(node.closest('.cahier-portal')){
+   const slot=node.querySelector('[data-training="chapter"]')
+   const {level,title,number,name,choice}=node.dataset
+   forChapter(level,title,Number(number),[{nom:name,training:choice}]).then(groups=>{
+    slot.innerHTML=groups[0]?.cards||'Aucun exercice associé pour le moment.'
+   }).catch(()=>{slot.textContent='Banque momentanément indisponible.'})
+   return
+  }
   render(node,initial)
   cache??=read().then(merge).catch(()=>{cache=null;return initial})
   cache.then(rows=>render(node,rows))
@@ -382,6 +390,24 @@ window.Entrainement=(()=>{
   }).catch(()=>{})
  }
  function plain(html){const t=document.createElement('template');t.innerHTML=html||'';return t.content.textContent.trim()}
- return {attach,open,plain,matches,supplements,writeButton}
+ // Le portail utilise uniquement les compétences inscrites au chapitre.
+ let studentCatalog
+ async function forChapter(level,title,number,skills){
+  studentCatalog??=read().then(merge).catch(e=>{studentCatalog=null;throw e})
+  const items=await studentCatalog, used=new Set()
+  return skills.flatMap(s=>{
+   if(s.training==='off')return []
+   const list=items.filter(x=>{
+    if(!x||x.hidden||used.has(x.id)||!x.chapter?.trim()||x.level!==String(level).trim()[0])return false
+    const m=norm(x.chapter).match(/^chapitre (\d+)(?: |$)/)
+    if(m&&Number(m[1])!==number)return false
+    if(x.chapter==='Génétique'&&x.level==='3'&&number===2&&s.training)return family(x.skill)===s.training
+    return matches(x,level,title,s.nom,number)
+   }).sort((a,b)=>a.rank-b.rank)
+   list.forEach(x=>used.add(x.id))
+   return list.length?[{name:s.nom,count:list.length,cards:list.map(card).join('')}]:[]
+  })
+ }
+ return {attach,open,plain,matches,supplements,writeButton,forChapter}
 })()
 

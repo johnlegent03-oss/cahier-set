@@ -24,18 +24,33 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 .rem-number-label{display:flex;flex-direction:column;gap:8px;font-weight:600;margin:12px 0}.rem-number-label input{width:min(180px,75%);padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;color:var(--ink)}.rem-visual{display:block;width:min(100%,240px);margin:12px auto;background:#fff;border-radius:12px}.rem-table-wrap{overflow:auto}.rem-table{border-collapse:collapse;width:100%;margin:12px 0}.rem-table th,.rem-table td{border:1px solid var(--line);padding:8px;text-align:center}.rem-table th{background:var(--pale)}.rem-table caption{font-weight:600;padding:6px}.action:disabled{opacity:.55;cursor:default}
 .rem-graph{margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.rem-graph figcaption{text-align:center;font-size:13px;font-weight:600;padding:5px}.rem-graph svg{display:block;width:100%;max-width:540px;margin:auto}
 </style><link rel="stylesheet" href="svt-fonts.css?v=1">
-</head><body>
+<style>.chapter-picks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.chapter-picks button{font:inherit;font-weight:800;flex:1 1 155px;text-align:left;background:#fffef9;color:#365339;border:1px solid #becfb8;border-radius:13px;padding:12px;cursor:pointer;overflow-wrap:anywhere}
+.chapter-picks button[aria-pressed=true]{background:#265541;color:white;border-color:#265541}
+.chapter-picks span{display:block;font-size:.88em;font-weight:500;line-height:1.35;margin-top:3px}
+.grid-detail,.skill-set{margin:12px 0;border:1px solid #dae4d4;border-radius:12px;padding:12px;overflow-wrap:anywhere}
+.grid-detail summary,.skill-set summary{cursor:pointer;font-weight:800;color:#245640}
+.grid-detail h4{background:#edf3e6;padding:10px;border-radius:8px;margin:14px 0 0}
+.grid-row{padding:12px 2px;border-bottom:1px solid #e1e7db}
+.grid-row>div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grid-row ul{margin:6px 0 0;padding:0}
+.grid-row li{list-style:none;display:flex;gap:9px;align-items:baseline;padding:5px 0}
+.grid-row small{margin-left:auto;white-space:nowrap}
+.grid-row .met{color:#176247;font-weight:800}.grid-row .miss{color:#9e412f;font-weight:800}
+.cahier-portal .fold-skill-card>.fold-muted{display:none}
+@media(max-width:550px){.chapter-picks button{flex-basis:42%;padding:10px;font-size:14px}.grid-detail{padding:9px}.grid-row li{font-size:14px}}
+</style></head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mon cahier · mes progrès · mes entraînements</p></div></div></header>
 <main id="app"><section class="panel"><p class="muted">Vérification de ton accès…</p></section></main>
 <nav class="tabs hidden" id="tabs" aria-label="Navigation">
-<button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Réviser</button>
+<button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Exercices</button>
 </nav>
 <link rel="stylesheet" href="chapter-fold.css?v=2">
 <link rel="stylesheet" href="cahier-charte.css?v=3">
 <script src="config.js"></script><script src="session-eleve.js"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
 <script src="entrainement/catalogue.js?v=20261216-dig1"></script>
-<script src="entrainement/banque.js?v=20261216-dig1"></script>
+<script src="entrainement/banque.js?v=20261222-portal2"></script>
 <script src="carnet.js?v=20261215-5e2a"></script>
 <script src="chapter-fold.js?v=20261215-5e2a"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
@@ -49,7 +64,7 @@ function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+Stri
 async function api(token){const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'access',token})});const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Accès refusé');return j.data;}
 function chapterHtml(ch,index){
  const pdf=(url,label)=>{try{const u=new URL(url,location.href);return url&&/^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':'';}catch{return '';}};
- let out='<article class="panel cahier-portal">'+ChapterFold.render(ch,{rich:cleanRich,pdf,level:portal.student.classe,number:index+1,personal:true,progress:progressionData(portal.corrections)});
+ let out='<article class="panel cahier-portal">'+ChapterFold.render({...ch,competences:ChapterFold.normalize(ch.competences).map(s=>({...s,exercices:[],specific:[]}))},{rich:cleanRich,pdf,level:portal.student.classe,number:index+1,personal:true,progress:progressionData(portal.corrections)});
  const sessions=Array.isArray(ch.seances)?ch.seances:(ch.sessions||[]);
  sessions.forEach((s,i)=>{out+='<div class="lesson"><h3 class="cahier-portal-session">'+ChapterFold.titleText(cleanRich(s.titre||s.title||('Séance '+(i+1))))+'</h3>';
   if(s.problematique||s.probleme||s.problem)out+='<div class="cahier-portal-question"><strong>Problème de la séance :</strong><div class="rich-output">'+ChapterFold.roleHtml(cleanRich(s.problematique||s.probleme||s.problem))+'</div></div>';
@@ -105,17 +120,83 @@ function progressionData(corrections){
   return {name,items,mean,trend,latest,missed:missed.filter(d=>{const k=d.label+'|'+d.criterion;if(seen.has(k))return false;seen.add(k);return true;})};
  });
 }
+let chapterNumber=null,evalNumber=null;
+function chaptersForStudent(){
+ let raw=portal.cahier||{};
+ if(typeof raw==='string'){try{raw=JSON.parse(raw)}catch{return []}}
+ const chapters=Array.isArray(raw)?raw:raw?.chapitres;
+ return (Array.isArray(chapters)?chapters:[]).filter(ch=>ch&&ch.archive!==true).map((ch,i)=>({
+  ch,n:i+1,title:Entrainement.plain(ch.titre||ch.title||'').replace(/\s+/g,' ').trim()
+ }));
+}
+function chapterChoices(list,current,kind){
+ return '<nav class="chapter-picks" aria-label="Choisir un chapitre">'+list.map(x=>'<button type="button" data-section="'+kind+'" data-num="'+x.n+'" aria-pressed="'+(x.n===current)+'">'+(x.n?'Chapitre '+x.n:'Non classées')+(x.title?'<span>'+esc(x.title)+'</span>':'')+'</button>').join('')+'</nav>';
+}
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-section]');if(!b)return;
+ const n=Number(b.dataset.num);
+ if(b.dataset.section==='eval')evalNumber=n;
+ else chapterNumber=n;
+ render();app.querySelector('.chapter-picks [aria-pressed=true]')?.focus({preventScroll:true});
+});
+function notebookPage(training){
+ const list=chaptersForStudent();
+ if(!list.length)return '<section class="panel">Aucun chapitre publié pour ta classe.</section>';
+ const item=list.find(x=>x.n===chapterNumber)||list[list.length-1];
+ chapterNumber=item.n;
+ const nav=chapterChoices(list,item.n,'book');
+ if(!training)return nav+chapterHtml(item.ch,item.n-1);
+ return nav+'<section class="panel"><h2>Exercices du chapitre '+item.n+'</h2><div id="chapter-bank" aria-live="polite">Chargement des exercices…</div></section>';
+}
+async function fillExercises(){
+ const box=$('chapter-bank');if(!box)return;
+ const item=chaptersForStudent().find(x=>x.n===chapterNumber);
+ const skills=ChapterFold.normalize(item.ch.competences);
+ if(!skills.length){box.textContent='Aucun exercice associé à ce chapitre pour le moment.';return}
+ try{
+ const groups=await Entrainement.forChapter(portal.student.classe,item.title,item.n,skills);
+ if(!box.isConnected)return;
+ box.innerHTML=groups.map(g=>'<details class="skill-set" '+(groups.length===1?'open':'')+'><summary>'+esc(g.name)+' <small>('+g.count+')</small></summary><div class="carnet"><div data-training="chapter">'+g.cards+'</div></div></details>').join('')||'Aucun exercice associé aux compétences de ce chapitre pour le moment.';
+ }catch{box.innerHTML='Impossible de charger la banque. <button class="link" onclick="fillExercises()">Réessayer</button>'}
+}
+function chapterOf(ev){
+ const meta=(Array.isArray(ev.exercices)?ev.exercices:[]).find(x=>x?.chapitre!=null);
+ const m=String(meta?.chapitre??'').trim().match(/^(?:chap(?:itre)?\.?\s*)?(\d+)(?:\s*[-:·–].*)?$/i);
+ return m&&Number.isSafeInteger(+m[1])?+m[1]:0;
+}
+function detailedGrid(c){
+ const ev=c.evaluation||{},r=c.resultat||{},stats=r.criteriaStats||{};
+ const groups=new Map();
+ for(const cr of Array.isArray(ev.criteres)?ev.criteres:[]){
+  if(!cr)continue;
+  const st=stats[cr.id],inds=Array.isArray(cr.indicateurs)?cr.indicateurs:[];
+  if(!st||!Number(st.count))continue;
+  const q=String(cr.questionId||cr.questionNumero||1),name=String(cr.competenceNom||cr.competence||'Compétence évaluée'),key=q+'|'+name;
+  if(!groups.has(key))groups.set(key,{name,num:cr.questionNumero,rows:[]});
+  const ok=st.validated===true;
+  const available=r.points&&typeof r.points==='object'&&!Array.isArray(r.points)&&Number(st.count)===inds.length;
+  const details=available?inds.map((it,i)=>{
+   const checked=!!r.points[cr.id+'_'+i],label=typeof it==='string'?it:it?.nom;
+   const pts=it?.points!=null&&Number.isFinite(+it.points)?+it.points:null;
+   return '<li><span class="'+(checked?'met':'miss')+'" aria-label="'+(checked?'Réussi':'À reprendre')+'">'+(checked?'✓':'✗')+'</span><span>'+esc(label||'Indicateur '+(i+1))+'</span>'+(pts!==null?'<small>'+(checked?pts:0).toLocaleString('fr-FR')+' / '+pts.toLocaleString('fr-FR')+' pt</small>':'')+'</li>';
+  }).join(''):'<li>Détail des indicateurs indisponible pour cette version.</li>';
+  groups.get(key).rows.push('<div class="grid-row"><div><strong>'+esc(cr.nom||'Critère')+'</strong><b class="'+(ok?'met':'miss')+'">'+(typeof st.validated!=='boolean'?'Non renseigné':ok?'Validé':'À retravailler')+'</b></div><ul>'+details+'</ul></div>');
+ }
+ if(!groups.size)return '<p class="muted">Cette correction ne contient pas de grille détaillée exploitable.</p>';
+ return '<details class="grid-detail"><summary>Voir ma grille corrigée</summary>'+[...groups.values()].map(g=>'<h4>'+(g.num?'Question '+esc(g.num)+' · ':'')+esc(g.name)+'</h4>'+g.rows.join('')).join('')+'</details>';
+}
 function evalHtml(){
  const rows=portal.corrections||[];
- if(!rows.length)return '<section class="panel"><h2>Mes évaluations</h2><p class="muted">Aucune grille corrigée n’est encore disponible pour ton compte.</p></section>';
- return '<section class="panel"><h2>Mes évaluations</h2><p class="muted">Tes corrections personnelles, classées de la plus récente à la plus ancienne.</p></section>'+rows.map(c=>{
+ if(!rows.length)return '<section class="panel">Tu n’as pas encore d’évaluation corrigée.</section>';
+ const chapters=chaptersForStudent();
+ const list=[...new Set(rows.map(c=>chapterOf(c.evaluation||{})))].sort((a,b)=>(a||Infinity)-(b||Infinity)).map(n=>({n,title:chapters.find(x=>x.n===n)?.title||''}));
+ if(!list.some(x=>x.n===evalNumber))evalNumber=chapterOf(rows[0].evaluation||{});
+ return chapterChoices(list,evalNumber,'eval')+rows.filter(c=>chapterOf(c.evaluation||{})===evalNumber).map(c=>{
   const ev=c.evaluation||{},r=c.resultat||{},d=c.created_at?new Date(c.created_at).toLocaleDateString('fr-FR'):'';
   let html='<article class="eval"><h3>'+esc(ev.titre||'Évaluation')+'</h3><p class="muted">'+esc(d)+'</p>';
-  if(r.note!==null&&r.note!==undefined&&r.note!==''&&Number.isFinite(Number(r.note)))html+='<p><strong>Résultat : '+esc(r.note)+(ev.total?' / '+esc(ev.total):'')+'</strong></p>';
-  const groups=criteriaFromCorrection(c);
-  if(groups.length)html+=groups.map(g=>'<div class="criterion"><span>'+esc(g.name)+'</span><span class="level">'+esc(g.directLevel)+'</span></div>').join('');
-  else html+='<p class="muted">Les détails de cette grille ne sont pas disponibles dans son ancien format.</p>';
-  return html+'</article>';
+  if(r.note!=null&&r.note!==''&&Number.isFinite(Number(r.note)))html+='<p><strong>'+esc(r.note)+(ev.total?' / '+esc(ev.total):'')+'</strong></p>';
+  html+=criteriaFromCorrection(c).map(g=>'<div class="criterion"><span>'+esc(g.name)+'</span><span class="level">'+esc(g.directLevel)+'</span></div>').join('');
+  return html+detailedGrid(c)+'</article>';
  }).join('');
 }
 function competencyHtml(){
@@ -136,7 +217,7 @@ function progressRow(x,full){
 function homeProgress(){
  const all=progressionData(portal.corrections),strong=all.filter(x=>x.mean>=2.5&&x.latest.value>=2.5).sort((a,b)=>b.mean-a.mean),weak=all.filter(x=>x.latest.value<2.5).sort((a,b)=>a.mean-b.mean);
  return '<section class="panel"><h2>Mon carnet de progression</h2><p>Découvre tes réussites, repère ce que tu dois retravailler et prépare ton prochain entraînement.</p><p class="muted">Les niveaux proviennent de tes grilles corrigées. Les entraînements ne changent pas tes notes.</p></section>'+
- (!all.length?'<section class="panel"><h2>Mes progrès</h2><p>Ils apparaîtront lorsque des grilles compatibles auront été corrigées.</p></section>':'<section class="panel"><h2>🌟 Mes points forts</h2>'+(strong.length?strong.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Continue à t’entraîner pour consolider tes premières réussites.</p>')+'</section><section class="panel"><h2>🎯 Mes priorités</h2>'+(weak.length?weak.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Pas de difficulté prioritaire détectée dans tes dernières grilles renseignées.</p>')+'<button class="action" onclick="goTab(\'entrainement\')">Préparer ma révision</button><button class="link" onclick="goTab(\'competences\')">Voir tous mes progrès →</button></section>');
+ (!all.length?'<section class="panel"><h2>Mes progrès</h2><p>Ils apparaîtront lorsque des grilles compatibles auront été corrigées.</p></section>':'<section class="panel"><h2>🌟 Mes points forts</h2>'+(strong.length?strong.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Continue à t’entraîner pour consolider tes premières réussites.</p>')+'</section><section class="panel"><h2>🎯 Mes priorités</h2>'+(weak.length?weak.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Pas de difficulté prioritaire détectée dans tes dernières grilles renseignées.</p>')+'<button class="action" onclick="goTab(\'entrainement\')">Voir mes exercices</button><button class="link" onclick="goTab(\'competences\')">Voir tous mes progrès →</button></section>');
 }
 function progressHtml(){
  const all=progressionData(portal.corrections);
@@ -275,35 +356,6 @@ function remRunHtml(){
  }
  return out+'</section>';
 }
-function remCard(p){
- const result=practiceResults.get(p.id);
- return '<article class="progress-row"><h3>'+esc(p.title)+'</h3><p class="muted">'+esc(p.type)+' · '+esc(p.chapter||'Méthodes transversales')+' · '+esc(p.difficulty||'')+'</p><p class="muted">'+esc(p.skill||'')+' · 1 rappel, 4 questions</p>'+(p.reasons.length?'<p>À travailler : '+esc(p.reasons[0])+'</p>':'')+(result?'<p><strong>Dernière tentative : '+result.score+'/'+result.total+'</strong> · '+result.count+' essai(s)</p>':'')+'<button class="action" data-rem-start="'+esc(p.id)+'">'+(result?'Refaire la mission':'Commencer')+'</button></article>';
-}
-
-function remFilterPacks(bank,filters){
- return bank.filter(p=>['chapter','skill','difficulty','type'].every(k=>!filters[k]||p[k]===filters[k]));
-}
-function remFilterSelect(bank,k,label){
- const values=[...new Set(bank.map(p=>p[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
- return '<label class="rem-filter">'+esc(label)+'<select data-rem-filter="'+k+'"><option value="">Tous</option>'+values.map(v=>'<option value="'+esc(v)+'" '+(remFilters[k]===v?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
-}
-function resetRemFilters(){Object.keys(remFilters).forEach(k=>remFilters[k]='');render();}
-function trainingHtml(){
- if(remediationRun)return remRunHtml();
- const bank=recommendedPacks(window.REMEDIATION_BANK||[],portal.student.classe,progressionData(portal.corrections));
- const recommended=bank.filter(p=>p.reasons.length),visible=remFilterPacks(bank,remFilters);
- let out='<section class="panel"><h2>Mes missions de remédiation</h2><p>Comprends, entraîne-toi, puis vérifie tes acquis dans une autre situation.</p><p class="muted">Tes tentatives restent visibles pendant cette session. Elles ne sont pas enregistrées après fermeture et ne modifient pas tes notes.</p></section>';
- if(recommended.length)out+='<section class="panel"><h2>🎯 Missions conseillées</h2><p class="muted">Suggestions à partir des mots-clés de tes dernières grilles.</p>'+recommended.map(remCard).join('')+'</section>';
- else out+='<section class="panel"><p>Aucune mission de la banque ne correspond précisément à tes difficultés pour le moment. Choisis un entraînement déjà étudié ou utilise tes conseils personnalisés.</p></section>';
- out+='<section class="panel"><h2>📚 Ma banque d’exercices</h2><p>Choisis un chapitre ou une compétence déjà travaillés en classe.</p><div class="rem-filter-grid">'+[['chapter','Chapitre'],['skill','Compétence'],['type','Type de travail'],['difficulty','Difficulté']].map(([k,l])=>remFilterSelect(bank,k,l)).join('')+'</div><button class="link" onclick="resetRemFilters()">Réinitialiser les filtres</button><p class="muted" role="status">'+visible.length+' mission(s) disponible(s) sur '+bank.length+'</p>';
- if(!visible.length)out+='<p>Aucun exercice ne correspond à ces filtres.</p>';
- else {
- const chapters=[...new Set(visible.map(p=>p.chapter||'Méthodes transversales'))];
- for(const ch of chapters)out+='<details class="rem-chapter" '+(chapters.length===1?'open':'')+'><summary>'+esc(ch)+' · '+visible.filter(p=>(p.chapter||'Méthodes transversales')===ch).length+' mission(s)</summary>'+visible.filter(p=>(p.chapter||'Méthodes transversales')===ch).map(remCard).join('')+'</details>';
- }
- return out+'</section>'+reviewAdviceHtml();
-}
-
 function loginForm(message=''){
  $('tabs').classList.add('hidden');
  app.innerHTML='<section class="panel" style="max-width:460px;margin:6vh auto;padding:clamp(18px,5vw,36px)"><small>MON ESPACE PERSONNEL</small><h2>Bienvenue !</h2><form id="enter"><label for="secret">Ton code personnel</label><input id="secret" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required maxlength="20" style="display:block;width:100%;font:600 19px monospace;letter-spacing:1px;padding:14px;border:1px solid #79988a;border-radius:12px;margin:10px 0"><label><input type="checkbox" id="showCode"> Afficher le code</label><p><button style="background:#195443;color:white;border:0;border-radius:12px;padding:14px;width:100%;font:inherit;cursor:pointer">Ouvrir mon espace →</button></p><p id="warn" role="alert"></p></form><p>Les tirets sont facultatifs. Si tu as perdu ton code, demande à ton professeur de le remplacer.</p><a href="index.html">← Cahier de la classe</a></section>';
@@ -327,13 +379,9 @@ function render(){
  if(publicPractice){app.innerHTML=remediationRun?remRunHtml():'<section class="panel"><h2>Entraînement terminé</h2><p>Tu peux fermer cet onglet pour retourner à ton cahier.</p></section>';$('tabs').classList.add('hidden');return;}
  const s=portal.student;let html=accountPanel()+'<section class="welcome"><small>Bienvenue dans ton carnet de progression</small><h2>'+esc(s.prenom)+' '+esc(s.nom)+'</h2><span class="tag">'+esc(s.classe)+'</span></section>';
  if(activeTab==='accueil')html+=homeProgress();
- else if(activeTab==='entrainement')html+=trainingHtml();
- else if(activeTab==='cahier'){
-  const raw=portal.cahier||{},chapters=Array.isArray(raw)?raw:(raw.chapitres||[]);
-  const active=chapters.filter(c=>c.archive!==true);
-  html+=active.length?active.map(chapterHtml).join(''):'<section class="panel"><h2>Mon cahier de classe</h2><p class="muted">Aucun chapitre n’est publié pour le moment.</p></section>';
- }else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
- app.innerHTML=html;if(activeTab==='cahier')ChapterFold.styleTitles(app);app.querySelectorAll('[data-rem-filter]').forEach(s=>s.addEventListener('change',()=>{remFilters[s.dataset.remFilter]=s.value;render();const next=app.querySelector('[data-rem-filter="'+s.dataset.remFilter+'"]');next?.focus({preventScroll:true});}));app.querySelectorAll('[data-rem-start]').forEach(b=>b.addEventListener('click',()=>startRem(b.dataset.remStart)));$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+ else if(activeTab==='entrainement'||activeTab==='cahier')html+=notebookPage(activeTab==='entrainement');
+ else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
+ app.innerHTML=html;if(activeTab==='cahier')ChapterFold.styleTitles(app);if(activeTab==='entrainement')fillExercises();$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{
