@@ -860,7 +860,7 @@ function pdfButton(url, label) {
 function start(){
   if(!classe){
     label.textContent="Accès par QR code";
-    content.innerHTML=`<section class="welcome-card" style="max-width:640px;margin:6vh auto;padding:30px"><span class="eyebrow">Cahier numérique de SVT</span><h2>Bienvenue !</h2><p>Tu as un code personnel ? Ouvre ton espace pour retrouver ton cahier, tes résultats et tes activités.</p><a href="eleve.html?v=comptes1" style="display:inline-block;background:#195443;color:white;padding:10px 16px;border-radius:20px;font-weight:800;text-decoration:none">Mon espace personnel →</a>
+    content.innerHTML=`<section class="welcome-card" style="max-width:640px;margin:6vh auto;padding:30px"><span class="eyebrow">Cahier numérique de SVT</span><h2>Bienvenue !</h2><p>Tu as un code personnel ? Ouvre ton espace pour retrouver ton cahier, tes résultats et tes activités.</p><a href="eleve.html?v=chapitres3" style="display:inline-block;background:#195443;color:white;padding:10px 16px;border-radius:20px;font-weight:800;text-decoration:none">Mon espace personnel →</a>
       <p class="muted">Pour consulter uniquement le cahier de ta classe, utilise le lien ou le QR code de classe fourni par ton professeur.</p>
     </section>`;
     return;
@@ -953,7 +953,7 @@ async function home(){
 
     const inner=`<section class="welcome-card">
       <p class="eyebrow">BIENVENUE${classe?` · CLASSE ${esc(classe)}`:''}</p>
-      <h2>Ton cahier numérique de SVT</h2><p><a href="eleve.html?v=comptes1" style="display:inline-block;background:#195443;color:white;padding:10px 16px;border-radius:20px;font-weight:800;text-decoration:none">Mon espace personnel →</a></p>
+      <h2>Ton cahier numérique de SVT</h2><p><a href="eleve.html?v=chapitres3" style="display:inline-block;background:#195443;color:white;padding:10px 16px;border-radius:20px;font-weight:800;text-decoration:none">Mon espace personnel →</a></p>
       ${classe==='6e3'?'<p><a href="methodes.html" style="display:inline-block;background:#14685d;color:white;padding:10px 16px;border-radius:12px;font-weight:700">Ancien accès Luméon · Code de vie de classe</a></p>':''}
       <p>Retrouve ici tes chapitres, les activités réalisées en classe, les documents et les outils pour réviser.</p>
       <p class="student-slogan">La curiosité pour boussole, la nature pour inspiration, la connaissance pour horizon.</p>
