@@ -1,0 +1,74 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Activités numériques · SVT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153e37;background:#f4f6f1;font:16px/1.5 Nunito,system-ui,sans-serif}main,header>div{max-width:1080px;padding:20px;margin:auto}header{background:#123d37;color:white}header a{color:white}header>div,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}h1{font-size:clamp(28px,5vw,41px);letter-spacing:-.04em;margin:10px 0 18px}h2,h3,p{margin:0 0 10px}small,.muted{color:#536961;font-size:14px}article,section{background:white;border:1px solid #d6e1d8;padding:22px;border-radius:16px;margin:12px 0}article{background:#e2eee7;border:none}button,select,input,.btn{font:inherit;padding:10px 15px;border:1px solid #b4cbc2;background:white;color:#163f38;border-radius:10px;cursor:pointer;font-weight:600;max-width:100%}.btn{display:inline-block;text-decoration:none}.dark,button[aria-pressed=true]{background:#12644f;color:white;border-color:#12644f}button:hover,.btn:hover{box-shadow:0 0 0 3px #95c7ac66}button:disabled{opacity:.55;cursor:wait}.warn{color:#97391e;background:#fff2e5;border-color:#ebceb4}.badge{display:inline-block;background:#e8f4ec;padding:4px 10px;border-radius:8px;font-size:14px}.off{color:#774425;background:#ffedd9}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stats button{padding:10px 4px;font-size:14px}.stats b{font-size:25px;display:block}details{border-top:1px solid #dce5df;padding:14px 0}summary{cursor:pointer;font-weight:bold}summary span{margin-left:10px;font-weight:500}.copy{padding:15px;background:#f4f7f5;border-radius:10px;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}dt{font-weight:bold}dd{margin:0 0 12px}.left{justify-content:flex-start}.person{padding:14px 0;border-top:1px solid #dce5df}#status{margin-top:12px}a{font-weight:bold}.foot{padding:6px}progress{accent-color:#14765d;width:100%}
+@media(max-width:600px){main{padding:12px}article,section{padding:15px}.stats button{font-size:12px}.row{gap:9px}summary span{display:block;width:fit-content;margin:6px 0}h2{font-size:20px}}
+</style></head><body><header><div><strong>SVT &nbsp; / &nbsp; Espace professeur</strong><a href="prof.html">← Tableau de bord</a></div></header>
+<main><h1>Activités numériques</h1>
+<div class="row left"><label for="activity">Activité</label><select id="activity"><option value="medilab">MÉDILAB · La blessure de Lucas</option><option value="lumeon">Le Luméon · Méthodes</option></select></div>
+<article><div class="row"><div><h2 id="title"></h2><p id="subtitle"></p></div><a id="preview" class="btn dark" target="_blank" rel="noopener">Prévisualiser ↗</a></div><small>L’aperçu s’ouvre dans un nouvel onglet. Aucun code élève, aucune réponse enregistrée.</small></article>
+<section><div class="row"><div class="row left" id="classes"></div><button id="refresh">Actualiser</button></div><div id="status" role="status"></div><div id="access"></div></section>
+<section id="panel" hidden><div class="row"><h2>Suivi des élèves</h2><small id="count"></small></div><div class="stats" id="stats"></div><div class="row"><input type="search" aria-label="Rechercher un élève" id="search" placeholder="Rechercher un élève"><button id="all">Tous les élèves</button></div><p class="muted" style="margin:14px 0">Ouvre une ligne pour lire les réponses. Les brouillons correspondent à la dernière sauvegarde.</p><div id="rows"></div></section><p class="muted foot">L’accès se règle séparément pour chaque classe. Fermer une activité bloque son ouverture et les nouvelles sauvegardes. Les copies déjà enregistrées restent consultables.</p></main>
+<script src="config.js"></script><script src="session-prof.js?v=1"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});
+const $=id=>document.getElementById(id), fn=SUPABASE_URL+'/functions/v1/student-accounts';
+async function invoke(action,body={}){
+ const {data:{session}}=await sb.auth.getSession(); if(!session)throw Error('Session professeur absente ou expirée. Reconnecte-toi dans prof.html.');
+ const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...body})});
+ const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Erreur serveur');return j;
+}
+
+const config={
+ medilab:{title:'La blessure de Lucas',sub:'3ᵉ · Immunité · 60 min · Microscope réel ou virtuel',classes:['3e2','3e3'],file:'Medilab_3e.html'},
+ lumeon:{title:'Le Luméon',sub:'6ᵉ · Laboratoire des méthodes',classes:['6e3'],file:'lumeon-compte.html'}
+}
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const states=['Non commencé','En cours','Terminé'],stage=s=>!s.runs.length?0:s.runs[0].score==null?1:2
+let id,classe,students=[],filter=-1,epoch=0,enabled=false
+function choose(){
+ id=$('activity').value;const c=config[id]
+ $('title').textContent=c.title;$('subtitle').textContent=c.sub;$('preview').href=c.file+'?apercu=1'
+ load(c.classes[0])
+}
+async function load(c){
+ const request=++epoch;classe=c;students=[];filter=-1;$('search').value='';$('panel').hidden=true;$('rows').replaceChildren();$('access').replaceChildren()
+ $('classes').innerHTML=config[id].classes.map(k=>'<button aria-pressed="'+(classe===k)+'">'+k+'</button>').join('')
+ $('status').textContent='Chargement de la classe…'
+ try{
+ const r=await invoke('activity-review',{activity:id,classe})
+ if(request!==epoch)return
+ students=r.students;enabled=r.enabled;$('panel').hidden=false;$('status').textContent='';access();draw()
+ }catch(e){if(request===epoch)$('status').textContent=e.message+' L’aperçu reste accessible ci-dessus.'}
+}
+function access(){
+ $('access').innerHTML='<div class="row"><b class="badge '+(enabled?'':'off')+'">'+(enabled?'Ouverte':'Fermée')+' pour les '+classe+'</b><button id="toggle" class="'+(enabled?'warn':'dark')+'">'+(enabled?'Désactiver':'Activer')+' pour les '+classe+'</button></div>'
+ $('toggle').onclick=async()=>{
+ if(enabled&&!confirm('Fermer cette activité pour les '+classe+' ? Les élèves ne pourront plus enregistrer leur travail tant qu’elle sera fermée. Les copies existantes seront conservées.'))return
+ const controls=[...document.querySelectorAll('#toggle,#classes button,#activity,#refresh')];controls.forEach(b=>b.disabled=true)
+ try{const r=await invoke('activity-access',{activity:id,classe,enabled:!enabled});enabled=r.enabled;access();$('status').textContent='Accès mis à jour. Les élèves doivent actualiser leur accueil.'}
+ catch(e){$('status').textContent='Modification non confirmée. '+e.message+' Actualise pour vérifier.'}
+ finally{controls.forEach(b=>b.disabled=false)}
+ }
+}
+function copy(r){
+ const x=r.state||{},data=x.data||{},date=esc(new Date(r.updated_at).toLocaleString('fr-FR')),lab=id==='medilab'
+ const lines=lab?[['Hypothèse',x.hyp],['Observation',x.mode==='réel'?x.real:(x.hits||[]).length+' / 2 lames simulées'],['Analyse sanguine',x.role],['Réaction inflammatoire',x.why],['Phagocytose',x.pus],['Conclusion',x.end]]:[...Array.from({length:7},(_,i)=>['Question '+(i+1),data['q'+i]]),['Réflexion',data.reflection],['Écart',data.gap],['Plan de travail',data.plan]]
+ const meta=lab?'Microscope '+esc(x.mode)+' · '+Number(x.max)+' / 6 étapes<br>Aides ouvertes : '+((x.tips||[]).map(i=>['Dossier','Microbiologie','Hématologie','Inflammation','Phagocytose','Rapport'][i]).join(', ')||'aucune')+' · Vérifications à reprendre : '+Object.values(x.errors||{}).reduce((a,v)=>a+Number(v),0):'Essai '+Number(r.attempt)+' · Méthode '+(Number(x.m)+1)+' · '+(r.score===null?'Étape '+Number(x.step):Number(r.score)+' / 20')
+ return '<div class="copy"><small>'+date+'</small><p>'+meta+'</p><dl>'+lines.map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v||'—')+'</dd>').join('')+'</dl></div>'
+}
+function draw(){
+ const n=states.map((_,i)=>students.filter(s=>stage(s)===i).length)
+ $('stats').innerHTML=states.map((v,i)=>'<button data-state="'+i+'" aria-pressed="'+(filter===i)+'"><b>'+n[i]+'</b>'+v+'</button>').join('')
+ const q=$('search').value.trim().toLowerCase(),list=students.filter(s=>(filter===-1||stage(s)===filter)&&(s.prenom+' '+s.nom+' '+s.prenom).toLowerCase().includes(q))
+ $('count').textContent=list.length+' / '+students.length+' élèves'
+ $('rows').innerHTML=list.map(s=>{
+ const title=esc(s.prenom+' '+s.nom)+' <span class="badge">'+states[stage(s)]+'</span>'
+ return s.runs.length?'<details><summary>'+title+'</summary>'+s.runs.map(copy).join('')+'</details>':'<div class="person">'+title+'</div>'
+ }).join('')||'<p>Aucun élève pour ce filtre.</p>'
+}
+$('activity').onchange=choose;$('classes').onclick=e=>{if(e.target.tagName==='BUTTON')load(e.target.textContent)}
+$('refresh').onclick=()=>load(classe);$('all').onclick=()=>{filter=-1;$('search').value='';draw()};$('search').oninput=draw
+$('stats').onclick=e=>{const btn=e.target.closest('button');if(btn){filter=+btn.dataset.state;draw()}}
+choose()
+addEventListener('pagehide',()=>{document.body.replaceChildren()});addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+</script></body></html>

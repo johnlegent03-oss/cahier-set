@@ -194,6 +194,12 @@ Deno.serve(async (req) => {
     const accounts=()=>admin.from("svt_accounts");
     const sessions=()=>admin.from("svt_sessions");
     const runs=()=>admin.from("svt_activity_runs");
+    const assignedTo=(c:string)=>c==="6e3"?"lumeon":["3e2","3e3"].includes(c)?"medilab":null;
+    const available=async(c:string,a:string)=>{
+      if(assignedTo(c)!==a)return false;
+      const setting=await db(admin.from("svt_activity_settings").select("enabled").eq("classe",c).eq("activity",a).maybeSingle());
+      return setting?.enabled!==false;
+    };
     const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     if(action==="login"){
       const ip=req.headers.get("cf-connecting-ip")||req.headers.get("x-forwarded-for")?.split(",").pop()?.trim()||"shared";
@@ -220,8 +226,8 @@ Deno.serve(async (req) => {
         const docs=await classDocuments(data.cahier);
         const states=docs.length?await db(runs().select("activity,state").eq("student_id",id).like("activity","html:%").eq("attempt",1)):[];
         const documents=docs.map(d=>({...d,status:states.find((x:any)=>x.activity===d.key)?.state?.status||"new"}));
-        const medilab=["3e2","3e3"].includes(data.student.classe)?await db(runs().select("attempt,score").eq("student_id",id).eq("activity","medilab").order("attempt",{ascending:false}).limit(1)):null;
-        return ok({data:{...data,documents,medilab,runs:data.student.classe==="6e3"?await db(mine()):null}});
+        const medilab=await available(data.student.classe,"medilab")?await db(runs().select("attempt,score").eq("student_id",id).eq("activity","medilab").order("attempt",{ascending:false}).limit(1)):null;
+        return ok({data:{...data,documents,medilab,runs:await available(data.student.classe,"lumeon")?await db(runs().select("attempt,revision,state,score").eq("student_id",id).eq("activity","lumeon").order("attempt",{ascending:false})):null}});
       }
       if(action==="document-status"){
         if(!["started","done"].includes(body.status)||!/^html:[0-9a-f]{64}$/.test(body.key))return json({error:"Statut invalide."},400);
@@ -233,7 +239,7 @@ Deno.serve(async (req) => {
         return ok();
       }
       const st=await db(admin.from("Eleves").select("classe").eq("id",id).single());
-      if((activity==="medilab"?!["3e2","3e3"].includes(st.classe):st.classe!=="6e3")||body.activity!==activity)return json({error:"Activité non attribuée."},403);
+      if(body.activity!==activity||!await available(st.classe,activity))return json({error:"Cette activité est fermée pour ta classe. Les réponses déjà enregistrées sont conservées."},403);
       const last=(await db(mine().limit(1)))[0];
       if(action==="load")return ok({last,seed:parseInt(id.slice(0,4),16)%6});
       const {state,attempt,revision}=body;
@@ -271,6 +277,18 @@ Deno.serve(async (req) => {
     const students=await db(admin.from("Eleves").select("id,nom,prenom,classe").eq("classe",classe).order("nom").order("prenom"));
     const ids=students.map((s:any)=>s.id);
     if(!ids.length)return json({error:"Classe introuvable."},400);
+    if(action==="activity-access"||action==="activity-review"){
+      const assigned=assignedTo(classe);
+      if(!assigned||assigned!==body.activity)return json({error:"Activité non attribuée à cette classe."},400);
+      if(action==="activity-access"){
+        if(typeof body.enabled!=="boolean")return json({error:"État invalide."},400);
+        await db(admin.from("svt_activity_settings").upsert({classe,activity:assigned,enabled:body.enabled,updated_at:new Date().toISOString()},{onConflict:"classe,activity"}));
+        return ok({enabled:body.enabled});
+      }
+      const enabled=await available(classe,assigned);
+      const results=await db(runs().select("student_id,attempt,score,state,updated_at").eq("activity",assigned).in("student_id",ids).order("attempt",{ascending:false}));
+      return ok({enabled,students:students.map((s:any)=>({nom:s.nom,prenom:s.prenom,runs:results.filter((r:any)=>r.student_id===s.id).map(({student_id,...rest}:any)=>rest)}))});
+    }
     if(action==="list"){
       const active=await db(accounts().select("student_id").in("student_id",ids));
       const assigned=classe==="6e3"?"lumeon":["3e2","3e3"].includes(classe)?"medilab":null;
