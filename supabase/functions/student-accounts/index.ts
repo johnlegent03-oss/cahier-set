@@ -146,6 +146,35 @@ async function studentAccess(record:{student_id:string}){
   };
 }
 
+// Seules les pièces HTML des activités du cahier publié de la classe sont proposées.
+async function classDocuments(raw:any) {
+  if(typeof raw==="string"){try{raw=JSON.parse(raw)}catch{return []}}
+  const chapters=Array.isArray(raw)?raw:raw?.chapitres;
+  if(!Array.isArray(chapters))return [];
+  const docs=new Map();
+  let chapter=0;
+  for(const ch of chapters){
+    if(!ch||ch.archive===true)continue;
+    chapter++;
+    const lessons=ch.seances||ch.sessions;
+    if(!Array.isArray(lessons))continue;
+    for(const [index,s] of lessons.entries()){
+      if(!s)continue;
+      const files=Array.isArray(s.activites)?s.activites.map((e:any)=>e?.pdf||e?.pdfUrl||e?.document):[];
+      files.push(s.pdfActivite||s.pdf_activite||s.activityPdf||s.pdf||s.document);
+      for(const src of files){
+        if(typeof src!=="string"||!src.trim())continue;
+        let u:URL;
+        try{u=new URL(src)}catch{continue}
+        if(u.origin!==new URL(url).origin||u.username||u.password||!/^\/storage\/v1\/object\/public\/documents\/.+\.html?$/i.test(u.pathname))continue;
+        const key="html:"+await sha256(u.pathname);
+        if(!docs.has(key))docs.set(key,{key,src:u.href,chapter,lesson:index+1});
+      }
+    }
+  }
+  return [...docs.values()];
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: cors });
@@ -178,7 +207,7 @@ Deno.serve(async (req) => {
       await db(sessions().upsert({student_id:a.student_id,digest:await sha256(token),code_version:hash,expires:new Date(Date.now()+90*60000).toISOString()},{onConflict:"student_id"}));
       return ok({token});
     }
-    if(["logout","portal","load","save"].includes(action)){
+    if(["logout","portal","load","save","document-status"].includes(action)){
       const digest=await sha256(String(body.token||""));
       if(action==="logout"){await db(sessions().delete().eq("digest",digest));return ok()}
       const session=await db(sessions().select("student_id,code_version,svt_accounts(code_hash)").eq("digest",digest).gt("expires",new Date().toISOString()).maybeSingle());
@@ -188,7 +217,19 @@ Deno.serve(async (req) => {
       const mine=()=>runs().select("attempt,revision,state,score").eq("student_id",id).eq("activity",activity).order("attempt",{ascending:false});
       if(action==="portal"){
         const data=await studentAccess(session);
-        return ok({data:{...data,runs:data.student.classe==="6e3"?await db(mine()):null}});
+        const docs=await classDocuments(data.cahier);
+        const states=docs.length?await db(runs().select("activity,state").eq("student_id",id).like("activity","html:%").eq("attempt",1)):[];
+        const documents=docs.map(d=>({...d,status:states.find((x:any)=>x.activity===d.key)?.state?.status||"new"}));
+        return ok({data:{...data,documents,runs:data.student.classe==="6e3"?await db(mine()):null}});
+      }
+      if(action==="document-status"){
+        if(!["started","done"].includes(body.status)||!/^html:[0-9a-f]{64}$/.test(body.key))return json({error:"Statut invalide."},400);
+        const student=await db(admin.from("Eleves").select("classe").eq("id",id).single());
+        const notebook=await db(admin.from("Cahier").select("contenu").eq("classe",student.classe).order("created_at",{ascending:false}).limit(1).maybeSingle());
+        const docs=await classDocuments(notebook?.contenu);
+        if(!docs.some(d=>d.key===body.key))return json({error:"Activité non attribuée."},403);
+        await db(runs().upsert({student_id:id,activity:body.key,attempt:1,state:{status:body.status},updated_at:new Date().toISOString()},{onConflict:"student_id,activity,attempt"}));
+        return ok();
       }
       const st=await db(admin.from("Eleves").select("classe").eq("id",id).single());
       if(st.classe!=="6e3"||body.activity!==activity)return json({error:"Activité non attribuée."},403);

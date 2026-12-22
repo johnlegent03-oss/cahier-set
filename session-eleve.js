@@ -6,14 +6,14 @@ window.SVTCompte=(()=>{
   const res=await fetch(SUPABASE_URL+'/functions/v1/student-accounts',{method:'POST',headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({...params,action,token}),keepalive:action==='logout'});
   const j=await res.json();
   if(!res.ok||!j.ok){
-   if(res.status===401&&action!=='login'&&token===get()){sessionStorage.removeItem(key);location.replace('eleve.html?v=chapitres3')}
+   if(res.status===401&&action!=='login'&&token===get()){sessionStorage.removeItem(key);location.replace('eleve.html?v=priorites4')}
    throw Error(j.error||'Connexion impossible.');
   }
   return j;
  }
  function exit(){
   call('logout').catch(()=>{});sessionStorage.removeItem(key);
-  document.body.replaceChildren();location.replace('eleve.html?v=chapitres3');
+  document.body.replaceChildren();location.replace('eleve.html?v=priorites4');
  }
  function touch(){
   if(!get())return;

@@ -43,8 +43,18 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 .tabs button{cursor:pointer}.tabs button:hover,.chapter-actions button:hover{box-shadow:inset 0 0 0 2px #77a386}
 @media(min-width:650px){nav.tabs{position:sticky;top:0;z-index:20;background:#fffef9}}
 @media(max-width:420px){nav.tabs{padding-inline:1px}nav.tabs button{font-size:clamp(9px,2.77vw,12px);padding-inline:0}}
+.dash-head,.legend,.timeline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dash-head{justify-content:space-between;margin:6px 0}.dash-head h2{margin:0}.dash-head strong,.progress-head strong{overflow-wrap:anywhere;min-width:0}
+.progress-head{flex-wrap:wrap}.mark{font-size:13px;font-weight:800;padding:5px 9px;border-radius:8px}
+.mark:not(.TBM,.MF,.MS,.MI){background:#edf1ea;color:#365339}
+.pill.TBM,.mark.TBM{background:#176441;color:white}.pill.MS,.mark.MS{background:#c9e8a7;color:#264e21}
+.pill.MF,.mark.MF{background:#ffdfaa;color:#744000}.pill.MI,.mark.MI{background:#fbd8d4;color:#952f25}
+.legend,.timeline{margin:14px 0 10px}.timeline .mark:last-child{outline:2px solid #264635;outline-offset:2px}
+#activities .resource{display:inline-block;background:#205641;color:white;padding:9px 14px;border-radius:9px;margin:6px 0;text-decoration:none}
+#activities summary{cursor:pointer;margin-top:8px}
+@media(max-width:520px){.timeline{gap:4px}.timeline .mark{padding:4px;font-size:12px}.timeline span[aria-hidden]{font-size:10px}}
 </style></head><body>
-<header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Cahier, exercices et évaluations par chapitre</p></div></div></header>
+<header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mes chapitres · Mes activités · Mes progrès</p></div></div></header>
 <nav class="tabs hidden" id="tabs" aria-label="Navigation">
 <button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Exercices</button>
 </nav>
@@ -52,10 +62,10 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 
 <link rel="stylesheet" href="chapter-fold.css?v=2">
 <link rel="stylesheet" href="cahier-charte.css?v=3">
-<script src="config.js"></script><script src="session-eleve.js?v=chapitres3"></script>
+<script src="config.js"></script><script src="session-eleve.js?v=priorites4"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
 <script src="entrainement/catalogue.js?v=20261216-dig1"></script>
-<script src="entrainement/banque.js?v=20261222-portal2"></script>
+<script src="entrainement/banque.js?v=priorites4"></script>
 <script src="carnet.js?v=20261215-5e2a"></script>
 <script src="chapter-fold.js?v=20261215-5e2a"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
@@ -73,8 +83,8 @@ function chapterHtml(ch,index){
  const sessions=Array.isArray(ch.seances)?ch.seances:(ch.sessions||[]);
  sessions.forEach((s,i)=>{out+='<div class="lesson"><h3 class="cahier-portal-session">'+ChapterFold.titleText(cleanRich(s.titre||s.title||('Séance '+(i+1))))+'</h3>';
   if(s.problematique||s.probleme||s.problem)out+='<div class="cahier-portal-question"><strong>Problème de la séance :</strong><div class="rich-output">'+ChapterFold.roleHtml(cleanRich(s.problematique||s.probleme||s.problem))+'</div></div>';
-  const entries=[['Activité',s.activites||null,s.activite||s.activity,s.pdfActivite||s.pdf_activite||s.pdf],['Correction',s.corrections||null,s.correction,s.pdfCorrection||s.pdf_correction],['Bilan',s.bilans||null,s.bilan,'']];
-  entries.forEach(([label,list,legacy,pdf])=>{const kind=label==='Activité'?'activity':label==='Bilan'?'bilan':'correction';const entry=value=>'<div class="rich cahier-portal-'+kind+'"><strong>'+label+'</strong><div class="rich-output">'+cleanRich(value)+'</div></div>';if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte||e.text||e.contenu||e.html)out+=entry(e.texte||e.text||e.contenu||e.html);if(e.pdf)out+='<a class="resource" href="'+esc(e.pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});}else if(legacy)out+=entry(legacy);if(pdf)out+='<a class="resource" href="'+esc(pdf)+'" target="_blank" rel="noopener">📄 '+label+' (PDF)</a>';});
+  const entries=[['Activité',s.activites||null,s.activite||s.activity,s.pdfActivite||s.pdf_activite||s.activityPdf||s.pdf||s.document],['Correction',s.corrections||null,s.correction,s.pdfCorrection||s.pdf_correction],['Bilan',s.bilans||null,s.bilan,'']];
+  entries.forEach(([label,list,legacy,pdf])=>{const kind=label==='Activité'?'activity':label==='Bilan'?'bilan':'correction';const entry=value=>'<div class="rich cahier-portal-'+kind+'"><strong>'+label+'</strong><div class="rich-output">'+cleanRich(value)+'</div></div>';if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte||e.text||e.contenu||e.html)out+=entry(e.texte||e.text||e.contenu||e.html);const file=e.pdf||e.pdfUrl||e.document;if(file)out+=lessonFile(file,label);});}else if(legacy)out+=entry(legacy);if(pdf)out+=lessonFile(pdf,label);});
   out+='</div>';});
  if(ch.memo)out+='<div class="lesson"><h3>Fiche de mémorisation</h3><div class="rich">'+cleanRich(ch.memo)+'</div></div>';
  if(ch.memoPdf)out+='<a class="resource" href="'+esc(ch.memoPdf)+'" target="_blank" rel="noopener">📄 Fiche de mémorisation PDF</a>';
@@ -114,7 +124,7 @@ function progressionData(corrections){
  for(const c of (Array.isArray(corrections)?corrections:[])){
   for(const g of criteriaFromCorrection(c)){
    if(!groups.has(g.name))groups.set(g.name,[]);
-   groups.get(g.name).push({...g,date:c.created_at||'',title:c.evaluation?.titre||'Évaluation'});
+   groups.get(g.name).push({...g,chapter:chapterOf(c.evaluation||{}),date:c.created_at||'',title:c.evaluation?.titre||'Évaluation'});
   }
  }
  return [...groups].map(([name,items])=>{
@@ -231,17 +241,48 @@ const pill=code=>'<span class="pill '+esc(code)+'">'+esc(levelNames[code]||code)
 function goTab(name){activeTab=name;render();window.scrollTo({top:0,behavior:'smooth'});}
 function trendText(x){return x.trend===null?'Évolution à confirmer':x.trend>0?'↑ En progrès depuis la précédente évaluation':x.trend<0?'À consolider depuis la précédente évaluation':'→ Niveau stable';}
 function progressRow(x,full){
- return '<article class="progress-row"><div class="progress-head"><strong>'+esc(x.name)+'</strong>'+pill(x.latest.directLevel)+'</div><p class="trend">'+esc(trendText(x))+'</p><p class="muted history">'+x.items.length+' évaluation(s) renseignée(s) · Dernière : '+esc(x.latest.title)+'</p>'+
+ return '<article class="progress-row"><div class="progress-head"><strong>'+esc(x.name)+'</strong>'+pill(x.latest.directLevel)+'</div>'+evolution(x)+'<p class="muted history">'+x.items.length+' évaluation(s) renseignée(s) · Dernière : '+esc(x.latest.title)+'</p>'+
  (full?'<details><summary>Voir mon historique et les points à retravailler</summary>'+x.items.map(i=>'<div class="criterion"><span>'+esc(i.title)+(i.date?' · '+esc(new Date(i.date).toLocaleDateString('fr-FR')):'')+'</span>'+pill(i.directLevel)+'</div>').join('')+(x.missed.length?'<h3>Indicateurs à retravailler (dernière évaluation)</h3><ul class="detail-list">'+x.missed.map(d=>'<li>'+esc(d.label)+(d.question?' <small>(question '+esc(d.question)+')</small>':'')+'</li>').join('')+'</ul>':'<p class="muted">Pas de détail exploitable sur les indicateurs non réussis.</p>')+'</details>':'')+'</article>';
 }
+function evolution(x){
+ const recent=x.items.slice(0,6).reverse();
+ const steps=recent.map(i=>'<span class="mark '+i.directLevel+'" title="'+esc(i.title)+'">'+i.directLevel+'</span>').join('<span aria-hidden="true">→</span>');
+ const change=x.trend===null?(x.items.length===1?'Première mesure':'Évolution à confirmer'):x.trend>0?'↗ En progrès':x.trend<0?'↘ À consolider':'→ Niveau stable';
+ return '<div class="timeline" aria-label="Du plus ancien au plus récent">'+steps+'</div><small>'+change+'</small>';
+}
+function weakSkills(all){
+ return all.filter(x=>['MI','MF'].includes(x.latest.directLevel)).sort((a,b)=>a.latest.value-b.latest.value||String(b.latest.date).localeCompare(String(a.latest.date)));
+}
 function homeProgress(){
- const all=progressionData(portal.corrections),strong=all.filter(x=>x.mean>=2.5&&x.latest.value>=2.5).sort((a,b)=>b.mean-a.mean),weak=all.filter(x=>x.latest.value<2.5).sort((a,b)=>a.mean-b.mean);
- return '<section class="panel"><h2>Mon carnet de progression</h2><p>Découvre tes réussites, repère ce que tu dois retravailler et prépare ton prochain entraînement.</p><p class="muted">Les niveaux proviennent de tes grilles corrigées. Les entraînements ne changent pas tes notes.</p></section>'+
- (!all.length?'<section class="panel"><h2>Mes progrès</h2><p>Ils apparaîtront lorsque des grilles compatibles auront été corrigées.</p></section>':'<section class="panel"><h2>🌟 Mes points forts</h2>'+(strong.length?strong.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Continue à t’entraîner pour consolider tes premières réussites.</p>')+'</section><section class="panel"><h2>🎯 Mes priorités</h2>'+(weak.length?weak.slice(0,3).map(x=>progressRow(x,false)).join(''):'<p>Pas de difficulté prioritaire détectée dans tes dernières grilles renseignées.</p>')+'<button class="action" onclick="goTab(\'entrainement\')">Voir mes exercices</button><button class="link" onclick="goTab(\'competences\')">Voir tous mes progrès →</button></section>');
+ const all=progressionData(portal.corrections),weak=weakSkills(all);
+ return '<section class="panel"><div class="dash-head"><h2>Mes priorités</h2><button class="link" data-open="competences">Mes progrès →</button></div>'+
+ (!all.length?'<p>Tes premières grilles corrigées te permettront de repérer les compétences à travailler.</p>':!weak.length?'<p>Bravo ! Pour chaque compétence évaluée, ton dernier niveau est satisfaisant ou très bon.</p>':
+ '<p class="muted">D’après ta dernière grille pour chaque compétence. Ces entraînements ne changent pas tes notes.</p>'+
+ weak.map((x,i)=>'<div class="progress-row"><div class="progress-head"><strong>'+esc(x.name)+'</strong>'+pill(x.latest.directLevel)+'</div><p class="muted">'+(x.latest.chapter?'Chapitre '+x.latest.chapter+' · ':'')+esc(x.latest.title)+'</p>'+(x.missed.length?'<p>À revoir · '+esc(x.missed[0].label)+'</p>':'')+'<div id="target-'+i+'">Recherche dans la banque…</div></div>').join(''))+'</section>';
+}
+async function fillPriorities(){
+ const list=weakSkills(progressionData(portal.corrections));
+ if(!list.length)return;
+ const chapters=chaptersForStudent();
+ await Promise.all(list.map(async(x,i)=>{
+  const box=$('target-'+i);if(!box)return;
+  const item=chapters.find(y=>y.n===x.latest.chapter);
+  const none='Aucun exercice associé dans ce chapitre pour le moment.';
+  if(!item){box.textContent='Pas de chapitre associé à cette correction.';return}
+  const skills=ChapterFold.normalize(item.ch.competences).filter(s=>Entrainement.sameSkill(s.nom,x.name));
+  if(!skills.length){box.textContent=none;return}
+  try{
+   const groups=await Entrainement.forChapter(portal.student.classe,item.title,item.n,skills);
+   if(!box.isConnected)return;
+   if(!groups.length){box.textContent=none;return}
+   box.innerHTML='<details class="skill-set"><summary>Je m’entraîne ('+groups.reduce((n,g)=>n+g.count,0)+')</summary><div class="carnet"><div data-training="chapter">'+groups.map(g=>g.cards).join('')+'</div></div></details>';
+  }catch{box.innerHTML='Banque indisponible. <button class="link" onclick="fillPriorities()">Réessayer</button>'}
+ }));
 }
 function progressHtml(){
- const all=progressionData(portal.corrections);
- return '<section class="panel"><h2>Mes progrès en compétences</h2><p>Compare tes résultats d’une évaluation à l’autre. Le niveau affiché est celui de ta dernière évaluation renseignée pour cette compétence.</p><p class="muted">Une seule évaluation ne suffit pas à mesurer une évolution.</p></section>'+(all.length?all.map(x=>'<section class="panel">'+progressRow(x,true)+'</section>').join(''):'<section class="panel">Aucune donnée compatible pour le moment.</section>');
+ const all=progressionData(portal.corrections).sort((a,b)=>a.latest.value-b.latest.value);
+ return '<section class="panel"><h2>Mes progrès</h2><div class="legend">'+['MI','MF','MS','TBM'].map(k=>'<span class="mark '+k+'">'+k+' · '+esc(levelNames[k])+'</span>').join('')+'</div>'+
+ (all.length?'<p class="muted">Lis de gauche à droite les six derniers résultats au maximum. Le plus récent est encadré. Ouvre l’historique pour retrouver toutes tes évaluations.</p>'+all.map(x=>progressRow(x,true)).join(''):'<p>Tu retrouveras ici tes progrès après ta première grille corrigée.</p>')+'</section>';
 }
 function advice(criterion){
  const k=String(criterion).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -388,20 +429,65 @@ async function openAccount(){
 }
 function accountPanel(){
  if(!SVTCompte.get())return '';
- let html='<div style="text-align:right;margin:10px"><button onclick="SVTCompte.exit()" style="font:inherit;padding:8px 14px;border:1px solid;border-radius:10px;color:#754036;background:white;cursor:pointer">Me déconnecter</button></div>';
- if(activeTab==='accueil'&&portal.runs){
-  const last=portal.runs[0];
-  html+='<section class="panel"><h2>Mes activités</h2><h3>Le Luméon · Laboratoire des méthodes</h3><p>Essaie une méthode de mémorisation et compare tes résultats. Ce travail ne compte pas dans ta moyenne.</p><a style="display:inline-block;padding:12px 16px;background:#195443;color:white;border-radius:10px" href="lumeon-compte.html">'+(!last?'Commencer':last.score===null?'Reprendre mon travail':'Essayer une autre méthode')+' →</a>'+portal.runs.map(r=>'<p>Essai '+Number(r.attempt)+' · Méthode '+(Number(r.state.m)+1)+' · '+(r.score===null?'En cours':Number(r.score)+' / 20')+'</p>').join('')+'</section>';
+ return '<div style="text-align:right;margin:10px"><button onclick="SVTCompte.exit()" style="font:inherit;padding:8px 14px;border:1px solid;border-radius:10px;color:#754036;background:white;cursor:pointer">Me déconnecter</button></div>';
+}
+function docName(src){
+ let name=src.split(/[?#]/)[0].split('/').pop();
+ try{name=decodeURIComponent(name)}catch{}
+ return name.replace(/^\d{10,}-/,'').replace(/\.html?$/i,'').replace(/_v\d+$/i,'').replace(/[_-]+/g,' ').replace(/\s+\d+\s*$/,'').trim()||'Activité interactive';
+}
+function docLink(d,label){
+ return '<a class="resource" data-doc="'+esc(d.key)+'" target="_blank" rel="noopener noreferrer" href="activite-interactive.html?source='+encodeURIComponent(d.src)+'">'+esc(label)+' ↗</a>';
+}
+function lessonFile(src,label){
+ const d=portal.documents?.find(x=>x.src===src);
+ if(d)return docLink(d,'Ouvrir l’activité interactive');
+ try{const u=new URL(src,location.href);return /^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">📄 '+esc(label)+'</a>':''}catch{return ''}
+}
+function activityContent(){
+ const docs=portal.documents||[],last=portal.runs?.[0];
+ const completed=docs.filter(d=>d.status==='done').length+(last&&last.score!=null?1:0);
+ const total=docs.length+(portal.runs?1:0);
+ let html='<div class="dash-head"><h2>Mes activités</h2>'+(total?'<small>'+completed+' / '+total+' terminées</small>':'')+'</div>';
+ if(!total)return html+'<p class="muted">Aucune activité interactive attribuée pour le moment.</p>';
+ if(portal.runs){
+  const done=last&&last.score!=null;
+  const method=['Relecture','Surlignage','Fiche de révision','Carte mentale','Cartes mémoire','Feuille blanche'];
+  const stages=['Départ','Lecture','Méthode','Prévision','Test','Correction','Bilan','Fin'];
+  const step=Number(last?.state?.step)||0;
+  html+='<article class="progress-row"><div class="dash-head"><strong>Le Luméon · Laboratoire des méthodes</strong><span class="mark '+(done?'TBM':last?'MF':'')+'">'+(done?'Terminé':last?'En cours':'À faire')+'</span></div>'+
+   (last?'<p>'+esc(method[last.state.m]||'Méthode')+' · '+(done?Number(last.score)+' / 20':esc(stages[step])+' · étape '+step+' sur 7')+'</p>':'')+
+   '<a class="resource" href="lumeon-compte.html">'+(!last?'Commencer':done?'Essayer une autre méthode':'Reprendre mon travail')+' →</a>'+
+   (last?'<details><summary>Mes essais ('+portal.runs.length+')</summary>'+portal.runs.map(r=>'<p>Essai '+Number(r.attempt)+' · '+esc(method[r.state.m])+' · '+(r.score==null?'En cours':Number(r.score)+' / 20')+'</p>').join('')+'</details>':'')+'</article>';
+ }
+ if(docs.length)html+='<p class="muted">Pour les activités qui s’ouvrent dans un autre onglet, indique ici quand tu as terminé. Seul ton avancement est enregistré dans cet espace.</p>';
+ for(const d of docs){
+  const done=d.status==='done',started=d.status==='started';
+  html+='<article class="progress-row"><small>Chapitre '+Number(d.chapter)+' · Séance '+Number(d.lesson)+'</small><div class="dash-head"><strong>'+esc(docName(d.src))+'</strong><span class="mark '+(done?'TBM':started?'MF':'')+'">'+(done?'Terminée':started?'En cours':'À faire')+'</span></div>'+docLink(d,done?'Revoir':'Ouvrir')+' <button class="link" data-status-key="'+esc(d.key)+'">'+(done?'Remettre en cours':'J’ai terminé')+'</button></article>';
  }
  return html;
 }
+const pendingDocs=new Set();
+app.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-doc],[data-status-key]');if(!el)return;
+ const d=portal.documents?.find(x=>x.key===(el.dataset.doc||el.dataset.statusKey));
+ if(!d||pendingDocs.has(d.key)||(el.dataset.doc&&d.status!=='new'))return;
+ const status=el.dataset.doc||d.status==='done'?'started':'done';
+ pendingDocs.add(d.key);
+ const button=el.closest('article')?.querySelector('[data-status-key]');if(button)button.disabled=true;
+ try{
+  await SVTCompte.call('document-status',{key:d.key,status});d.status=status;
+  const box=$('activities');if(box)box.innerHTML=activityContent();
+ }catch{if(button)button.disabled=false;if(SVTCompte.get())alert('Avancement non enregistré. Réessaie depuis Mes activités.')}
+ finally{pendingDocs.delete(d.key)}
+});
 function render(){
  if(publicPractice){app.innerHTML=remediationRun?remRunHtml():'<section class="panel"><h2>Entraînement terminé</h2><p>Tu peux fermer cet onglet pour retourner à ton cahier.</p></section>';$('tabs').classList.add('hidden');return;}
  const s=portal.student;let html=accountPanel()+'<section class="welcome"><small>Mon espace personnel</small><h2>'+esc(s.prenom)+' '+esc(s.nom)+'</h2><span class="tag">'+esc(s.classe)+'</span></section>';
- if(activeTab==='accueil')html+=chapterHome()+homeProgress();
+ if(activeTab==='accueil')html+=chapterHome()+(SVTCompte.get()?'<section class="panel" id="activities">'+activityContent()+'</section>':'')+homeProgress();
  else if(activeTab==='entrainement'||activeTab==='cahier')html+=notebookPage(activeTab==='entrainement');
  else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
- app.innerHTML=html;if(activeTab==='cahier')ChapterFold.styleTitles(app);if(activeTab==='entrainement')fillExercises();$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+ app.innerHTML=html;if(activeTab==='accueil')fillPriorities();if(activeTab==='cahier')ChapterFold.styleTitles(app);if(activeTab==='entrainement')fillExercises();$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{

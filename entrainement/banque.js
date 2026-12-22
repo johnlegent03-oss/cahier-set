@@ -408,6 +408,6 @@ window.Entrainement=(()=>{
    return list.length?[{name:s.nom,count:list.length,cards:list.map(card).join('')}]:[]
   })
  }
- return {attach,open,plain,matches,supplements,writeButton,forChapter}
+ return {attach,open,plain,matches,supplements,writeButton,forChapter,sameSkill:(a,b)=>!!family(a)&&family(a)===family(b)}
 })()
 
