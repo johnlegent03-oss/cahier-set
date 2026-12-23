@@ -842,6 +842,28 @@ body.svt-identity #svt-site-nav{display:none!important}
 #scienceStudio #scForm>*{flex:none}
 #scienceStudio footer{margin:0}
 #scPreview svg text{font-family:Nunito,Arial,sans-serif}
+</style><style>#draftBox{height:auto;max-height:91dvh;width:min(670px,95vw);padding:20px;border:0;border-radius:16px;background:#fff;color:#254938;font:14px/1.5 Nunito,Arial,sans-serif}
+#draftBox::backdrop{background:#10241b70}
+#draftBox .drLine{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#draftBox h2{flex:1;margin:0;font:800 21px Nunito,Arial,sans-serif;color:#194637}
+#draftBox p,#draftBox small{color:#486054;font-size:12px}
+#draftBox button{font:600 13px Nunito,Arial,sans-serif;padding:7px 10px;border:1px solid #d5e0d9;background:#fff;color:#285342;border-radius:7px}
+#draftBox button:hover{background:#edf5ee}
+#draftBox button:disabled{opacity:.55}
+#draftBox #drSave{background:#216148;color:white}
+#drGauge{width:100%;height:9px;accent-color:#287154}
+#draftBox #drSearch{display:block;width:100%;padding:10px;margin:12px 0;border:1px solid #d5e0d9;background:#fff;color:#214533}
+#draftBox #drMsg{font-weight:700;color:#215a40}
+#drList{max-height:41vh;overflow:auto}
+#drList details{padding:10px;border:1px solid #d8e5da;border-radius:8px;margin-bottom:6px;overflow-wrap:anywhere}
+#drList summary{cursor:pointer;font-weight:700}
+#drList .drLine{padding:6px 0}
+#drList .drLine span{flex:1;font-size:12px;min-width:140px}
+#draftBox .drDelete{color:#90362c}
+#atelierRibbon #drOpen{background:#e8f2f5;color:#204e5e;font-weight:700}
+#atelierRibbon #drOpen[data-warn=true]{color:#8e331d;background:#ffeddc}
+#draftBox [hidden]{display:none!important}
+@media print{#draftBox{display:none!important}}
 </style></head><body><header class="app-header"><strong>❧ Atelier pédagogique SVT</strong><label class="project-meta">Fiche<input aria-label="Titre du projet" id="title" value="Portrait-robot des matériaux"/></label><label class="project-meta">Format<select aria-label="Orientation de la page" id="pageOrientation"><option value="portrait">Portrait</option><option value="landscape">Paysage</option></select></label><label class="project-meta project-kind">Type<select id="docType"><option value="activite">Activité</option><option value="germoir">Germoir</option><option value="exercice">Exercice</option><option value="evaluation">Évaluation</option><option value="bilan">Bilan</option><option value="correction">Correction</option></select></label><label class="graded-meta"><input id="graded" type="checkbox"/> Noté</label><span id="localStatus">Prêt</span></header>
 <details class="cloud"><summary>Cahier numérique et banque de documents <span id="userLabel"></span></summary><div class="cloudgrid cloud-auth" id="loginRow"><label>E-mail<input autocomplete="username" id="email" type="email"/></label><label>Mot de passe<input autocomplete="current-password" id="password" type="password"/></label><button onclick="login()">Se connecter</button><button onclick="initCloud()">Réessayer la connexion</button></div><div class="cloudgrid cloud-documents"><label>Documents enregistrés<select disabled="" id="bank"><option value="">Choisir un document</option></select></label><button disabled="" id="refreshBtn" onclick="refreshBank()">Actualiser</button><button disabled="" id="loadBtn" onclick="loadCloud()">Ouvrir</button><button disabled="" id="evalBtn" onclick="sendEvaluation()">Créer dans Évaluations</button><button disabled="" id="sessionBtn" onclick="addToSession()">Ajouter à ma séance</button></div></details><div class="cloud-context-row"><div class="cloudgrid cloud-context"><label>Classe<select disabled="" id="linkClass"><option value="">Sans classe</option></select></label><label>Chapitre<select disabled="" id="linkChapter"><option value="">Sans chapitre</option></select></label><label>Séance<select disabled="" id="linkSession"><option value="">Sans séance</option></select></label><button disabled="" id="logoutBtn" onclick="logout()">Déconnexion</button></div><p id="linkStatus" role="status">Initialisation…</p></div><section aria-label="Ruban des commandes" id="atelierRibbon"><div id="editions" aria-label="Versions de la fiche">
  <div role="group" aria-label="Version active" id="eTabs"><button id="bkOpen" title="Bibliothèque pédagogique et blocs personnels"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg>Blocs SVT</button>
@@ -850,7 +872,7 @@ body.svt-identity #svt-site-nav{display:none!important}
   <button data-version="4" onclick="changeEdition(4)">Aménagé</button>
   <button data-version="8" onclick="changeEdition(8)">ULIS</button>
  </div>
- <div id="eOps">
+ <div id="eOps"><button id="drOpen" title="Brouillons en ligne et historique">☁ Historique</button>
   <button id="eVisibility" onclick="openScope()" title="Choisir les versions où apparaît la sélection"></button>
   <button id="eAdapt" onclick="adaptHere()">Adapter ici</button>
   <button id="eAnswer" onclick="specialBlock('correction')" title="Ajouter une correction ou compléter la zone de réponse sélectionnée">＋ Correction</button>
@@ -867,7 +889,18 @@ body.svt-identity #svt-site-nav{display:none!important}
 <details class="insert-group"><summary>Encadrés et formes</summary><div class="buttons"><button onclick="insert('band')">Bandeau</button><button onclick="insert('number')">Pastille numérotée</button><button onclick="insert('box')">Rectangle / encadré</button><button onclick="insert('arrow')">Flèche</button><button onclick="insert('ellipse')">Ovale</button><button onclick="insert('triangle')">Triangle</button><button onclick="insert('star')">Étoile</button></div></details>
 <details class="insert-group"><summary>Tableaux et images</summary><div class="buttons"><button onclick="insert('table')">Insérer un tableau</button><button onclick="importOnVisiblePage()">Importer une image</button><button onclick="insert('logo')">Ajouter mon logo</button></div></details><details class="insert-group"><summary>Outils pédagogiques SVT</summary><div class="buttons"><button onclick="insert('question')">Question</button><button onclick="insert('instruction')">Consigne</button><button onclick="insert('material')">Matériel</button><button onclick="insert('protocol')">Protocole</button><button onclick="insert('result')">Résultat attendu</button><button onclick="insert('conclusion')">Conclusion</button><button onclick="insert('vocabulary')">Vignette vocabulaire</button><button onclick="insert('diagram')">Schéma à légender</button><button onclick="insert('correction')">Correction</button><button onclick="insert('rubric')">Barème</button></div></details>
 </div></div><div aria-labelledby="tabDocument" class="toolbar-panel" data-panel="document" hidden="True" id="panelDocument" role="tabpanel"><button onclick="startBlank()">＋ Nouvelle fiche</button><button onclick="$('open').click()">Ouvrir JSON</button><button onclick="exportFile()">Exporter JSON · 4 versions (professeur)</button><button onclick="restoreAtelierBackup()" type="button" title="Récupérer le brouillon conservé avant le dernier remplacement">Récupérer la copie de secours</button><button disabled="" id="saveBtn" onclick="saveCloud(false)">Enregistrer</button><button disabled="" id="saveCopyBtn" onclick="saveCloud(true)">Enregistrer une copie</button></div><div aria-labelledby="tabEdit" class="toolbar-panel" data-panel="edit" hidden="True" id="panelEdit" role="tabpanel"><button id="undoBtn" onclick="undo()" title="Annuler (Ctrl/Cmd + Z)">Annuler</button><button id="redoBtn" onclick="redo()" title="Rétablir (Ctrl/Cmd + Maj + Z)">Rétablir</button><span aria-live="polite" class="history-status" id="historyStatus">0</span></div><div aria-labelledby="tabView" class="toolbar-panel" data-panel="view" hidden="True" id="panelView" role="tabpanel"><button aria-pressed="false" id="gridBtn" onclick="toggleGrid()" type="button">Grille</button><button id="themeBtn" onclick="toggleTheme()" type="button">Sombre</button><button onclick="showHelp()" type="button">Aide</button></div></div></div></section>
-<div hidden="" id="atelierHome"><div class="home-card"><p class="home-kicker">Atelier pédagogique</p><h1 class="home-title">Créez votre fiche SVT</h1><p class="home-text">Composez une activité, un exercice ou un bilan : textes, images, encadrés, tableaux et compétences. Votre brouillon reste enregistré sur cet appareil et peut être envoyé dans votre cahier connecté.</p><div class="home-actions"><button class="home-action" onclick="startBlank()"><strong>Créer une nouvelle fiche</strong><span>Partir d’une page A4 vierge avec le logo SVT.</span></button><button class="home-action" onclick="closeHome()"><strong>Reprendre ma fiche</strong><span>Continuer le brouillon actuellement enregistré.</span></button><button class="home-action" onclick="startDemo()"><strong>Utiliser le modèle Herbier</strong><span>Ouvrir un exemple prêt à personnaliser.</span></button><button class="home-action" onclick="startOpen()"><strong>Ouvrir un fichier JSON</strong><span>Importer une fiche exportée depuis l’atelier.</span></button><button class="home-action" onclick="location.href='loterie-prof.html'"><strong>Productions élèves</strong><span>La loterie génétique : codes individuels et fiches rendues.</span></button></div></div></div><dialog id="scienceStudio" aria-labelledby="scTitle">
+<div hidden="" id="atelierHome"><div class="home-card"><p class="home-kicker">Atelier pédagogique</p><h1 class="home-title">Créez votre fiche SVT</h1><p class="home-text">Composez une activité, un exercice ou un bilan : textes, images, encadrés, tableaux et compétences. Votre brouillon reste enregistré sur cet appareil et peut être envoyé dans votre cahier connecté.</p><div class="home-actions"><button class="home-action" onclick="startBlank()"><strong>Créer une nouvelle fiche</strong><span>Partir d’une page A4 vierge avec le logo SVT.</span></button><button class="home-action" onclick="closeHome()"><strong>Reprendre ma fiche</strong><span>Continuer le brouillon actuellement enregistré.</span></button><button class="home-action" onclick="startDemo()"><strong>Utiliser le modèle Herbier</strong><span>Ouvrir un exemple prêt à personnaliser.</span></button><button class="home-action" onclick="startOpen()"><strong>Ouvrir un fichier JSON</strong><span>Importer une fiche exportée depuis l’atelier.</span></button><button class="home-action" onclick="location.href='loterie-prof.html'"><strong>Productions élèves</strong><span>La loterie génétique : codes individuels et fiches rendues.</span></button></div></div></div><dialog id="draftBox" aria-labelledby="drTitle">
+ <div class="drLine"><h2 id="drTitle">Brouillons en ligne</h2><button onclick="$('draftBox').close()">Fermer ×</button></div>
+ <p>Les brouillons sont privés. « Enregistrer » met à jour la banque et les fiches liées au cahier. Les quatre versions sont incluses dans chaque sauvegarde.</p>
+ <div class="drLine"><button id="drSave">Sauvegarder maintenant</button><button id="drRefresh">Actualiser</button><button id="drLogin">Se connecter</button></div>
+ <p role="status" id="drMsg"></p>
+ <progress id="drGauge" max="33554432" value="0"></progress>
+ <small id="drSpace">Budget réservé à l’historique dans l’atelier</small>
+ <input id="drSearch" type="search" placeholder="Rechercher une fiche…" aria-label="Rechercher un brouillon">
+ <div id="drList"></div>
+ <p>Après 10 secondes de pause, l’atelier sauvegarde les changements. Les sauvegardes automatiques proches sont regroupées sur 10 minutes. Les 5 dernières versions de chaque brouillon sont conservées. Rouvrir une ancienne version crée une copie indépendante.</p>
+</dialog>
+<dialog id="scienceStudio" aria-labelledby="scTitle">
 <header><div><span>ATELIER  /  OUTILS</span><h2 id="scTitle">Sciences</h2></div><button id="scClose" aria-label="Fermer les outils scientifiques">Fermer ×</button></header>
 <nav id="scTabs" aria-label="Outils scientifiques"></nav>
 <div class="scBody">
@@ -1710,7 +1743,239 @@ function checkpoint(){past.push(JSON.stringify(project));if(past.length>50)past.
 function syncHistory(){let el=$('historyStatus');if(el)el.textContent='↶ '+past.length+' · ↷ '+future.length;$('undoBtn').disabled=!past.length;$('redoBtn').disabled=!future.length}
 function metadata(){project.title=$('title').value;project.documentType=$('docType').value;project.graded=$('graded').checked}
 function saveAtelierNav(){try{const main=document.querySelector('main'),props=document.querySelector('.properties-panel'),toolbar=$('toolbarActions');const activeProp=props?.querySelector('.prop-tab[aria-selected="true"]')?.dataset.ptab||'objet';atelierSavedNav={page,selection:[...selection],scrollX:window.scrollX||0,scrollY:window.scrollY||0,mainScrollLeft:main?.scrollLeft||0,mainScrollTop:main?.scrollTop||0,propTab:activeProp,toolbarTab:toolbar?.dataset.activeTab||'',classe:$('linkClass')?.value||'',chapitre:$('linkChapter')?.value||'',seance:$('linkSession')?.value||'',bank:$('bank')?.value||''};localStorage.setItem(NAV_KEY,JSON.stringify(atelierSavedNav));}catch(e){}}
-function currentDraftSnapshot(){return JSON.stringify({project,cloudId,cloudOwner,cloudUpdatedAt})}
+const Drafts=(()=>{
+ let id=crypto.randomUUID(),owner=null,revision=null,dirty=false,changedAt=0,timer=0,job=null,epoch=0,versions=[],viewOwner=null,boot=false,halt=false,loaded=false;
+ let inFlight=-1, database,writeNo=0,largeValue=null,largePending=null;
+ const largePrefix='idb:v2:',maxSmall=240000;
+ const stamp=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+ function signal(label,msg,warn=false){
+  $('drOpen').textContent='Historique · '+label;$('drOpen').dataset.warn=String(warn);$('drOpen').title=msg;$('drMsg').textContent=msg
+ }
+ function localDb(){
+  if(!database)database=new Promise((res,rej)=>{
+   const q=indexedDB.open('atelier-v2-local',1);q.onupgradeneeded=()=>q.result.createObjectStore('files');q.onerror=()=>rej(q.error);q.onsuccess=()=>res(q.result)
+  });
+  return database
+ }
+ async function file(key,raw){
+  const db=await localDb();
+  return new Promise((res,rej)=>{
+   const tx=db.transaction('files',raw===undefined?'readonly':'readwrite'),st=tx.objectStore('files');
+   const r=raw===undefined?st.get(key):st.put(raw,key);
+   tx.oncomplete=()=>res(r.result);tx.onabort=()=>rej(tx.error)
+  })
+ }
+ async function cleanLocal(obsolete){
+  if(!obsolete?.startsWith(largePrefix))return;
+  try{
+   const db=await localDb();
+   if([KEY,BACKUP_KEY].some(k=>localStorage.getItem(k)===obsolete))return;
+   db.transaction('files','readwrite').objectStore('files').delete(obsolete)
+  }catch{}
+ }
+ async function unpack(raw){
+  if(!raw?.startsWith(largePrefix))return raw;
+  const text=await file(raw);if(!text)throw Error('Copie locale indisponible');return text
+ }
+ function recorded(){return 'Brouillon local · '+stamp()}
+ function local(next){
+  const prior=lastSavedRaw;
+  if(next===largePending)return;
+  const n=++writeNo;largePending=null;
+  if(next===largeValue&&prior?.startsWith(largePrefix)){$('localStatus').textContent=recorded();return}
+  if(next.length<maxSmall){
+   try{localStorage.setItem(KEY,next);lastSavedRaw=next;largeValue=null;cleanLocal(prior);$('localStatus').textContent=recorded();return}catch{}
+  }
+  const key=largePrefix+crypto.randomUUID();largePending=next;
+  $('localStatus').textContent='Copie locale en cours…';
+  file(key,next).then(()=>{
+   if(writeNo!==n){cleanLocal(key);return}
+   largePending=null;
+   if(localStorage.getItem(KEY)!==prior){localDraftConflict=true;cleanLocal(key);throw Error('Autre onglet')}
+   localStorage.setItem(KEY,key);lastSavedRaw=key;largeValue=next;cleanLocal(prior);$('localStatus').textContent=recorded()
+  }).catch(()=>{if(writeNo===n){largePending=null;$('localStatus').textContent='Copie locale impossible. Vérifie le nuage ou exporte en JSON.'}cleanLocal(key)})
+ }
+ function backup(){
+  const old=localStorage.getItem(BACKUP_KEY),now=currentDraftSnapshot();
+  if(now.length>=maxSmall&&largeValue!==now){
+   persistNow();
+   if(largeValue!==now){alert('Copie locale en cours. Attends son enregistrement avant de changer de fiche. Si le stockage est saturé, exporte le JSON.');return false}
+  }
+  localStorage.setItem(BACKUP_KEY,largeValue===now&&lastSavedRaw?.startsWith(largePrefix)?lastSavedRaw:now);cleanLocal(old);return true
+ }
+ const rawBytes=data=>Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+ const base64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=24576)s+=String.fromCharCode(...bytes.subarray(i,i+24576));return btoa(s)};
+ const hash=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+ async function pack(value){
+  const assets={},seen=new Map();
+  for(const p of value.project.pages)for(const o of p.objects){
+   if(o.type!=='image'||!o.src?.startsWith('data:image/'))continue;
+   if(!seen.has(o.src)){
+    const pos=o.src.indexOf(','),data=o.src.slice(pos+1),h=await hash(rawBytes(data));
+    assets[h]=data;seen.set(o.src,{h,prefix:o.src.slice(0,pos+1)})
+   }
+   o.src=seen.get(o.src)
+  }
+  const zipped=new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream('gzip'));
+  const snapshot=base64(new Uint8Array(await new Response(zipped).arrayBuffer()));
+  return {snapshot,assets,hashes:Object.keys(assets)}
+ }
+ async function decode(data){
+  const stream=new Blob([rawBytes(data.snapshot)]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const d=JSON.parse(await new Response(stream).text());
+  for(const p of d.project.pages)for(const o of p.objects)if(o.type==='image'&&typeof o.src==='object'){
+   const encoded=data.images[o.src.h];if(!encoded)throw Error('Image du brouillon indisponible.');
+   o.src=o.src.prefix+encoded.replace(/\s/g,'')
+  }
+  return validate(d.project)
+ }
+ function meta(){return {id,owner,revision,dirty:dirty||inFlight===epoch}}
+ function reset(saved){
+  epoch++;clearTimeout(timer);changedAt=0;halt=false;
+  id=/^[0-9a-f-]{36}$/i.test(saved?.id||'')?saved.id:crypto.randomUUID();owner=saved?.owner||null;revision=saved?.revision||null;dirty=!!saved?.dirty;
+  signal('Local','Brouillons privés et historique')
+ }
+ function session(){
+  if(viewOwner&&viewOwner!==user?.id){versions=[];viewOwner=null;$('drList').replaceChildren();$('drGauge').value=0;$('drSpace').textContent='Brouillons privés'}
+  if(!user){signal('Hors ligne','Connecte-toi pour sauvegarder en ligne.');return}
+  if(owner&&owner!==user.id){signal('Autre compte','Ce brouillon appartient à un autre compte. Envoi suspendu.',true);return}
+  if(dirty&&owner===user.id&&!halt&&!timer&&!job)schedule();
+  else if(!dirty&&!halt)signal(revision?'Sauvegardé':'Actif','Sauvegarde automatique privée activée.')
+ }
+ function schedule(){
+  clearTimeout(timer);
+  if(!changedAt)changedAt=Date.now();
+  timer=setTimeout(()=>{timer=0;save(false)},Math.max(0,Math.min(10000,60000-(Date.now()-changedAt))));
+  signal('En attente','Modifications en attente de sauvegarde privée.')
+ }
+ function change(){
+  if(boot||!loaded)return;
+  dirty=true;
+  if(!user||!sb?.rpc){signal('Local','Brouillon local. Connecte-toi pour sauvegarder en ligne.');return}
+  if(owner&&owner!==user.id)return session();
+  owner=user.id;if(!halt)schedule()
+ }
+ async function call(action,p={},who=user?.id){
+  if(!who||who!==user?.id||!sb?.rpc)throw Error('Connexion professeur requise.');
+  const {data,error}=await sb.rpc('atelier_drafts_v1',{p_action:action,p});
+  if(error)throw Error(error.message);
+  if(user?.id!==who)throw Error('Le compte actif a changé.');
+  return data
+ }
+ function gauge(bytes){
+  $('drGauge').value=bytes;$('drSpace').textContent=(bytes/1048576).toLocaleString('fr-FR',{maximumFractionDigits:2})+' / 32 Mio · données des brouillons et images uniques, hors banque et autres fichiers.'
+ }
+ async function save(manual=false){
+  clearTimeout(timer);timer=0;changedAt=0;
+  const intended=epoch;
+  while(job){await job;if(epoch!==intended)return false;if(!manual&&!dirty)return true}
+  if(localDraftConflict){signal('Conflit local','Autre onglet actif. Exporte la fiche en JSON puis recharge la page.',true);return false}
+  if(!user||!sb?.rpc||!loaded||boot||owner&&owner!==user.id||halt&&!manual)return false;
+  if(!manual&&!dirty)return true;
+  if(halt&&manual){
+   if(!confirm('Conserver les versions déjà en ligne et créer un nouveau brouillon indépendant ?'))return false;
+   reset()
+  }
+  owner=user.id;metadata();
+  const who=owner,track=epoch,key=id,base=revision,raw=JSON.stringify({project});
+  dirty=false;inFlight=epoch;signal('Envoi…','Sauvegarde privée en cours…');
+  job=(async()=>{
+   try{
+    const {snapshot,assets,hashes}=await pack(JSON.parse(raw));
+    const need=hashes.length?await call('missing',{hashes},who):[];
+    const images=Object.fromEntries(need.map(h=>[h,assets[h]]));
+    const data=await call('write',{fiche:key,revision:base,title:JSON.parse(raw).project.title||'Sans titre',snapshot,images,hashes,manual},who);
+    if(track===epoch){
+     revision=data.revision;inFlight=-1;gauge(data.bytes);
+     if(!dirty)signal('Sauvé '+stamp(),'Brouillon privé sauvegardé à '+stamp()+'.');else schedule();
+     persistNow()
+    }
+    return true
+   }catch(e){
+    if(track===epoch){
+     dirty=true;const m=String(e.message);
+     halt=m.includes('DRAFT_CONFLICT');
+     signal(halt?'Conflit':'À vérifier',halt?'Un autre appareil a modifié ce brouillon. Sauvegarde une copie ou ouvre la dernière version.':m.includes('DRAFT_LIMIT')?'Budget de 32 Mio atteint. Exporte puis retire un ancien brouillon.':'Envoi non confirmé. '+m,true);
+     persistNow()
+    }
+    return false
+   }finally{job=null;inFlight=-1}
+  })();
+  return job
+ }
+ function draw(){
+  const list=$('drList');list.replaceChildren();if(!user||user.id!==viewOwner)return;
+  const grouped=new Map(),filter=$('drSearch').value.toLowerCase().trim();
+  for(const entry of versions){if(!grouped.has(entry.fiche))grouped.set(entry.fiche,[]);grouped.get(entry.fiche).push(entry)}
+  const make=(parent,tag,text)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a};
+  const action=(parent,text,fn)=>{const a=make(parent,'button',text);a.onclick=async()=>{a.disabled=true;try{await fn()}catch(err){$('drMsg').textContent=err.message}finally{a.disabled=false}};return a};
+  for(const [key,items] of grouped){
+   if(!items.some(x=>x.title.toLowerCase().includes(filter)))continue;
+   const top=items[0],box=make(list,'details','');box.open=key===id;
+   make(box,'summary',(key===id?'En cours · ':'')+top.title+' · '+items.length+'/5 · '+new Date(top.modified).toLocaleDateString('fr-FR'));
+   for(const v of items){
+    const row=make(box,'div','');row.className='drLine';
+    make(row,'span',new Date(v.modified).toLocaleString('fr-FR')+(v.manual?' · manuelle':''));
+    action(row,v===top?'Ouvrir':'Récupérer une copie',async()=>{
+     const who=viewOwner;
+     if(!confirm('Ouvrir « '+v.title+' » ? La fiche actuelle sera conservée en secours sur cet appareil.'))return;
+     if(job)await job;
+     if(dirty&&owner===who&&key===id&&v===top&&!halt)throw Error('Sauvegarde tes modifications puis actualise la liste.');
+     const d=await decode(await call('read',{revision:v.revision},who));
+     if(who!==user?.id||!$('draftBox').open)return;
+     if(!install(d))return;
+     reset(v===top?{id:key,owner:who,revision:v.revision}:null);
+     if(v!==top)change();else session();
+     persistNow();$('draftBox').close();$('localStatus').textContent='Brouillon ouvert · indépendant de la banque.'
+    })
+   }
+   if(key!==id)action(box,'Retirer cet historique',async()=>{
+    if(key===id||!confirm('Supprimer définitivement les '+items.length+' sauvegardes privées de « '+top.title+' » ? La fiche de la banque restera intacte.'))return;
+    await call('remove',{fiche:key,revision:top.revision},viewOwner);await refresh()
+   }).className='drDelete'
+  }
+  if(!list.children.length)make(list,'p',filter?'Aucun résultat.':'Aucun brouillon enregistré en ligne.')
+ }
+ async function refresh(){
+  $('drLogin').hidden=!!user;$('drSave').disabled=!user||!!(owner&&owner!==user.id);$('drRefresh').disabled=!user;
+  if(!user){session();return}
+  try{
+   const who=user.id,data=await call('list',{},who);
+   versions=data.versions;viewOwner=who;gauge(data.bytes);draw()
+  }catch(e){$('drMsg').textContent=e.message}
+ }
+ function mount(){
+  const dlg=$('draftBox');
+  $('drOpen').onclick=()=>{setToolbarTab('');$('drSearch').value='';dlg.showModal();refresh()};
+  $('drRefresh').onclick=refresh;
+  $('drSearch').oninput=draw;
+  $('drSave').onclick=async()=>{$('drSave').disabled=true;try{if(await save(true))await refresh()}finally{$('drSave').disabled=false}};
+  $('drLogin').onclick=()=>{dlg.close();$('vCloud').hidden=false;document.querySelector('details.cloud').open=true};
+  dlg.addEventListener('keydown',e=>e.stopPropagation());
+  window.addEventListener('online',()=>{if(dirty&&owner&&user?.id===owner&&!halt)save()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty&&user&&owner===user.id&&!halt)save()});
+  $('title').addEventListener('input',()=>{if(!boot)persist()});
+ }
+ window.addEventListener('beforeunload',event=>{
+  if(loaded&&(largePending||persistTimer&&currentDraftSnapshot().length>=maxSmall)){
+    event.preventDefault();event.returnValue=''
+  }
+ });
+ function start(){boot=false;loaded=true;document.body.inert=false}
+ async function read(raw){boot=true;document.body.inert=true;const value=await unpack(raw);largeValue=value;return value}
+ function replacing(){if(dirty&&owner&&user?.id===owner&&!halt&&!job)save(false);reset()}
+ document.addEventListener('DOMContentLoaded',mount);
+ async function resume(key,who){
+  if(!sb?.rpc||!key||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key))return null;
+  try{
+   const data=await call('list',{},who),last=data.versions.find(v=>v.fiche===key);
+   return {id:key,revision:last?.revision||null,owner:who}
+  }catch{return null}
+ }
+ return {meta,resume,change,session,start,reset,read,unpack,local,backup,save,replacing,ready:()=>!boot&&loaded,hash}
+})();
+
+function currentDraftSnapshot(){return JSON.stringify({project,cloudId,cloudOwner,cloudUpdatedAt,draft:Drafts.meta()})}
 function backupBeforeReplacing(){
   if(!project?.pages?.length)return true;
   if(localDraftConflict){
@@ -1720,21 +1985,20 @@ function backupBeforeReplacing(){
   // La copie de secours est renouvelée lors d'un remplacement, pas à chaque frappe.
   try{
     metadata();
-    localStorage.setItem(BACKUP_KEY,currentDraftSnapshot());
-    return true;
+    return Drafts.backup();
   }catch(e){
     alert('La copie de secours ne peut pas être enregistrée sur cet appareil. Exporte la fiche en JSON avant de la remplacer.');
     return false;
   }
 }
-function restoreAtelierBackup(){
+async function restoreAtelierBackup(){
   try{
-    const raw=localStorage.getItem(BACKUP_KEY);
+    const raw=await Drafts.unpack(localStorage.getItem(BACKUP_KEY));
     if(!raw)throw Error('Aucune copie de secours disponible sur cet appareil.');
     const saved=JSON.parse(raw),restored=validate(saved.project);
     if(!confirm('Récupérer « '+restored.title+' » ? Le document actuel deviendra la nouvelle copie de secours.'))return false;
     if(!backupBeforeReplacing())return false;
-    install(restored,false,true);
+    install(restored,false,true);Drafts.reset(saved.draft);Drafts.session();
     cloudId=saved.cloudId||null;cloudOwner=saved.cloudOwner||null;
     cloudUpdatedAt=saved.cloudUpdatedAt||null;
     persistNow();
@@ -1743,6 +2007,7 @@ function restoreAtelierBackup(){
   }catch(e){alert('Récupération impossible : '+e.message);return false}
 }
 function persistNow(){
+  if(!Drafts.ready())return false;
   clearTimeout(persistTimer);persistTimer=null;
   metadata();saveAtelierNav();
   try{
@@ -1753,16 +2018,14 @@ function persistNow(){
       return false;
     }
     const next=currentDraftSnapshot();
-    localStorage.setItem(KEY,next);
-    lastSavedRaw=next;
-    $('localStatus').textContent='Brouillon enregistré · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    Drafts.local(next);
     return true;
   }catch(e){
     $('localStatus').textContent='Sauvegarde locale impossible : espace insuffisant ou stockage bloqué. Exporte la fiche en JSON.';
     return false;
   }
 }
-function persist(){metadata();clearTimeout(persistTimer);$('localStatus').textContent='Enregistrement des modifications…';persistTimer=setTimeout(persistNow,250)}
+function persist(){metadata();Drafts.change();clearTimeout(persistTimer);$('localStatus').textContent='Enregistrement des modifications…';persistTimer=setTimeout(persistNow,250)}
 window.addEventListener('storage',event=>{
   if(event.key!==KEY||event.newValue===lastSavedRaw)return;
   localDraftConflict=true;
@@ -2131,7 +2394,7 @@ $('objectPage').addEventListener('change',()=>{let d=Number($('objectPage').valu
 for(let id of ['title','docType','graded'])$(id).addEventListener('change',()=>{checkpoint();metadata();persist()});
 $('pageOrientation').addEventListener('change',()=>{if(!project)return;checkpoint();project.orientation=$('pageOrientation').value==='landscape'?'landscape':'portrait';let w=pageWidth(),h=pageHeight();project.pages.forEach(p=>p.objects.forEach(o=>{o.x=Math.max(0,Math.min(w-o.w,o.x));o.y=Math.max(0,Math.min(h-o.h,o.y))}));applyPageOrientation();render();persist()});
 $('stage').addEventListener('click',e=>{let d=e.target.closest('[data-duppage]');if(d){checkpoint();let i=Number(d.dataset.duppage),gm=new Map();let copies=project.pages[i].objects.map(o=>{let c=JSON.parse(JSON.stringify(o));c.id=uid();if(c.groupId){if(!gm.has(c.groupId))gm.set(c.groupId,uid());c.groupId=gm.get(c.groupId)}return c});project.pages.splice(i+1,0,{objects:copies});page=i+1;selection.clear();render();persist();return}let b=e.target.closest('[data-delpage]');if(!b)return;if(project.pages.length<2){alert('Garde au moins une page.');return}if(!confirm('Supprimer cette page dans les quatre versions ?'))return;checkpoint();project.pages.splice(Number(b.dataset.delpage),1);page=Math.min(page,project.pages.length-1);selection.clear();render();persist()});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();persistNow();return}if(e.key==='Escape'){if($('toolbarActions')?.dataset.activeTab)setToolbarTab('');if($('helpDialog')?.open)$('helpDialog').close();if($('contextMenu'))$('contextMenu').hidden=true;if(document.body.classList.contains('presentation'))togglePresentation();if(pendingInsertType){pendingInsertType=null;$('stage').classList.remove('placement-mode');$('localStatus').textContent='Placement annulé'}finish();return}const editing=e.target.closest('[contenteditable=true]');
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();persistNow();if(user)Drafts.save(true);return}if(e.key==='Escape'){if($('toolbarActions')?.dataset.activeTab)setToolbarTab('');if($('helpDialog')?.open)$('helpDialog').close();if($('contextMenu'))$('contextMenu').hidden=true;if(document.body.classList.contains('presentation'))togglePresentation();if(pendingInsertType){pendingInsertType=null;$('stage').classList.remove('placement-mode');$('localStatus').textContent='Placement annulé'}finish();return}const editing=e.target.closest('[contenteditable=true]');
 if(editing){
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='d'&&e.target.closest('#stage .object')){e.preventDefault();duplicate();return}
   const modEdit=e.ctrlKey||e.metaKey,keyEdit=e.key.toLowerCase();
@@ -2180,7 +2443,7 @@ return o})}})}}
 function install(d,detach=true,backupAlreadyDone=false){
   const incoming=validate(d);
   if(!backupAlreadyDone&&!backupBeforeReplacing())return false;
-  edition=1;project=incoming;page=0;applyPageOrientation();selection.clear();past=[];future=[];
+  Drafts.replacing();edition=1;project=incoming;page=0;applyPageOrientation();selection.clear();past=[];future=[];
   if(detach){cloudId=null;cloudOwner=null;cloudUpdatedAt=null}
   syncMeta();render();syncHistory();persist();requestAnimationFrame(()=>scrollStageToPage(0));
   return true;
@@ -2561,7 +2824,7 @@ function demo(){edition=1;project={app:'herbier-libre',version:1,title:'Portrait
 function resetDemo(){
   if(!confirm('Remplacer le document par le modèle ?'))return;
   if(!backupBeforeReplacing())return;
-  demo();cloudId=null;cloudOwner=null;cloudUpdatedAt=null;past=[];future=[];
+  Drafts.replacing();demo();cloudId=null;cloudOwner=null;cloudUpdatedAt=null;past=[];future=[];
   syncMeta();render();syncHistory();persist();
 }
 
@@ -2570,13 +2833,13 @@ async function atelierEnsureConfig(){if(atelierGetConfig())return true;const pat
 
 const CLASSES={"6e":["6e1","6e2","6e3","6e4","6e5"],"5e":["5e1","5e3","5e5"],"3e":["3e2","3e3"],"Tests":["TEST"]};
 function status(s,error=false){$('linkStatus').textContent=s;$('linkStatus').style.color=error?'#a13d30':'#47613d'}
-function controls(){let on=!!user;for(let id of ['linkClass','logoutBtn','bank','refreshBtn','loadBtn','saveBtn','saveCopyBtn','evalBtn','sessionBtn'])$(id).disabled=!on||cloudBusy||(id==='evalBtn'&&evaluationBusy);$('loginRow').hidden=on;$('userLabel').textContent=on?' · '+(user.email||'Connecté'):''}
+function controls(){Drafts.session();let on=!!user;for(let id of ['linkClass','logoutBtn','bank','refreshBtn','loadBtn','saveBtn','saveCopyBtn','evalBtn','sessionBtn'])$(id).disabled=!on||cloudBusy||(id==='evalBtn'&&evaluationBusy);$('loginRow').hidden=on;$('userLabel').textContent=on?' · '+(user.email||'Connecté'):''}
 function requireUser(){if(!sb||!user)throw Error('Connecte-toi avec ton compte enseignant.')}
 function resetContext(){$('linkChapter').replaceChildren(new Option('Sans chapitre',''));$('linkSession').replaceChildren(new Option('Sans séance',''));$('linkChapter').disabled=true;$('linkSession').disabled=true;cahier=null}
 // Intégration facultative au cahier numérique et à Supabase.
 async function initCloud(){try{status('Connexion au site…');if(!await atelierEnsureConfig())throw Error('config.js introuvable : place cette page au même emplacement que ton atelier actuel.');if(!window.supabase?.createClient)throw Error('Bibliothèque Supabase non chargée. L’éditeur local reste utilisable.');if(!sb){let c=atelierGetConfig();sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});sb.auth.onAuthStateChange((_e,session)=>{user=session?.user||null;if(cloudOwner&&cloudOwner!==user?.id){cloudId=null;cloudOwner=null;cloudUpdatedAt=null}controls();if(user)setTimeout(async()=>{await refreshBank();await loadCompetencies();await restoreAtelierCloudContext();let wanted=new URLSearchParams(location.search).get('doc');if(wanted){loadCloud(wanted);history.replaceState(null,'',location.pathname)}},0);else{resetContext();$('bank').replaceChildren(new Option('Connexion nécessaire',''));skillBank=[];renderSkills();$('skillsStatus').textContent='Hors connexion : tes compétences sélectionnées restent disponibles.';status('Non connecté. L’éditeur local reste utilisable.')}})}let {data,error}=await sb.auth.getSession();if(error)throw error;user=data.session?.user||null;if(cloudOwner&&cloudOwner!==user?.id){cloudId=null;cloudOwner=null;cloudUpdatedAt=null}controls();if(user){await refreshBank();await loadCompetencies();await restoreAtelierCloudContext();status('Connecté au site. Choisis une classe ou ouvre un document.');let wanted=new URLSearchParams(location.search).get('doc');if(wanted){loadCloud(wanted);history.replaceState(null,'',location.pathname)}}else status('Connecte-toi pour utiliser le cahier et la banque.')}catch(e){controls();status(e.message,true)}}
 async function login(){try{if(!sb)throw Error('Connexion non initialisée. Clique sur Réessayer.');let {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;user=data.user;$('password').value='';controls();await refreshBank();await loadCompetencies();status('Connexion réussie.')}catch(e){status(e.message,true)}}
-async function logout(){try{if(!sb)return;let {error}=await sb.auth.signOut();if(error)throw error;user=null;cloudId=null;cloudOwner=null;cloudUpdatedAt=null;skillBank=[];resetContext();controls();renderSkills();persist();status('Déconnecté.')}catch(e){status(e.message,true)}}
+async function logout(){try{if(!sb)return;if(Drafts.meta().dirty&&user)await Drafts.save();let {error}=await sb.auth.signOut();if(error)throw error;user=null;cloudId=null;cloudOwner=null;cloudUpdatedAt=null;skillBank=[];resetContext();controls();renderSkills();persistNow();status('Déconnecté.')}catch(e){status(e.message,true)}}
 function plain(v){let el=document.createElement('div');el.innerHTML=String(v||'');return el.textContent.replace(/\s+/g,' ').trim()}
 let classRevision=0;
 async function loadClass(){let revision=++classRevision,c=$('linkClass').value;resetContext();if(!c){await refreshBank();return}try{requireUser();status('Chargement du cahier de '+c+'…');let {data,error}=await sb.from('Cahier').select('id,classe,contenu').eq('classe',c).maybeSingle();if(revision!==classRevision)return;if(error)throw error;if(!data){status('Aucun cahier pour '+c+'. Tu peux enregistrer un document avec cette classe, sans chapitre.');await refreshBank();return}let content=data.contenu;if(typeof content==='string')content=JSON.parse(content);if(Array.isArray(content))content={chapitres:content};cahier={id:data.id,classe:c,chapitres:Array.isArray(content?.chapitres)?content.chapitres:[]};cahier.chapitres.forEach((ch,i)=>$('linkChapter').append(new Option(plain(ch.titre||ch.title||'Chapitre '+(i+1)),i)));$('linkChapter').disabled=!cahier.chapitres.length;await refreshBank();status('Cahier chargé : '+cahier.chapitres.length+' chapitre(s).')}catch(e){status(e.message,true)}}
@@ -2605,24 +2868,32 @@ async function uploadHerbierImages(){
   project.pages.forEach((p,pi)=>p.objects.forEach((o,oi)=>{if(studentObject(o)&&o.type==='image'&&/^data:image\/(png|jpeg|webp);base64,/.test(o.src||''))jobs.push({o,pi,oi,src:o.src})}));
   if(!jobs.length)return;
   if(!sb?.storage)throw Error('Stockage Supabase indisponible. Les images sont conservées dans le document local.');
-  const bucket=sb.storage.from('documents'),uploaded=[],replacements=[];
+  const bucket=sb.storage.from('documents'),seen=new Map(),replacements=[],sender=user.id;
   try{
     for(const job of jobs){
       const match=job.src.match(/^data:(image\/(?:png|jpeg|webp));base64,([\s\S]+)$/);
       if(!match)throw Error('Une image possède un format invalide.');
       const mime=match[1],ext=mime.split('/')[1]==='jpeg'?'jpg':mime.split('/')[1];
       const blob=await (await fetch(job.src)).blob();
-      const path=user.id+'/herbier/'+(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+job.pi+'-'+job.oi)+'.'+ext;
-      const {error}=await bucket.upload(path,blob,{contentType:mime,cacheControl:'31536000',upsert:false});
-      if(error)throw new Error('Envoi d’une image impossible vers le bucket « documents » : '+error.message);
-      uploaded.push(path);
-      const {data}=bucket.getPublicUrl(path);
-      if(!data?.publicUrl)throw Error('Supabase n’a pas fourni d’adresse publique pour une image.');
-      replacements.push({o:job.o,src:data.publicUrl});
+      const hash=await Drafts.hash(new Uint8Array(await blob.arrayBuffer()));
+      if(sender!==user?.id)throw Error('La session a changé.');
+      const name=hash+'.'+ext,folder=sender+'/herbier',path=folder+'/'+name;
+      if(!seen.has(path)){
+        const {error}=await bucket.upload(path,blob,{contentType:mime,cacheControl:'31536000',upsert:false});
+        if(error){
+          if(![409,'409'].includes(error.statusCode)&&!/duplicate|already exists/i.test(String(error.error)+' '+error.message))throw Error(error.message);
+          const found=await bucket.list(folder,{search:name,limit:2});
+          if(!found.data?.some(item=>item.name===name&&Number(item.metadata?.size)===blob.size))throw Error('Impossible de vérifier une image déjà en ligne.');
+        }
+        const {data}=bucket.getPublicUrl(path);
+        if(!data?.publicUrl)throw Error('Adresse de l’image absente.');
+        seen.set(path,data.publicUrl)
+      }
+      replacements.push({o:job.o,src:seen.get(path),old:job.src});
     }
-    replacements.forEach(r=>r.o.src=r.src);
+    replacements.forEach(r=>{if(r.o.src===r.old)r.o.src=r.src});
   }catch(e){
-    if(uploaded.length){try{await bucket.remove(uploaded)}catch(_){}}
+
     throw new Error((e.message||String(e))+' Vérifie les droits d’envoi du bucket « documents » et son accès public en lecture. Les images de la fiche n’ont pas été remplacées par des liens incomplets.');
   }
 }
@@ -2646,8 +2917,9 @@ async function saveCloud(copy=false){
     // Un document déjà publié doit garder sa classe/chapitre/séance :
     // modifier ces champs lors d'une simple édition casserait ses anciens liens élèves.
     // Pour rattacher la fiche ailleurs, créer une copie indépendante.
+    const draftRef=copy?crypto.randomUUID():Drafts.meta().id;
     const payload={user_id:owner,...(id?{}:context()),titre:project.title||'Document sans titre',
-      contenu_html:cloudHTML(),projet_versions:privateProject(),nb_pages:project.pages.length,document_type:project.documentType,
+      contenu_html:cloudHTML().replace('data-herbier-format="1"','data-herbier-format="1" data-atelier-draft="'+draftRef+'"'),projet_versions:privateProject(),nb_pages:project.pages.length,document_type:project.documentType,
       is_graded:project.graded,coefficient:project.documentType==='evaluation'?1:.5,
       updated_at:new Date().toISOString()};
     let q=id
@@ -2656,8 +2928,9 @@ async function saveCloud(copy=false){
     const {data,error}=await q.select('id,updated_at').maybeSingle();
     if(error)throw error;
     if(!data?.id)throw Error('Le document en ligne a été modifié dans un autre onglet ou n’est plus accessible. Aucune version distante n’a été écrasée. Utilise « Enregistrer une copie ».');
+    if(copy)Drafts.reset({id:draftRef,owner});
     cloudId=data.id;cloudOwner=owner;cloudUpdatedAt=data.updated_at||payload.updated_at;
-    persistNow();
+    persistNow();if(sb?.rpc)Drafts.save(true);
     await refreshBank();
     $('bank').value=cloudId;
     status('Document enregistré dans la banque. Dernière version vérifiée.');
@@ -2682,10 +2955,11 @@ async function loadCloud(requestedId=null){
     const json=box.querySelector('script[type="application/json"][data-herbier-project]');
     if(!json&&!data.projet_versions){legacyPreview(data.contenu_html);return}
     const d=validate(data.projet_versions||JSON.parse(json.textContent));
+    const resume=await Drafts.resume(box.querySelector('[data-atelier-draft]')?.dataset.atelierDraft||data.id,owner);
     if(!confirm('Ouvrir « '+data.titre+' » et remplacer le document affiché ? Une copie de secours du brouillon sera créée.'))return;
     if(!user||user.id!==owner)throw Error('La session a changé pendant le chargement.');
     if(!install(d))return;
-    cloudId=data.id;cloudOwner=owner;cloudUpdatedAt=data.updated_at||null;
+    Drafts.reset(resume);Drafts.session();cloudId=data.id;cloudOwner=owner;cloudUpdatedAt=data.updated_at||null;
     project.title=data.titre||project.title;
     project.documentType=data.document_type||project.documentType;
     project.graded=!!data.is_graded;
@@ -2829,6 +3103,7 @@ function setToolbarTab(name){let root=$('toolbarActions'),active=root.dataset.ac
  const note=document.createElement('span');note.className='placement-note';note.hidden=true;note.setAttribute('role','status');ribbon.append(note);
  new MutationObserver(()=>{note.hidden=!pendingInsertType;if(pendingInsertType)note.textContent='Clique sur la fiche pour placer l’élément · Échap pour annuler'}).observe($('stage'),{attributes:true,attributeFilter:['class']});
  let root=$('toolbarActions');root.querySelectorAll('.toolbar-tab').forEach((b,i,all)=>{b.addEventListener('click',()=>setToolbarTab(b.dataset.tab));b.addEventListener('keydown',e=>{let d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(e.key==='Home')d=-i;if(e.key==='End')d=all.length-1-i;if(d){e.preventDefault();let n=(i+d+all.length)%all.length;all[n].focus();setToolbarTab(all[n].dataset.tab)}})});root.addEventListener('click',e=>{if(e.target.closest('.shortcuts button,.toolbar-panel button')&&!e.target.closest('.zoom-controls'))setToolbarTab('')});document.addEventListener('pointerdown',e=>{if(!e.target.closest('#toolbarActions'))setToolbarTab('')})}
+async function bootAtelier(){
 try{atelierSavedNav=JSON.parse(localStorage.getItem(NAV_KEY)||'null')}catch(e){atelierSavedNav=null}
 let atelierRecoveredFromBackup=false;
 try{
@@ -2836,7 +3111,7 @@ try{
   lastSavedRaw=raw;
   if(raw){
     if(raw.length>30*1024*1024)throw Error('Brouillon local trop volumineux.');
-    const saved=JSON.parse(raw);
+    const saved=JSON.parse(raw.startsWith('idb:v2:')?await Drafts.read(raw):raw);Drafts.reset(saved.draft);
     project=validate(saved.project);cloudId=saved.cloudId||null;cloudOwner=saved.cloudOwner||null;
     cloudUpdatedAt=saved.cloudUpdatedAt||null;
   }else demo();
@@ -2844,18 +3119,20 @@ try{
   try{
     const backup=localStorage.getItem(BACKUP_KEY);
     if(!backup||backup.length>30*1024*1024)throw Error('Aucune copie de secours exploitable.');
-    const saved=JSON.parse(backup);
+    const saved=JSON.parse(backup.startsWith('idb:v2:')?await Drafts.unpack(backup):backup);Drafts.reset(saved.draft);
     project=validate(saved.project);cloudId=saved.cloudId||null;cloudOwner=saved.cloudOwner||null;
     cloudUpdatedAt=saved.cloudUpdatedAt||null;atelierRecoveredFromBackup=true;
-  }catch(backupError){demo()}
+  }catch(backupError){demo();if(lastSavedRaw){try{localStorage.setItem(KEY+'-illisible',lastSavedRaw)}catch{}alert('Brouillon local illisible. Ouvre l’historique pour retrouver une sauvegarde en ligne.')}}
 }
 if(atelierSavedNav&&project?.pages?.length){page=Math.max(0,Math.min(project.pages.length-1,Number(atelierSavedNav.page)||0));const validIds=new Set(current().objects.filter(o=>onEdition(o)).map(o=>o.id));selection=new Set((atelierSavedNav.selection||[]).map(String).filter(id=>validIds.has(id)));}
-loadUiPrefs();initToolbarTabs();setupLibrary();syncMeta();render();syncHistory();if(atelierRecoveredFromBackup)$('localStatus').textContent='Brouillon principal illisible : copie de secours récupérée. Exporte une copie JSON.';
+Drafts.start();loadUiPrefs();initToolbarTabs();setupLibrary();syncMeta();render();syncHistory();if(atelierRecoveredFromBackup)$('localStatus').textContent='Brouillon principal illisible : copie de secours récupérée. Exporte une copie JSON.';
 requestAnimationFrame(()=>{if(atelierSavedNav){const main=document.querySelector('main');window.scrollTo({left:Math.max(0,Number(atelierSavedNav.scrollX)||0),top:Math.max(0,Number(atelierSavedNav.scrollY)||0),behavior:'auto'});if(main){main.scrollLeft=Math.max(0,Number(atelierSavedNav.mainScrollLeft)||0);main.scrollTop=Math.max(0,Number(atelierSavedNav.mainScrollTop)||0);}if(atelierSavedNav.toolbarTab)setToolbarTab(atelierSavedNav.toolbarTab);const prop=atelierSavedNav.propTab;if(prop){const btn=document.querySelector('.properties-panel .prop-tab[data-ptab="'+prop+'"]');if(btn&&!btn.hidden)btn.click();}paint();}});
 window.addEventListener('scroll',()=>{clearTimeout(atelierNavTimer);atelierNavTimer=setTimeout(saveAtelierNav,250)},{passive:true});
 const atelierMain=document.querySelector('main');atelierMain?.addEventListener('scroll',()=>{clearTimeout(atelierNavTimer);atelierNavTimer=setTimeout(saveAtelierNav,250)},{passive:true});
 document.addEventListener('click',e=>{if(e.target.closest('.properties-panel .prop-tab'))setTimeout(saveAtelierNav,0)},{capture:true});
 initCloud();
+}
+bootAtelier();
 </script><script id="herbier-image-bank-module">
 
 (function(){
@@ -3103,7 +3380,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  let last='',frame=0,lastSel='';
  function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
  function refresh(){
-  frame=0;editionRefresh();
+  frame=0;if(!project)return;editionRefresh();
   const r=ribbon.getBoundingClientRect();body.style.setProperty('--vTop',r.bottom+'px');body.style.setProperty('--vPaper',pageWidth()*zoomLevel+'px');
   Array.from(settings.querySelectorAll('select,input')).forEach((el,i)=>{const a=$(['docType','pageOrientation','graded'][i]);if(el!==document.activeElement){if(i===2)el.checked=a.checked;else el.value=a.value}});
   if(pg.options.length!==project.pages.length){pg.replaceChildren();project.pages.forEach((p,i)=>pg.append(new Option((i+1)+' / '+project.pages.length,i)))}
