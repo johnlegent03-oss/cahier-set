@@ -614,6 +614,7 @@ body>header{display:none!important}main#content{max-width:none!important;padding
   }
 }
 </style>
+<style id="trame-video-print">@media print{video{display:none!important}} .rich-output video{display:block;max-width:100%;height:auto;max-height:420px}</style>
 </head>
 <body>
 <header><div class="head">
@@ -721,7 +722,7 @@ function sanitizeRichHtml(value){
       }
     }catch(e){}
   });
-  const allowedTags=new Set(["B","I","U","BR","P","DIV","SPAN","FONT","STRONG","EM","MARK","SMALL","SUB","SUP","UL","OL","LI","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TR","TH","TD","A","DETAILS","SUMMARY","IMG"]);
+  const allowedTags=new Set(["B","I","U","BR","P","DIV","SPAN","FONT","STRONG","EM","MARK","SMALL","SUB","SUP","UL","OL","LI","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TR","TH","TD","A","DETAILS","SUMMARY","IMG","VIDEO"]);
   const allowedStyle=new Set(["color","background-color","font-family","font-size","font-weight","font-style","text-decoration","text-align"]);
   // Les coordonnées d'objets édités sont des données de mise en page, pas du code.
   const layoutStyle=new Set(["width","height","max-width","min-width","max-height","min-height","display","vertical-align","margin","margin-left","margin-right","margin-top","margin-bottom","padding","border","border-radius","position","left","top","z-index","overflow","box-sizing","object-fit","object-position"]);
@@ -782,6 +783,10 @@ function sanitizeRichHtml(value){
         }catch(e){el.removeAttribute("href");}
         return;
       }
+      if(name==="src"&&el.tagName==="VIDEO"){
+        try{const u=new URL(attr.value,location.href);if(u.protocol!=="https:")throw new Error("unsafe");el.setAttribute("src",u.href)}catch(e){el.removeAttribute("src");}
+        return;
+      }
       if(name==="src"&&el.tagName==="IMG"){
         const src=attr.value.trim();
         if(/^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,/i.test(src))el.setAttribute("src",src);
@@ -794,6 +799,11 @@ function sanitizeRichHtml(value){
        if(name==="open"&&el.tagName==="DETAILS")return;
       el.removeAttribute(attr.name);
     });
+    if(el.tagName==="VIDEO"){
+      if(!el.hasAttribute("src")){el.remove();return;}
+      el.setAttribute("controls","");el.setAttribute("preload","metadata");el.setAttribute("playsinline","");
+      el.setAttribute("style","display:block;max-width:100%;height:auto");
+    }
     // Réappliquer ces attributs après le nettoyage : les attributs
     // target/rel du lien d'origine peuvent être supprimés pendant la boucle.
     if(el.tagName==="A"&&el.hasAttribute("href")){
@@ -813,7 +823,7 @@ function empty(){return {chapitres:[]}}
 
 function normalizeEntry(e){
   const x=e&&typeof e==="object"?e:{};
-  return {date:text(x.date||x.jour||x.datee),texte:sanitizeRichHtml(x.texte||x.text||x.contenu||x.html),pdf:text(x.pdf||x.pdfUrl||x.document)};
+  return {date:text(x.date||x.jour||x.datee),texte:sanitizeRichHtml(x.texte||x.text||x.contenu||x.html),pdf:text(x.pdf||x.pdfUrl||x.document),ordre:x.ordre!=null&&Number.isFinite(Number(x.ordre))?Number(x.ordre):null};
 }
 function legacyEntries(text,pdf){
   const t=text||"",p=pdf||"";
@@ -824,7 +834,7 @@ function normalizeSession(s){
   const act=Array.isArray(x.activites)?x.activites.map(normalizeEntry).filter(e=>e.texte||e.pdf||e.date):legacyEntries(x.activite||x.activity,x.pdfActivite||x.pdf_activite||x.activityPdf||x.pdf||x.document);
   const cor=Array.isArray(x.corrections)?x.corrections.map(normalizeEntry).filter(e=>e.texte||e.pdf||e.date):legacyEntries(x.correction,x.pdfCorrection||x.pdf_correction||x.correctionPdf);
   const bil=Array.isArray(x.bilans)?x.bilans.map(normalizeEntry).filter(e=>e.texte||e.pdf||e.date):legacyEntries(x.bilan,"");
-  return {titre:sanitizeRichHtml(x.titre||x.title||"Séance"),problematique:sanitizeRichHtml(x.problematique||x.probleme||x.problem),activites:act,corrections:cor,bilans:bil,activite:sanitizeRichHtml(x.activite||x.activity),correction:sanitizeRichHtml(x.correction),bilan:sanitizeRichHtml(x.bilan),pdfActivite:text(x.pdfActivite||x.pdf_activite||x.activityPdf||x.pdf||x.document),pdfCorrection:text(x.pdfCorrection||x.pdf_correction||x.correctionPdf)};
+  return {trame_ref:x.trame_ref||null,titre:sanitizeRichHtml(x.titre||x.title||"Séance"),problematique:sanitizeRichHtml(x.problematique||x.probleme||x.problem),activites:act,corrections:cor,bilans:bil,activite:sanitizeRichHtml(x.activite||x.activity),correction:sanitizeRichHtml(x.correction),bilan:sanitizeRichHtml(x.bilan),pdfActivite:text(x.pdfActivite||x.pdf_activite||x.activityPdf||x.pdf||x.document),pdfCorrection:text(x.pdfCorrection||x.pdf_correction||x.correctionPdf)};
 }
 function normalizeChapter(ch){
   const x=ch&&typeof ch==="object"?ch:{};
@@ -983,6 +993,12 @@ function fmtDate(d){
   const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
   return m?`${m[3]}/${m[2]}/${m[1]}`:esc(d);
 }
+function orderedLessonGroups(lesson){
+ const groups=[{label:"Activité",kind:"activity",entries:lesson.activites||[]},{label:"Correction",kind:"correction",entries:lesson.corrections||[]},{label:"Bilan",kind:"summary",entries:lesson.bilans||[]}];
+ if(!lesson.trame_ref)return groups;
+ const rows=groups.flatMap(g=>g.entries.map(e=>({label:g.label,kind:g.kind,e}))).sort((a,b)=>(a.e.ordre??Infinity)-(b.e.ordre??Infinity));
+ const out=[];for(const row of rows){const last=out.at(-1);if(last?.kind===row.kind)last.entries.push(row.e);else out.push({label:row.label,kind:row.kind,entries:[row.e]});}return out;
+}
 function renderEntries(entries,label){
   if(!entries?.length)return "";
   const kind=label.includes("Correction")?"correction":label.includes("Bilan")?"summary":"activity";
@@ -1071,7 +1087,7 @@ async function openLesson(i,j){
     if(!ch||!lesson){await chapter(i);return;}
     const active=x.chapitres.map((item,index)=>({ch:item,i:index,n:0})).filter(item=>item.ch.archive!==true).map((item,n)=>({...item,n}));
     const body=`<div class="lesson-detail-top"><button class="back-button" onclick="chapter(${i})">← Retour au chapitre</button><span class="eyebrow">CHAPITRE ${active.findIndex(item=>item.i===i)+1} · SÉANCE ${j+1}</span><h1>${ChapterFold.titleText(lesson.titre||'Séance '+(j+1))}</h1>${lesson.problematique?`<section class="problem-banner"><div><h2>Problème de la séance</h2><div class="rich-output">${ChapterFold.roleHtml(lesson.problematique)}</div></div></section>`:''}</div>
-    ${renderEntries(lesson.activites,'Activité')}${renderEntries(lesson.corrections,'Correction')}${renderEntries(lesson.bilans,'Bilan')}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<section class="dashboard-card cahier-legacy-activity"><h2>Activité</h2><div class="rich-output">${lesson.activite}</div>${pdfButton(lesson.pdfActivite,'Ouvrir le document')}</section>`:''}
+    ${orderedLessonGroups(lesson).map(g=>renderEntries(g.entries,g.label)).join('')}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<section class="dashboard-card cahier-legacy-activity"><h2>Activité</h2><div class="rich-output">${lesson.activite}</div>${pdfButton(lesson.pdfActivite,'Ouvrir le document')}</section>`:''}
     ${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&!lesson.activite)?'<p class="muted">Les documents de cette séance seront bientôt disponibles.</p>':''}<div class="chapter-bottom-actions"><button class="soft-button" onclick="chapter(${i})">← Toutes les séances</button><button class="soft-button" onclick="printChapter(${i})">Imprimer le chapitre</button></div>`;
     renderShell(i,body,active); window.scrollTo({top:0,behavior:'instant'});
   }catch(e){errorPage(e.message)}
@@ -1174,7 +1190,7 @@ function chapterPrintHtml(ch,i){
     <header class="print-cover"><div class="print-meta">CAHIER NUMÉRIQUE DE SVT · ${esc(classe)}</div><h1>Chapitre ${i+1} — ${ChapterFold.titleText(ch.titre)}</h1><p class="print-motto">Chaque observation est le début d'une découverte.</p></header>
     ${ch.problematique?`<section class="print-main-question"><h2>Problématique</h2><div class="rich-output">${ChapterFold.roleHtml(ch.problematique)}</div></section>`:""}
     ${ch.germoir||ch.germoirPdf?`<section class="print-germoir"><h2>Germoir à idées</h2>${ch.germoir?`<div class="rich-output">${ch.germoir}</div>`:""}${linked(ch.germoirPdf,"Ouvrir le PDF du germoir à idées")}</section>`:""}
-    ${(ch.seances||[]).map((lesson,n)=>`<section class="print-lesson"><div class="print-lesson-opening"><div class="print-lesson-heading"><span class="print-lesson-number">${String(n+1).padStart(2,"0")}</span><h2>Séance ${n+1} — ${ChapterFold.titleText(lesson.titre)}</h2></div>${lesson.problematique?`<div class="print-lesson-question"><strong>Problème de la séance</strong><div class="rich-output">${ChapterFold.roleHtml(lesson.problematique)}</div></div>`:""}</div>${entries(lesson.activites,"Activité","activity")}${entries(lesson.corrections,"Correction","correction")}${entries(lesson.bilans,"Bilan · À retenir","summary")}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<div class="print-entry"><h3>Activité</h3><div>${esc(lesson.activite)}</div></div>`:""}</section>`).join("")}
+    ${(ch.seances||[]).map((lesson,n)=>`<section class="print-lesson"><div class="print-lesson-opening"><div class="print-lesson-heading"><span class="print-lesson-number">${String(n+1).padStart(2,"0")}</span><h2>Séance ${n+1} — ${ChapterFold.titleText(lesson.titre)}</h2></div>${lesson.problematique?`<div class="print-lesson-question"><strong>Problème de la séance</strong><div class="rich-output">${ChapterFold.roleHtml(lesson.problematique)}</div></div>`:""}</div>${orderedLessonGroups(lesson).map(g=>entries(g.entries,g.kind==="summary"?"Bilan · À retenir":g.label,g.kind)).join("")}${(!lesson.activites?.length&&!lesson.corrections?.length&&!lesson.bilans?.length&&lesson.activite)?`<div class="print-entry"><h3>Activité</h3><div>${esc(lesson.activite)}</div></div>`:""}</section>`).join("")}
     ${ch.schema||ch.schemaPdf||ch.memo||ch.memoPdf||ch.evaluationPdf?`<section class="print-revision"><h2>Pour réviser et se préparer</h2>${ch.schema||ch.schemaPdf?`<div class="print-revision-item"><h3>Schéma-bilan</h3>${ch.schema?`<div class="rich-output">${ch.schema}</div>`:""}${linked(ch.schemaPdf,"Ouvrir le schéma-bilan")}</div>`:""}${ch.memo||ch.memoPdf?`<div class="print-revision-item"><h3>Fiche de mémorisation</h3>${ch.memo?`<div class="rich-output">${ch.memo}</div>`:""}${linked(ch.memoPdf,"Ouvrir la fiche de mémorisation")}</div>`:""}${ch.evaluationPdf?`<div class="print-revision-item"><h3>Évaluation</h3>${linked(ch.evaluationPdf,"Ouvrir l'évaluation")}</div>`:""}</section>`:""}
     </article>`;
 }

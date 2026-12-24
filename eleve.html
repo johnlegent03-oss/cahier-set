@@ -53,7 +53,8 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 #activities .resource{display:inline-block;background:#205641;color:white;padding:9px 14px;border-radius:9px;margin:6px 0;text-decoration:none}
 #activities summary{cursor:pointer;margin-top:8px}
 @media(max-width:520px){.timeline{gap:4px}.timeline .mark{padding:4px;font-size:12px}.timeline span[aria-hidden]{font-size:10px}}
-</style></head><body>
+</style><style id="trame-video-portal">.rich-output video,.rich video{display:block;max-width:100%;height:auto;max-height:420px}@media print{video{display:none!important}}</style>
+</head><body>
 <header><div class="brand"><div class="bird" aria-hidden="true">🐦</div><div><h1>Mon espace SVT</h1><p>Mes chapitres · Mes activités · Mes progrès</p></div></div></header>
 <nav class="tabs hidden" id="tabs" aria-label="Navigation">
 <button class="active" data-tab="accueil"><span>🏠</span>Accueil</button><button data-tab="cahier"><span>📘</span>Cahier</button><button data-tab="evaluations"><span>📝</span>Évaluations</button><button data-tab="competences"><span>🌱</span>Progrès</button><button data-tab="entrainement"><span>🎯</span>Exercices</button>
@@ -84,7 +85,8 @@ function chapterHtml(ch,index){
  sessions.forEach((s,i)=>{out+='<div class="lesson"><h3 class="cahier-portal-session">'+ChapterFold.titleText(cleanRich(s.titre||s.title||('Séance '+(i+1))))+'</h3>';
   if(s.problematique||s.probleme||s.problem)out+='<div class="cahier-portal-question"><strong>Problème de la séance :</strong><div class="rich-output">'+ChapterFold.roleHtml(cleanRich(s.problematique||s.probleme||s.problem))+'</div></div>';
   const entries=[['Activité',s.activites||null,s.activite||s.activity,s.pdfActivite||s.pdf_activite||s.activityPdf||s.pdf||s.document],['Correction',s.corrections||null,s.correction,s.pdfCorrection||s.pdf_correction],['Bilan',s.bilans||null,s.bilan,'']];
-  entries.forEach(([label,list,legacy,pdf])=>{const kind=label==='Activité'?'activity':label==='Bilan'?'bilan':'correction';const entry=value=>'<div class="rich cahier-portal-'+kind+'"><strong>'+label+'</strong><div class="rich-output">'+cleanRich(value)+'</div></div>';if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte||e.text||e.contenu||e.html)out+=entry(e.texte||e.text||e.contenu||e.html);const file=e.pdf||e.pdfUrl||e.document;if(file)out+=lessonFile(file,label);});}else if(legacy)out+=entry(legacy);if(pdf)out+=lessonFile(pdf,label);});
+  const ordered=s.trame_ref?entries.flatMap(([label,list])=>(Array.isArray(list)?list:[]).map(e=>[label,[e],null,null])).sort((a,b)=>(a[1][0].ordre??Infinity)-(b[1][0].ordre??Infinity)):entries;
+  (s.trame_ref&&ordered.length?ordered:entries).forEach(([label,list,legacy,pdf])=>{const kind=label==='Activité'?'activity':label==='Bilan'?'bilan':'correction';const entry=value=>'<div class="rich cahier-portal-'+kind+'"><strong>'+label+'</strong><div class="rich-output">'+cleanRich(value)+'</div></div>';if(Array.isArray(list)&&list.length){list.forEach(e=>{if(e.texte||e.text||e.contenu||e.html)out+=entry(e.texte||e.text||e.contenu||e.html);const file=e.pdf||e.pdfUrl||e.document;if(file)out+=lessonFile(file,label);});}else if(legacy)out+=entry(legacy);if(pdf)out+=lessonFile(pdf,label);});
   out+='</div>';});
  if(ch.memo)out+='<div class="lesson"><h3>Fiche de mémorisation</h3><div class="rich">'+cleanRich(ch.memo)+'</div></div>';
  if(ch.memoPdf)out+='<a class="resource" href="'+esc(ch.memoPdf)+'" target="_blank" rel="noopener">📄 Fiche de mémorisation PDF</a>';

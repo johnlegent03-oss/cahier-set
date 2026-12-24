@@ -665,6 +665,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 /* Garder les tailles et couleurs des segments formatés manuellement. */
 </style>
 <link rel="stylesheet" href="svt-fonts.css?v=1">
+<style id="trame-cahier-video">.rich-editor video,.rich-output video,.student-preview-body video{max-width:100%;height:auto;max-height:420px;display:block}@media print{video{display:none!important}}</style>
 <style id="prof-navigation-responsive">
 @media screen {
   body > header#profHeader > .head {
@@ -787,7 +788,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <script src="chapter-fold.js?v=20261215-5e2a"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="trame-model.js?v=1"></script>
+<script src="trame-model.js?v=2"></script>
 <script>
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});
 const CLASSES={"TEST":["TEST"],"6e":["6e1","6e2","6e3","6e4","6e5"],"5e":["5e1","5e3","5e5"],"3e":["3e2","3e3"]};
@@ -908,7 +909,7 @@ function sanitizeRichHtml(value){
   const doc=new DOMParser().parseFromString(`<div>${html}</div>`,"text/html");
   const root=doc.body.firstElementChild;
   if(!root)return "";
-  const allowedTags=new Set(["B","I","U","BR","P","DIV","SPAN","STRONG","EM","MARK","SMALL","SUB","SUP","UL","OL","LI","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TR","TH","TD","A","FONT","IMG","DETAILS","SUMMARY"]);
+  const allowedTags=new Set(["B","I","U","BR","P","DIV","SPAN","STRONG","EM","MARK","SMALL","SUB","SUP","UL","OL","LI","H1","H2","H3","H4","H5","H6","TABLE","THEAD","TBODY","TR","TH","TD","A","FONT","IMG","VIDEO","DETAILS","SUMMARY"]);
   const textStyles=new Set(["color","background-color","font-family","font-size","font-weight","font-style","text-decoration","text-align"]);
   const imageStyles=new Set(["width","height","max-width","min-width","max-height","min-height","object-fit","object-position","display","vertical-align","margin","margin-left","margin-right","margin-top","margin-bottom","position","left","top","z-index","resize","overflow"]);
   const layoutStyles=new Set(["width","height","max-width","min-width","max-height","min-height","display","vertical-align","margin","margin-left","margin-right","margin-top","margin-bottom","padding","border","border-radius","background-color","position","left","top","resize","overflow","box-sizing"]);
@@ -961,7 +962,7 @@ function sanitizeRichHtml(value){
       }else if(name==="href"&&el.tagName==="A"){
         try{const u=new URL(attr.value,location.href);if(!/^https?:$/i.test(u.protocol))throw new Error("unsafe");el.setAttribute("href",u.href);el.setAttribute("target","_blank");el.setAttribute("rel","noopener noreferrer");}
         catch(e){el.removeAttribute("href");}
-      }else if(name==="src"&&el.tagName==="IMG"){
+      }else if(name==="src"&&(el.tagName==="IMG"||el.tagName==="VIDEO")){
         try{const u=new URL(attr.value,location.href);if(u.protocol!=="https:")throw new Error("unsafe");el.setAttribute("src",u.href);}
         catch(e){el.removeAttribute("src");}
       }else if(name==="class"&&el.tagName==="DETAILS"&&attr.value.split(/\s+/).includes("atelier-activity")){
@@ -985,6 +986,11 @@ function sanitizeRichHtml(value){
     if(el.tagName==="A"&&el.hasAttribute("href")){
       el.setAttribute("target","_blank");
       el.setAttribute("rel","noopener noreferrer");
+    }
+    if(el.tagName==="VIDEO"){
+      if(!el.hasAttribute("src")){el.remove();return;}
+      el.setAttribute("controls","");el.setAttribute("preload","metadata");el.setAttribute("playsinline","");
+      el.setAttribute("style","display:block;max-width:100%;height:auto");
     }
     if(el.tagName==="IMG"){
       // Les dimensions et le placement doivent survivre à l'enregistrement,
@@ -1044,7 +1050,7 @@ function normalizePlanningUid(value){
 function normalizeSession(s){
   const x=s&&typeof s==="object"?s:{};
   const activites=Array.isArray(x.activites)?x.activites.map(normalizeEntry).filter(e=>e.date||e.texte||e.pdf):legacyEntries(x.activite||x.activity,x.pdfActivite||x.pdf_activite||x.activityPdf||x.pdf||x.document);
-  const corrections=Array.isArray(x.corrections)?x.corrections.map(normalizeEntry).filter(e=>e.date||e.pdf):legacyEntries("",x.pdfCorrection||x.pdf_correction||x.correctionPdf);
+  const corrections=Array.isArray(x.corrections)?x.corrections.map(normalizeEntry).filter(e=>e.date||e.texte||e.pdf):legacyEntries("",x.pdfCorrection||x.pdf_correction||x.correctionPdf);
   const bilans=Array.isArray(x.bilans)?x.bilans.map(normalizeEntry).filter(e=>e.date||e.texte||e.pdf):legacyEntries(x.bilan,"");
   let ordreInitial=0;
   [activites,corrections,bilans].forEach(liste=>liste.forEach(entree=>{if(entree.ordre===null)entree.ordre=ordreInitial;ordreInitial=Math.max(ordreInitial,entree.ordre+1);}));
@@ -1856,10 +1862,11 @@ async function clearPdf(button){
   }
 
   const path=documentStoragePath(oldUrl);
-  if(!confirm(path?"Supprimer définitivement ce document du stockage ?":"Retirer le lien du cahier ? Le fichier externe ne sera pas supprimé."))return;
+  const sharedTemplate=!!path&&path.startsWith("trame/");
+  if(!confirm(sharedTemplate?"Retirer ce document de ce cahier uniquement ? Le modèle et les autres classes garderont leur lien.":path?"Supprimer définitivement ce document du stockage ?":"Retirer le lien du cahier ? Le fichier externe ne sera pas supprimé."))return;
 
   try{
-    if(path){
+    if(path&&!sharedTemplate){
       const {error}=await sb.storage.from("documents").remove([path]);
       if(error)throw new Error(error.message);
     }
@@ -1888,7 +1895,7 @@ function entryEditor(type,entry,sessionIndex,entryIndex){
   return`<div class="entry" data-entry-type="${type}" data-order="${Number.isFinite(x.ordre)?x.ordre:entryIndex}" data-pdf="${esc(x.pdf)}" data-atelier-document-id="${esc(x.atelier_document_id||"")}">
     <div class="entry-head"><span class="entry-type">${labelText}</span><div class="entry-actions"><label style="margin:0;font-size:12px;font-weight:700">📅 <input class="entry-date" type="date" value="${esc(x.date)}" aria-label="Date"></label><button type="button" onclick="moveEntry(this,-1)" title="Monter ce bloc" aria-label="Monter ce bloc">↑</button><button type="button" onclick="moveEntry(this,1)" title="Descendre ce bloc" aria-label="Descendre ce bloc">↓</button><button type="button" onclick="duplicateEntry(this)">Dupliquer</button><button type="button" class="danger" onclick="removeEntry(this)">Supprimer</button></div></div>
     ${isCorrection
-  ?`<div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,"PDF de correction"):""}<label>${x.pdf?"Remplacer le PDF de correction":"PDF de correction (facultatif)"}</label><input class="entry-pdf" type="file" accept="application/pdf" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`
+  ?`<div class="entry-label">Contenu de la correction (facultatif)</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris la correction ou joins un PDF…">${x.texte||""}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,"PDF de correction"):""}<label>${x.pdf?"Remplacer le PDF de correction":"PDF de correction (facultatif)"}</label><input class="entry-pdf" type="file" accept="application/pdf" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`
       :`<div class="entry-label">${type==="activite"?"Contenu de l'activité":"Contenu du bilan"}</div>${richToolbar(id)}<div id="${id}" class="rich-editor entry-text" contenteditable="true" data-placeholder="Écris le contenu…" data-svt-original-texte="${esc(x.texte||"")}">${type==="bilan"?(x.texte||""):ChapterFold.activityHtml(x.texte)}</div><div class="pdf-box" data-current-url="${esc(x.pdf)}">${x.pdf?existingPdf(x.pdf,type==="activite"?"PDF de l'activité":"PDF du bilan"):""}<label>${type==="activite"?(x.pdf?"Remplacer le document (PDF ou HTML)":"Document PDF ou activité HTML (facultatif)"):(x.pdf?"Remplacer le PDF":"PDF (facultatif)")}</label><input class="entry-pdf" type="file" accept="${type==="activite"?"application/pdf,.pdf,text/html,.html,.htm":"application/pdf"}" onchange="uploadPdf(this,'entry','${id}')"><span class="status"></span></div>`}
   </div>`;
 }
@@ -1902,9 +1909,9 @@ function sessionEditor(s,n){
     <label>🎯 Problème de la séance</label>${richToolbar(`sp-${n}`)}<div id="sp-${n}" class="rich-editor session-problem" contenteditable="true" data-placeholder="Quel problème scientifique cherche-t-on à résoudre ?">${ChapterFold.roleHtml(x.problematique)}</div>
     <div class="entry-section"><label>🧩 Blocs de la séance — utilise ↑ et ↓ pour choisir leur ordre</label><div class="entries entries-all">${all.map((item,j)=>entryEditor(item.type,item.entry,n,j)).join("")}</div>
       <button type="button" class="entry-add" onclick="addEntry(this,'activite')">＋ Ajouter une activité</button>
-      <button type="button" class="entry-add" onclick="addEntry(this,'correction')">＋ Ajouter un PDF de correction</button>
+      <button type="button" class="entry-add" onclick="addEntry(this,'correction')">＋ Ajouter une correction</button>
       <button type="button" class="entry-add" onclick="addEntry(this,'bilan')">＋ Ajouter un bilan</button>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">La correction se fait dans l'onglet Activité. Ici, ajoute uniquement le PDF de correction et sa date.</p>
+      <p class="muted" style="font-size:12px;margin:8px 0 0">La correction peut contenir du texte mis en forme, une image ou un PDF. Ajoute sa date selon les besoins.</p>
       ${x.correction?`<div class="legacy-note">Ancienne correction textuelle conservée pour compatibilité avec les anciennes données. Elle n'est plus modifiable ici.</div>`:""}
     </div>
   </div>`;
@@ -1937,7 +1944,7 @@ function readEntries(sessionBox,type,oldEntries){
     const zoneTexte=entry.querySelector(".entry-text");
     const texteAffiche=zoneTexte?.innerHTML||"";
     const texteOriginal=zoneTexte?.dataset?.svtOriginalTexte;
-    const texte=type==="correction"?"":texteAffiche;
+    const texte=texteAffiche;
     return{
       date:entry.querySelector(".entry-date")?.value||"",
       texte,
@@ -1956,7 +1963,7 @@ function readEditorChapter(i){
   });
   const pdf=(selector,oldValue)=>{const field=document.querySelector(selector);const box=field?.closest(".pdf-box");if(box?.dataset?.pdfCleared==="1")return"";return field?.dataset?.url||box?.dataset?.currentUrl||oldValue||"";};
   const vocabulaire=(document.getElementById("chVocabulaire")?.value||"").split("\n").map(line=>{const pos=line.indexOf("|");return pos<0?null:{mot:line.slice(0,pos).trim(),definition:line.slice(pos+1).trim()};}).filter(v=>v&&v.mot&&v.definition);
-  const ch=normalizeChapter({...old,vocabulaire,competences:ChapterFold.readEditor(document.getElementById('chapterSkills'),old.competences),titre:document.getElementById("chTitre")?.innerHTML||"",germoir:document.getElementById("chGermoir")?.innerHTML||"",problematique:document.getElementById("chProb")?.innerHTML||"",germoirPdf:pdf(".germoirPdf",old.germoirPdf),seances:ses,schemaPdf:pdf(".schemaPdf",old.schemaPdf),memoPdf:pdf(".memoPdf",old.memoPdf),evaluationPdf:pdf(".evaluationPdf",old.evaluationPdf)});
+  const ch=normalizeChapter({...old,vocabulaire,competences:ChapterFold.readEditor(document.getElementById('chapterSkills'),old.competences),titre:document.getElementById("chTitre")?.innerHTML||"",germoir:document.getElementById("chGermoir")?.innerHTML||"",problematique:document.getElementById("chProb")?.innerHTML||"",germoirPdf:pdf(".germoirPdf",old.germoirPdf),seances:ses,schema:document.getElementById("chSchema")?.innerHTML??old.schema,schemaPdf:pdf(".schemaPdf",old.schemaPdf),memo:document.getElementById("chMemo")?.innerHTML??old.memo,memoPdf:pdf(".memoPdf",old.memoPdf),evaluationPdf:pdf(".evaluationPdf",old.evaluationPdf)});
   currentClassData.contenu.chapitres[i]=ch;return ch;
 }
 
@@ -2580,6 +2587,7 @@ async function restoreChapterFromArchive(index){
     if(await flushPendingAutosave()===false)return;
     const ch=currentClassData?.contenu?.chapitres?.[index];if(!ch)throw new Error("Ce chapitre est introuvable.");
     ch.archive=false;currentClassData.id=await saveClass(classe,currentClassData.contenu,currentClassData.id);
+    if(currentChapterIndex===index)showArchivedChapters=false;
     await chapters();
   }catch(e){alert("Impossible de restaurer le chapitre : "+e.message)}
 }
@@ -2628,9 +2636,17 @@ function exportCahierText(v){
   d.innerHTML=safe(v||"");
   return d.textContent||d.innerText||"";
 }
+function trameOrderedGroups(s){
+ const groups=[{type:"Activité",entries:s.activites||[]},{type:"Correction",entries:s.corrections||[]},{type:"Bilan",entries:s.bilans||[]}];
+ const list=groups.flatMap(g=>g.entries.map(entry=>({type:g.type,entry}))).sort((a,b)=>(a.entry.ordre??0)-(b.entry.ordre??0));
+ const out=[];for(const row of list){const last=out.at(-1);if(last?.type===row.type)last.entries.push(row.entry);else out.push({type:row.type,entries:[row.entry]});}return out;
+}
 function exportCahierHtml(v){
   // Même HTML nettoyé que l'aperçu élève, en conservant les styles utiles des images.
-  return sanitizeRichHtml(v||"");
+  const html=sanitizeRichHtml(v||"");
+  const t=document.createElement("template");t.innerHTML=html;
+  t.content.querySelectorAll("video").forEach(video=>video.remove()); // Le lien de lecture ajouté avec la vidéo reste imprimable.
+  return t.innerHTML;
 }
 function exportPdfLink(labelText,url){
   if(isInteractiveDocument(url))return `<div class="cahier-pdf"><strong>🧪 Activité interactive</strong><br><a href="${esc(interactiveDocumentHref(url))}" target="_blank" rel="noopener noreferrer">Ouvrir l’activité en ligne</a></div>`;
@@ -2756,12 +2772,20 @@ function exportCahierPDF(){
       (ch.seances||[]).forEach((seance,si)=>{
         const x=normalizeSession(seance);
         body+=`<section class="session-print"><h2>📖 Séance ${si+1} — ${esc(exportCahierText(x.titre)||"Séance")}</h2>${x.problematique?`<h3 class="cahier-session-question-heading">🎯 Problème de la séance</h3><div class="rich-content cahier-session-question">${exportCahierHtml(x.problematique)}</div>`:""}`;
+        if(x.trame_ref){
+          trameOrderedGroups(x).forEach(g=>{
+            const kind=g.type==="Activité"?"cahier-activity":g.type==="Bilan"?"cahier-bilan":"";
+            body+=`<h3 class="${kind}">${esc(g.type)}</h3>`;
+            g.entries.forEach(e=>{body+=`<div class="entry-print ${kind}">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("Document associé",e.pdf)}</div>`});
+          });
+        }else{
         const acts=x.activites||[];
         if(acts.length){body+=`<h3 class="cahier-activity-heading">🧪 Activité</h3>`;acts.forEach((e)=>{body+=`<div class="entry-print cahier-activity">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF de l'activité",e.pdf)}</div>`})}
         const cors=x.corrections||[];
-        if(cors.length){body+=`<h3>📄 Correction</h3>`;cors.forEach(e=>{body+=`<div class="entry-print">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${exportPdfLink("PDF de correction",e.pdf)}</div>`})}
+        if(cors.length){body+=`<h3>📄 Correction</h3>`;cors.forEach(e=>{body+=`<div class="entry-print">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF de correction",e.pdf)}</div>`})}
         const bils=x.bilans||[];
         if(bils.length){body+=`<h3 class="cahier-bilan-heading">🧠 Bilan</h3>`;bils.forEach(e=>{body+=`<div class="entry-print cahier-bilan">${e.date?`<div class="date-print">${esc(e.date)}</div>`:""}${e.texte?`<div class="rich-content">${exportCahierHtml(e.texte)}</div>`:""}${exportPdfLink("PDF du bilan",e.pdf)}</div>`})}
+        }
         body+=`</section>`;
       });
       if(ch.schema||ch.schemaPdf)body+=`<section><h2>🧠 Schéma-bilan</h2>${ch.schema?`<div class="rich-content">${exportCahierHtml(ch.schema)}</div>`:""}${exportPdfLink("Schéma-bilan",ch.schemaPdf)}</section>`;
@@ -2789,11 +2813,11 @@ async function chooseTrameContent(mode,level){
  const options=rows.map(row=>'<option value="'+esc(row.id)+'">'+esc(row.title)+'</option>').join("");
  dialog.innerHTML='<form method="dialog" id="svtTrameImportForm" style="display:grid;gap:13px">'
   +'<h2 style="margin:0">📚 Importer depuis la trame '+esc(level)+'</h2>'
-  +'<p style="margin:0;font-size:13px;color:#647363">Le titre pourra être adapté dans cette classe. La trame et les autres classes ne seront pas modifiées.</p>'
+  +'<p style="margin:0;font-size:13px;color:#647363">Le contenu complet du modèle sera copié sans dates. Tu pourras le modifier dans cette classe indépendamment de la trame.</p>'
   +'<label>Élément de la trame<select class="input" name="id" style="display:block;width:100%;margin-top:5px;padding:10px" required>'+options+'</select></label>'
   +'<label>Titre personnalisé pour cette classe (facultatif)<input name="customTitle" maxlength="180" style="display:block;width:100%;margin-top:5px;padding:10px" placeholder="Sinon, garder le titre de référence"></label>'
-  +'<label style="display:flex;gap:10px;align-items:start"><input name="includeActivities" type="checkbox" style="margin-top:3px"> Ajouter maintenant les liens des activités de l’atelier au cahier des élèves</label>'
-  +'<p style="font-size:12px;color:#865f35;margin:0">Sans cette case, seule la structure et les intitulés sont importés. Avec cette case, les fiches choisies deviennent visibles dans le cahier de la classe. Aucune fiche de l’atelier n’est dupliquée.</p>'
+  +'<label style="display:flex;gap:10px;align-items:start"><input name="includeActivities" type="checkbox" checked style="margin-top:3px"> Ajouter maintenant les liens des activités de l’atelier au cahier des élèves</label>'
+  +'<p style="font-size:12px;color:#865f35;margin:0">Cette case concerne uniquement les liens vers l’atelier. Les activités rédigées, corrections, bilans et documents du modèle sont copiés avec le chapitre et deviennent visibles dans le cahier élève.</p>'
   +'<div style="display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px"><button type="button" id="svtTrameCancel">Annuler</button>'
   +'<button type="submit" class="primary">Importer dans le cahier</button></div></form>';
  document.body.appendChild(dialog);
@@ -2824,7 +2848,7 @@ async function importTrameChapter(){
   const chapter=window.SvtTrame.findChapter(data,choice.id);
   if(!chapter)throw new Error("Chapitre introuvable dans la trame actualisée.");
   if(!confirm("Ajouter le chapitre « "+(choice.customTitle||chapter.titre)+" » au cahier de "+targetClass+" ?"+
-   (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les activités ne seront pas encore publiées.")))return;
+   (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les liens vers l’atelier ne seront pas publiés. Le reste du modèle sera copié.")))return;
   const prepared=window.SvtTrame.toCahierChapter(chapter,targetClass,choice.includeActivities);
   if(choice.customTitle)prepared.titre=window.SvtTrame.escapeHtml(choice.customTitle);
   const newChapter=normalizeChapter(prepared);
@@ -2847,7 +2871,7 @@ async function importTrameSession(chapterIndex){
   const ref=window.SvtTrame.findSession(data,choice.id);
   if(!ref)throw new Error("Séance introuvable dans la trame actualisée.");
   if(!confirm("Ajouter la séance « "+(choice.customTitle||ref.session.titre)+" » au cahier de "+targetClass+" ?"+
-   (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les activités ne seront pas encore publiées.")))return;
+   (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les liens vers l’atelier ne seront pas publiés. Le reste du modèle sera copié.")))return;
   if(await saveChapter(chapterIndex)!==true)return;
   const ch=normalizeChapter(currentClassData.contenu.chapitres[chapterIndex]);
   const prepared=window.SvtTrame.toCahierSession(ref.session,targetClass,choice.includeActivities);
@@ -2877,7 +2901,7 @@ function editChapter(i,skipLocalRecovery=false){
     if(!currentClassData||!Array.isArray(currentClassData.contenu?.chapitres)){showError("Le cahier n'est pas chargé.");return}
     if(i<0||i>=currentClassData.contenu.chapitres.length){showError("Ce chapitre est introuvable.");return}
     const ch=normalizeChapter(currentClassData.contenu.chapitres[i]);currentClassData.contenu.chapitres[i]=ch;currentChapterIndex=i;saveNav();
-    content.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div class="row"><button type="button" onclick="chapters()">← Tous les chapitres</button><button type="button" onclick="openNiveau('${niveau}')">← ${niveau}</button><button type="button" onclick="home()">🏠 Accueil</button></div></div><section class="hero teacher" style="margin-top:14px"><span class="eyebrow">Chapitre ${i+1}</span><h2>✏️ Modifier le chapitre</h2><p class="muted">Complète les volets au fil de tes séances : les élèves retrouvent automatiquement les mêmes contenus dans leur cahier.</p>
+    content.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><div class="row"><button type="button" onclick="chapters()">← Tous les chapitres</button><button type="button" onclick="openNiveau('${niveau}')">← ${niveau}</button><button type="button" onclick="home()">🏠 Accueil</button></div></div><section class="hero teacher" style="margin-top:14px"><span class="eyebrow">Chapitre ${i+1}</span><h2>✏️ Modifier le chapitre</h2>${ch.archive?`<p class="muted">Ce chapitre est masqué dans l’interface élève. Tu peux le préparer puis le restaurer.</p><div class="row"><button type="button" class="primary" onclick="if(confirm('Rendre le chapitre et ses corrections visibles aux élèves ?'))restoreChapterFromArchive(${i})">Rendre visible aux élèves</button></div>`:`<p class="muted">Complète les volets au fil de tes séances : les élèves retrouvent automatiquement les mêmes contenus dans leur cahier.</p>`}
       <div class="row prof-fold-actions"><button type="button" class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><span id="saveStatus" class="status save-indicator" role="status" aria-live="polite"></span></div>
       <section id="profChapterFold" class="chapter-fold prof-chapter-fold" aria-label="Dépliant éditable du chapitre">
         <div class="fold-top"><span>MON CARNET DE SCIENTIFIQUE · CHAPITRE ${i+1}</span><button type="button" id="profFoldToggle" class="prof-fold-toggle" aria-expanded="false" aria-controls="profFoldCover profFoldInside" onclick="setProfChapterFold(this.getAttribute('aria-expanded')!=='true')">Ouvrir les volets ↔</button></div>
@@ -2889,13 +2913,13 @@ function editChapter(i,skipLocalRecovery=false){
         <div id="profFoldInside" class="fold-inside" hidden>
       <div id="profFoldOpenTitle" class="fold-open-title"></div>
       <section class="fold-panel fold-vocab editbox"><h2>📚 Vocabulaire</h2><p class="muted">Saisis un mot par ligne, suivi du symbole | puis de sa définition. Exemple : Cellule | Unité de base du vivant.</p><textarea id="chVocabulaire" rows="6" placeholder="Mot 1 | Définition du mot 1&#10;Mot 2 | Définition du mot 2">${esc(ch.vocabulaire.map(v=>`${v.mot} | ${v.definition}`).join("\n"))}</textarea><p class="muted">Les élèves retrouveront ce vocabulaire dans leur cahier et pourront s’entraîner à associer chaque mot à sa définition. Cette activité ne compte pas dans les notes.</p></section>
-      <section class="fold-panel fold-map editbox"><h2>🧠 Carte mentale / schéma-bilan</h2><p class="muted">Tu peux importer directement une image PNG, JPG ou WEBP, sans devoir la convertir en PDF.</p><div class="row"><button type="button" onclick="uploadSchemaImage(${i})">🖼️ Importer une image du schéma-bilan</button>${ch.schema?`<button type="button" class="danger" onclick="removeSchemaImage(${i})">Retirer l’image / le contenu</button>`:""}</div>${ch.schema?`<div class="schema-image-preview rich-output">${ch.schema}</div>`:""}<span id="schemaImageStatus" class="status"></span>${pdfField("le schéma-bilan","schemaPdf",i,ch.schemaPdf)}</section>
+      <section class="fold-panel fold-map editbox"><h2>🧠 Carte mentale / schéma-bilan</h2><p class="muted">Tu peux importer directement une image PNG, JPG ou WEBP, sans devoir la convertir en PDF.</p><div class="row"><button type="button" onclick="uploadSchemaImage(${i})">🖼️ Importer une image du schéma-bilan</button>${ch.schema?`<button type="button" class="danger" onclick="removeSchemaImage(${i})">Retirer l’image / le contenu</button>`:""}</div>${richToolbar("chSchema")}<div id="chSchema" class="rich-editor" contenteditable="true" data-placeholder="Ajoute ton schéma, ton image ou ton texte…">${ch.schema||""}</div><span id="schemaImageStatus" class="status"></span>${pdfField("le schéma-bilan","schemaPdf",i,ch.schemaPdf)}</section>
       <section class="fold-panel fold-skills"><h2>🎯 Compétences</h2>${ChapterFold.editor(ch.competences,classe)}</section>
         </div>
       </section>
       <div class="section-heading"><h2>📖 Séances</h2><span class="status">Une séance peut s'étaler sur plusieurs jours.</span></div>
       <div id="sessions">${ch.seances.map((s,n)=>sessionEditor(s,n)).join("")}</div><button type="button" class="entry-add" onclick="addSession(${i})">＋ Ajouter une séance</button><button type="button" class="entry-add" onclick="importTrameSession(${i})">📚 Ajouter depuis la trame</button>
-      <div class="editbox"><label>📝 Fiche de mémorisation</label>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
+      <div class="editbox"><label>📝 Fiche de mémorisation</label>${richToolbar("chMemo")}<div id="chMemo" class="rich-editor" contenteditable="true" data-placeholder="Notions essentielles, questions ou illustrations…">${ch.memo||""}</div>${pdfField("la fiche de mémorisation","memoPdf",i,ch.memoPdf)}<label>✅ Évaluation de fin de chapitre</label>${pdfField("l'évaluation de fin de chapitre","evaluationPdf",i,ch.evaluationPdf)}</div>
       <div class="row"><button class="primary" onclick="saveChapter(${i})">💾 Enregistrer</button><button type="button" onclick="previewStudentChapter(${i})">👁️ Aperçu élève</button><button type="button" onclick="duplicateChapter(${i})">Dupliquer le chapitre</button><button class="danger" onclick="deleteChapter(${i})">🗑️ Supprimer le chapitre</button></div></section>`;
     ChapterFold.mountEditor(document.getElementById('chapterSkills'),classe,scheduleAutosave,async()=>{
       const {data,error}=await sb.from("ProfessorCompetencies").select("nom,niveau").order("niveau").order("nom");
@@ -3071,9 +3095,11 @@ async function previewStudentChapter(i){
     html+='<h2>📖 Séances</h2>';
     (ch.seances||[]).forEach((session,idx)=>{
       const x=normalizeSession(session);html+=`<section class="student-preview-section"><h3 class="cahier-session-heading">Séance ${idx+1} — ${ChapterFold.titleText(sanitizeRichHtml(x.titre))||'Sans titre'}</h3>${x.problematique?`<div class="student-preview-problem">${ChapterFold.roleHtml(sanitizeRichHtml(x.problematique))}</div>`:''}`;
+      if(x.trame_ref){trameOrderedGroups(x).forEach(g=>g.entries.forEach(e=>{html+=previewEntry(e,g.type)}));}else{
       const acts=x.activites||[];if(acts.length){html+='<h3 class="cahier-activity-heading">🧪 Activités</h3>';acts.forEach(e=>{html+=previewEntry(e,'Activité')})}
-      const cors=x.corrections||[];if(cors.length){html+='<h3>📄 Corrections</h3>';cors.forEach(e=>{const en=normalizeEntry(e);html+=`<div>${en.date?`<span>${esc(en.date)} · </span>`:''}${previewPdfLink(en.pdf,'Ouvrir la correction')}</div>`})}
+      const cors=x.corrections||[];if(cors.length){html+='<h3>📄 Corrections</h3>';cors.forEach(e=>{html+=previewEntry(e,'Correction')})}
       const bils=x.bilans||[];if(bils.length){html+='<h3 class="cahier-bilan-heading">🧠 Bilans</h3>';bils.forEach(e=>{html+=previewEntry(e,'Bilan')})}
+      }
       html+='</section>';
     });
     if(ch.memo||ch.memoPdf){html+='<h2>📝 Fiche de mémorisation</h2><div class="student-preview-section">';if(ch.memo)html+=`<div class="rich-output">${sanitizeRichHtml(ch.memo)}</div>`;html+=previewPdfLink(ch.memoPdf,'Ouvrir la fiche de mémorisation')+'</div>'}
@@ -3089,13 +3115,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeStudentPreview(
 
 async function openPlanningLinkedSession(){
   const params=new URLSearchParams(window.location.search);
-  const targetClass=params.get("classe"),uid=params.get("planning_uid");
+  const targetClass=params.get("classe"),uid=params.get("planning_uid"),trameRef=params.get("trame_ref");
   const chapterParam=params.get("planning_chapter"),part=params.get("planning_part");
   const atelierDoc=params.get("planning_atelier_doc");
   const chapterParts=new Set(["germoir","problematique","vocabulaire","schema","memo","evaluation"]);
   const chapterIndex=chapterParam!==null&&/^\d+$/.test(chapterParam)?Number(chapterParam):-1;
   const chapterLink=chapterIndex>=0&&chapterParts.has(part);
-  if(!targetClass||!uid&&!chapterLink)return false;
+  const trameLink=PLANNING_UID_RE.test(String(trameRef||""));
+  if(!targetClass||!uid&&!chapterLink&&!trameLink)return false;
   const targetLevel=Object.keys(CLASSES).find(n=>CLASSES[n].includes(targetClass));
   if(!targetLevel){showError("La classe indiquée dans le lien du planning est inconnue.");return true;}
   try{
@@ -3103,7 +3130,10 @@ async function openPlanningLinkedSession(){
     const data=await loadClass(targetClass);
     const chapters=data?.contenu?.chapitres||[];
     let found=null;
-    if(uid){
+    if(trameLink){
+      const i=chapters.findIndex(ch=>ch?.trame_ref===trameRef);
+      if(i>=0)found={chapterIndex:i,sessionIndex:-1,part:"germoir"};
+    }else if(uid){
       for(let i=0;i<chapters.length&&!found;i++){
         const sessions=Array.isArray(chapters[i]?.seances)?chapters[i].seances:[];
         const j=sessions.findIndex(session=>session?.planning_uid===uid);
@@ -3114,6 +3144,7 @@ async function openPlanningLinkedSession(){
     }
     if(!found){showError("L’élément associé n’a pas été retrouvé dans le cahier de cette classe. Vérifie que l’association est toujours valide.");return true;}
     niveau=targetLevel;classe=targetClass;currentClassData=data;currentChapterIndex=-1;
+    if(trameLink)showArchivedChapters=!!chapters[found.chapterIndex]?.archive;
     label.textContent=`Éditeur · ${classe}`;updateQuickNav();editChapter(found.chapterIndex);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       if(found.sessionIndex>=0){

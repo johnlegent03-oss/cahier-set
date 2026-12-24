@@ -4,42 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trame pédagogique — Espace professeur SVT</title>
-<link rel="stylesheet" href="trame.css?v=1">
+<link rel="stylesheet" href="trame.css?v=2">
 <link rel="stylesheet" href="svt-fonts.css?v=1">
 </head>
 <body>
 <main class="trame-shell">
 <header class="trame-top">
  <div><a href="prof.html" class="back-link">← Espace professeur</a><h1>Trame pédagogique</h1>
- <p>Ta bibliothèque de chapitres, séances et activités — indépendante des classes et des dates.</p></div>
- <div class="trame-top-actions"><a class="trame-btn" href="planning.html">🗓️ Planning</a><a class="trame-btn" href="atelier.html">🧩 Atelier</a><button id="trameSave" class="trame-btn primary" type="button" disabled>Enregistrer les modifications</button></div>
+ <p>Prépare tes chapitres modèles, puis copie-les dans les cahiers de tes classes.</p></div>
+ <div class="trame-top-actions"><a class="trame-btn" href="planning.html">▦ Planning</a><a class="trame-btn" href="atelier.html">🧩 Atelier</a></div>
 </header>
-<div id="trameNotice" role="status" aria-live="polite" class="trame-notice" hidden></div>
-<section class="trame-bar" aria-label="Choisir un niveau">
- <div><label for="trameLevel">Niveau</label><select id="trameLevel" class="trame-input"><option value="6e">6e</option><option value="5e">5e</option><option value="4e">4e</option><option value="3e">3e</option></select></div>
- <span id="trameStats" class="trame-muted"></span>
- <button type="button" class="trame-btn" id="trameAddChapter">＋ Ajouter un chapitre</button>
+<section class="trame-bar" aria-label="Niveau et enregistrement">
+ <div class="trame-level"><label for="trameLevel">Niveau</label><select id="trameLevel" class="trame-input"><option value="6e">6e</option><option value="5e">5e</option><option value="4e">4e</option><option value="3e">3e</option></select><span id="trameStats" class="trame-muted"></span></div>
+ <div class="trame-top-actions"><button type="button" class="trame-btn" id="trameAddChapter" disabled>＋ Nouveau chapitre</button><button id="trameSave" class="trame-btn primary" type="button" disabled>Enregistrer</button></div>
 </section>
-<p class="trame-helper">Modifie ici les intitulés <strong>théoriques</strong> et relie les activités déjà enregistrées dans ton atelier. La trame ne modifie aucun cahier d'élèves et n'impose aucune date. Tu pourras ensuite importer sa structure dans une classe ou l'utiliser dans ton planning.</p>
-<details class="trame-setup"><summary>Première utilisation : installer le stockage Supabase</summary>
- <p>Cette bibliothèque nécessite une table privée <code>svt_trames</code>, distincte des cahiers. Ouvre <strong>Supabase → SQL Editor</strong>, colle et exécute le script ci-dessous une seule fois. La trame pourra ensuite être enregistrée et réutilisée dans les autres pages du site.</p>
- <p><a href="propositions-sql/svt_trames.sql" target="_blank" rel="noopener">Afficher le script SQL d'installation</a></p>
-</details>
-<section id="trameChapters" class="trame-chapters" aria-label="Chapitres et séances"><p>Chargement de ta trame…</p></section>
+<div id="trameNotice" role="status" aria-live="polite" class="trame-notice" hidden></div>
+<details class="trame-setup" id="trameSetup" hidden><summary>Installation du stockage Supabase</summary><p>Si la table <code>svt_trames</code> n'existe pas encore, exécute une seule fois le <a href="propositions-sql/svt_trames.sql" target="_blank" rel="noopener">script d'installation</a> dans Supabase → SQL Editor.</p></details>
+<div id="trameChapters"><p>Chargement de ta trame…</p></div>
+<p class="trame-muted trame-storage-note">Les modèles sont enregistrés dans ton espace professeur. Les fichiers importés utilisent le stockage de documents du cahier et restent accessibles à qui possède leur lien direct ; n’y dépose pas de données confidentielles.</p>
 </main>
 <div id="trameBankModal" class="trame-modal" hidden>
  <section class="trame-dialog" role="dialog" aria-modal="true" aria-labelledby="trameBankTitle">
   <div class="trame-dialog-top"><h2 id="trameBankTitle">Choisir une activité de l’atelier</h2><button id="trameBankClose" class="trame-btn" type="button">✕ Fermer</button></div>
-  <p class="trame-muted">Les documents de ta banque sont réutilisés par référence, sans créer de copie ni les publier.</p>
   <input class="trame-input" id="trameBankSearch" type="search" placeholder="Rechercher un titre, une classe ou un chapitre…" aria-label="Rechercher des documents dans l’atelier">
   <div id="trameBankResults" class="trame-bank-results" aria-live="polite"></div>
  </section>
 </div>
+<dialog id="tramePublish" class="trame-publish-dialog">
+ <form id="tramePublishForm">
+ <div class="trame-dialog-top"><h2>Copier dans mes classes</h2><button id="tramePublishClose" type="button" class="trame-btn">✕ Fermer</button></div>
+ <p id="tramePublishTitle"></p>
+ <fieldset id="tramePublishClasses"><legend>Choisir une ou plusieurs classes</legend><div id="trameClassChoices"></div></fieldset>
+ <label class="trame-check"><input id="trameHidden" type="checkbox" checked> <span><strong>Masquer le chapitre aux élèves</strong><small>La copie sera dans les chapitres archivés du cahier. Tu pourras l'ouvrir, l'adapter puis la restaurer pour la rendre visible.</small></span></label>
+ <label class="trame-check"><input id="trameIncludeAtelier" type="checkbox" checked> <span>Inclure les liens vers les activités de l’atelier</span></label>
+ <p class="trame-publish-warning">Les chapitres déjà présents ne seront jamais remplacés. Les dates restent à compléter dans les classes. Si tu décoches le masquage, tous les contenus copiés, y compris les corrections, deviennent visibles dans le cahier élève.</p>
+ <div id="tramePublishResults" role="status" aria-live="polite"></div>
+ <div class="trame-dialog-actions"><button type="submit" class="trame-btn primary" id="tramePublishSubmit">Copier le chapitre</button></div>
+ </form>
+</dialog>
 <script src="config.js"></script><script src="session-prof.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>window.sb = window.sb || supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});</script>
-<script src="trame-model.js?v=1"></script>
-<script src="trame-page.js?v=1"></script>
-<script src="site-identite.js?v=1" defer></script>
+<script src="trame-model.js?v=2"></script>
+<script src="trame-page.js?v=2"></script>
 </body>
 </html>
