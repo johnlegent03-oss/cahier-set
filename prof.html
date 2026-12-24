@@ -665,13 +665,111 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 /* Garder les tailles et couleurs des segments formatés manuellement. */
 </style>
 <link rel="stylesheet" href="svt-fonts.css?v=1">
+<style id="prof-navigation-responsive">
+@media screen {
+  body > header#profHeader > .head {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"brand logout" "tools tools";
+    align-items:center;
+    gap:10px 18px;
+    box-sizing:border-box;
+    width:100%;
+    max-width:1600px!important;
+    min-height:0;
+    padding:12px clamp(14px,2vw,30px)!important;
+  }
+  body #profHeader .brand {
+    grid-area:brand;
+    min-width:0;
+    gap:10px;
+  }
+  #profHeader .brand > div:last-child {min-width:0}
+  body #profHeader .brand h1 {
+    font-size:clamp(18px,2vw,24px)!important;
+    line-height:1.2!important;
+    overflow-wrap:break-word;
+  }
+  #profHeader .brand p {margin:3px 0 0}
+  #profHeader .brand .logo {flex:0 0 auto}
+  body #profHeader #logoutBtn {
+    grid-area:logout;
+    justify-self:end;
+    align-self:center;
+    padding:8px 12px!important;
+    min-height:40px;
+    font-size:13px!important;
+    white-space:nowrap;
+    color:#65745d!important;
+    background:transparent!important;
+    border-radius:8px!important;
+  }
+  body #profHeader .workspace-actions {
+    grid-area:tools;
+    display:grid;
+    grid-template-columns:repeat(8,minmax(0,1fr));
+    align-items:stretch;
+    gap:7px;
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    border-top:1px solid #e1e5d6;
+    padding-top:10px;
+  }
+  body #profHeader .workspace-actions button.workspace-link {
+    box-sizing:border-box;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-width:0;
+    width:100%;
+    min-height:44px;
+    padding:8px 7px!important;
+    font-size:13px!important;
+    line-height:1.25;
+    text-align:center;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    color:#415b40!important;
+    background:#f6f7ed!important;
+    border:1px solid #d6deca!important;
+    border-radius:8px!important;
+    box-shadow:none!important;
+  }
+  body #profHeader .workspace-actions button.workspace-link:hover {
+    background:#e9efdf!important;
+    border-color:#a6b69a!important;
+  }
+  #profHeader .workspace-link svg {width:17px;height:17px;flex:0 0 17px}
+  @media (max-width:1250px) {
+    body #profHeader .workspace-actions {
+      grid-template-columns:repeat(4,minmax(0,1fr));
+    }
+  }
+  @media (max-width:680px) {
+    body > header#profHeader > .head {gap:8px 10px;padding:10px 12px!important}
+    body #profHeader .brand h1 {font-size:17px!important}
+    #profHeader .brand .logo {width:38px;height:38px}
+    body #profHeader #logoutBtn {font-size:12px!important;padding:7px 8px!important}
+    body #profHeader .workspace-actions {
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:6px;
+      padding-top:8px;
+    }
+  }
+  @media (max-width:650px) {
+    body:has(#svtDashboard) > header#profHeader {position:relative!important}
+  }
+}
+</style>
 </head>
 <body>
 <div id="printOverlay" aria-hidden="true"></div>
-<header><div class="head">
+<header id="profHeader"><div class="head">
   <div class="brand"><div class="logo"><img src="logo-svt.PNG" alt="Logo SVT" width="48" height="48" decoding="async"></div><div><h1>Cahier numérique de SVT</h1><p id="label">Éditeur professeur</p></div></div>
+  <button id="logoutBtn" type="button" class="hidden" onclick="logout()">Se déconnecter</button>
   <nav class="workspace-actions" aria-label="Navigation entre les espaces professeur"><button type="button" class="workspace-link" onclick="openScannerSpace()">📷 Scanner QCU</button><button type="button" class="workspace-link" onclick="openEvaluationsSpace()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 19V5M4 19h16M8 15v-4M12 15V7M16 15V9"/></svg>Évaluations et suivi</button><button type="button" class="workspace-link" onclick="Entrainement.open()">📚 Banque d’exercices</button><button type="button" class="workspace-link" onclick="openAtelierSpace()">🧩 Atelier pédagogique</button><button type="button" class="workspace-link" onclick="openPlanningSpace()">▦ Planning</button><button type="button" class="workspace-link" onclick="openTrameSpace()">📚 Trame pédagogique</button><button type="button" class="workspace-link" onclick="openDigitalSpace()">▤ Activités numériques</button><button type="button" class="workspace-link" onclick="openQrSpace()">▦ Comptes élèves</button>
-    <button id="logoutBtn" class="hidden" onclick="logout()">Se déconnecter</button></nav>
+  </nav>
 </div></header>
 <button id="globalHome" class="global-home" type="button" onclick="home()">🏠 Accueil</button>
 <select id="quickNav" class="quick-nav" aria-label="Accès rapide" onchange="quickNavigate(this.value)"><option value="home">🏠 Accueil</option></select>
