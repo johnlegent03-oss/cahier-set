@@ -788,7 +788,7 @@ body .entry[data-entry-type="bilan"] .entry-text.rich-editor {
 <script src="chapter-fold.js?v=20261215-5e2a"></script>
 <script src="cahier-rich-layout.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="trame-model.js?v=2"></script>
+<script src="trame-model.js?v=3"></script>
 <script>
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});
 const CLASSES={"TEST":["TEST"],"6e":["6e1","6e2","6e3","6e4","6e5"],"5e":["5e1","5e3","5e5"],"3e":["3e2","3e3"]};
@@ -2847,7 +2847,8 @@ async function importTrameChapter(){
   const {data}=await window.SvtTrame.read(sb,user.id,level);
   const chapter=window.SvtTrame.findChapter(data,choice.id);
   if(!chapter)throw new Error("Chapitre introuvable dans la trame actualisée.");
-  if(!confirm("Ajouter le chapitre « "+(choice.customTitle||chapter.titre)+" » au cahier de "+targetClass+" ?"+
+  const unavailable=window.SvtTrame.unavailableDigital(chapter,targetClass);
+  if(!confirm("Ajouter le chapitre « "+(choice.customTitle||chapter.titre)+" » au cahier de "+targetClass+" ?"+(unavailable.length?" Activités numériques non copiées (classe non autorisée) : "+unavailable.map(a=>a.label).join(", ")+".":"")+
    (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les liens vers l’atelier ne seront pas publiés. Le reste du modèle sera copié.")))return;
   const prepared=window.SvtTrame.toCahierChapter(chapter,targetClass,choice.includeActivities);
   if(choice.customTitle)prepared.titre=window.SvtTrame.escapeHtml(choice.customTitle);
@@ -2870,7 +2871,8 @@ async function importTrameSession(chapterIndex){
   const {data}=await window.SvtTrame.read(sb,user.id,level);
   const ref=window.SvtTrame.findSession(data,choice.id);
   if(!ref)throw new Error("Séance introuvable dans la trame actualisée.");
-  if(!confirm("Ajouter la séance « "+(choice.customTitle||ref.session.titre)+" » au cahier de "+targetClass+" ?"+
+  const unavailable=window.SvtTrame.unavailableDigital(ref.session,targetClass);
+  if(!confirm("Ajouter la séance « "+(choice.customTitle||ref.session.titre)+" » au cahier de "+targetClass+" ?"+(unavailable.length?" Activités numériques non copiées (classe non autorisée) : "+unavailable.map(a=>a.label).join(", ")+".":"")+
    (choice.includeActivities?" Les liens des fiches seront publiés aux élèves.":" Les liens vers l’atelier ne seront pas publiés. Le reste du modèle sera copié.")))return;
   if(await saveChapter(chapterIndex)!==true)return;
   const ch=normalizeChapter(currentClassData.contenu.chapitres[chapterIndex]);
