@@ -165,3 +165,12 @@ body{background:#f5f2e5;background-image:repeating-linear-gradient(0deg,#9682530
 .trame-crop-canvas canvas{display:block;max-width:100%;max-height:62vh;width:auto;height:auto;object-fit:contain;touch-action:none;cursor:crosshair}
 .trame-crop-status{min-height:1.4em;font-size:13px;color:#516b51}
 .trame-crop-dialog .trame-dialog-actions{gap:8px;flex-wrap:wrap}
+
+/* Activités natives avec compte élève. */
+.trame-block.type-digital{border-left-color:#3a7768;background:#edf5ee}
+.trame-digital-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.trame-digital-card>div:first-child{min-width:0;flex:1}
+.trame-digital-card p{margin:4px 0;color:#526b59;font-size:14px}
+.trame-digital-card small{display:block;color:#526b59;font-size:13px}
+#trameDigitalDialog .trame-bank-results{margin:12px 0}
+#trameDigitalDialog .trame-bank-result small{display:block}
