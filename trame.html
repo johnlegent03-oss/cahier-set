@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trame pédagogique — Espace professeur SVT</title>
-<link rel="stylesheet" href="trame.css?v=3">
+<link rel="stylesheet" href="trame.css?v=4">
 <link rel="stylesheet" href="svt-fonts.css?v=1">
 </head>
 <body>
@@ -30,6 +30,12 @@
   <div id="trameBankResults" class="trame-bank-results" aria-live="polite"></div>
  </section>
 </div>
+<dialog id="trameDigitalDialog" class="trame-publish-dialog">
+ <div class="trame-dialog-top"><h2>Choisir une activité numérique</h2><button id="trameDigitalClose" type="button" class="trame-btn">✕ Fermer</button></div>
+ <p>Les élèves utiliseront leur compte personnel. L’association n’active pas automatiquement l’accès d’une classe.</p>
+ <div id="trameDigitalResults" class="trame-bank-results" aria-live="polite"></div>
+ <p><a href="activites-prof.html" target="_blank" rel="noopener">Ouvrir la gestion des activités numériques ↗</a></p>
+</dialog>
 <dialog id="tramePublish" class="trame-publish-dialog">
  <form id="tramePublishForm">
  <div class="trame-dialog-top"><h2>Copier dans mes classes</h2><button id="tramePublishClose" type="button" class="trame-btn">✕ Fermer</button></div>
@@ -38,6 +44,7 @@
  <label class="trame-check"><input id="trameHidden" type="checkbox" checked> <span><strong>Masquer le chapitre aux élèves</strong><small>La copie sera dans les chapitres archivés du cahier. Tu pourras l'ouvrir, l'adapter puis la restaurer pour la rendre visible.</small></span></label>
  <label class="trame-check"><input id="trameIncludeAtelier" type="checkbox" checked> <span>Inclure les liens vers les activités de l’atelier</span></label>
  <p class="trame-publish-warning">Les chapitres déjà présents ne seront jamais remplacés. Les dates restent à compléter dans les classes. Si tu décoches le masquage, tous les contenus copiés, y compris les corrections, deviennent visibles dans le cahier élève.</p>
+ <p id="tramePublishDigital" class="trame-publish-warning" hidden></p>
  <div id="tramePublishResults" role="status" aria-live="polite"></div>
  <div class="trame-dialog-actions"><button type="submit" class="trame-btn primary" id="tramePublishSubmit">Copier le chapitre</button></div>
  </form>
@@ -45,7 +52,7 @@
 <script src="config.js"></script><script src="session-prof.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>window.sb = window.sb || supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.svtSession?.storage || window.sessionStorage}});</script>
-<script src="trame-model.js?v=2"></script>
-<script src="trame-page.js?v=3"></script>
+<script src="trame-model.js?v=3"></script>
+<script src="trame-page.js?v=4"></script>
 </body>
 </html>
