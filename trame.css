@@ -151,3 +151,17 @@ body{background:#f5f2e5;background-image:repeating-linear-gradient(0deg,#9682530
 #tramePublishResults a{color:#305d3e;text-decoration:underline;font-weight:750}
 @media(max-width:950px){.trame-workspace{grid-template-columns:190px minmax(0,1fr);gap:12px}.trame-chapter-head{align-items:flex-start}.trame-sidebar{padding:10px}.trame-panel{padding:13px}}
 @media(max-width:700px){.trame-shell{padding:16px 10px 55px}.trame-workspace{grid-template-columns:minmax(0,1fr)}.trame-sidebar{position:static;max-height:none}.trame-chapter-list{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}.trame-sidebar>.trame-btn{width:auto}.trame-bar{position:relative;top:auto}.trame-chapter-head{padding:12px}.trame-session-content{padding:9px}.trame-panel{padding:12px}.trame-actions .trame-btn{padding:7px 8px}.trame-rich.role-chapter{font-size:25px}.trame-rich.role-objective,.trame-rich.role-session,.trame-rich.role-problem{font-size:20px}.trame-toolbar{gap:4px}.trame-tool{padding:4px 6px}.trame-block{padding:9px}.trame-publish-dialog{padding:13px}.trame-top{gap:10px}}
+
+/* Placement libre compatible avec le format du cahier professeur/élève. */
+.trame-rich{position:relative;overflow:auto;isolation:isolate}
+.trame-rich img{cursor:move;touch-action:none;user-select:none;box-sizing:border-box}
+.trame-image-controls{position:fixed;z-index:19;border:2px solid #47734c;pointer-events:none;box-shadow:0 0 0 1px #fff}
+.trame-image-controls button{pointer-events:auto;font:700 12px Nunito,Arial,sans-serif}
+.trame-image-crop{position:absolute;top:3px;right:3px;border:1px solid #526f4d;border-radius:6px;padding:5px 8px;background:#fffdf6;color:#34533b;cursor:pointer;box-shadow:0 1px 5px #0002}
+.trame-image-resize{position:absolute;right:-8px;bottom:-8px;width:18px;height:18px;border:3px solid #47734c;border-radius:50%;background:#fff;cursor:nwse-resize;touch-action:none;box-shadow:0 1px 5px #0003;padding:0}
+.trame-crop-dialog{width:max-content;max-width:calc(100vw - 24px)}
+.trame-crop-dialog h2{margin:0 0 8px}
+.trame-crop-canvas{display:flex;justify-content:center;margin:12px 0}
+.trame-crop-canvas canvas{display:block;max-width:100%;max-height:62vh;width:auto;height:auto;object-fit:contain;touch-action:none;cursor:crosshair}
+.trame-crop-status{min-height:1.4em;font-size:13px;color:#516b51}
+.trame-crop-dialog .trame-dialog-actions{gap:8px;flex-wrap:wrap}
