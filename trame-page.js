@@ -20,6 +20,7 @@ function objectFor(el){
 function setBusy(value){
  state.busy=value;refreshHeader();
  $("#trameChapters").inert=value;
+ placeImageControls();
 }
 function refreshHeader(){
  const ch=state.data.chapitres;
@@ -47,7 +48,7 @@ function toolbar(allowMedia=true){
  +'<select data-format-select="fontSize" class="trame-tool" aria-label="Taille du texte"><option value="">Taille</option><option value="2">13</option><option value="3">16</option><option value="4">18</option><option value="5">24</option><option value="6">32</option></select>'
  +'<select data-format-select="foreColor" class="trame-tool" aria-label="Couleur du texte"><option value="">Couleur</option><option value="#24372a">Noir</option><option value="#c62828">Rouge</option><option value="#238b45">Vert</option><option value="#2471a3">Bleu</option><option value="#7434a6">Violet</option></select>'
  +format("removeFormat","Aa","Effacer la mise en forme")
- +(allowMedia?format("table","▦ Tableau","Insérer un tableau")+format("image","🖼 Image","Insérer une image depuis cet appareil")+format("image-size","↔ Taille image","Modifier la taille de l’image sélectionnée")+format("link","🔗 Lien","Insérer un lien ou une URL de vidéo")+format("video","▶ Vidéo","Importer une vidéo MP4 ou WebM"):"")
+ +(allowMedia?format("table","▦ Tableau","Insérer un tableau")+format("image","🖼 Image","Insérer une image depuis cet appareil")+format("image-size","↔ Taille image","Modifier la taille de l’image sélectionnée")+format("image-crop","✂ Rogner","Rogner l’image sélectionnée")+format("link","🔗 Lien","Insérer un lien ou une URL de vidéo")+format("video","▶ Vidéo","Importer une vidéo MP4 ou WebM"):"")
  +'</div>';
 }
 function attrs(kind,id,key){
@@ -104,13 +105,13 @@ function chapterEditor(ch){
  +'<div class="trame-bottom-actions">'+btn("save","💾 Enregistrer",ch.id,'data-primary="true"')+btn("publish","Copier dans mes classes",ch.id)+'</div></article>';
 }
 function render(){
- ranges.clear();images.clear();
+ ranges.clear();clearImageSelection();
  const root=$("#trameChapters");
  if(!state.ready){root.innerHTML='<div class="trame-empty">Connecte-toi depuis l’espace professeur pour retrouver tes chapitres modèles.</div>';refreshHeader();return;}
  if(!chapter())state.selected=state.data.chapitres[0]?.id||null;
  if(!state.selected){root.innerHTML='<section class="trame-empty"><h2>Ta trame '+esc(state.niveau)+' est vide</h2><p>Crée un chapitre modèle complet, sans dates ni classe imposée.</p>'+btn("chapter-new","＋ Créer un chapitre",'','data-primary="true"')+'</section>';refreshHeader();return;}
  root.innerHTML='<div class="trame-workspace">'+chapterList()+chapterEditor(chapter())+'</div>';
- refreshHeader();
+ refreshImageLayout();refreshHeader();
 }
 function updateRich(editor){
  const obj=objectFor(editor);if(!obj)return;
@@ -124,7 +125,7 @@ function updateRich(editor){
   }else{const label=$('[data-session-name="'+obj.id+'"]');if(label)label.textContent=obj.titre||"Nouvelle séance";}
  }else if(editor.dataset.key==="objectifHtml")obj.objectif=M.plain(html).slice(0,1200);
  else if(editor.dataset.key==="problemeHtml")obj.probleme=M.plain(html).slice(0,1200);
- dirty();
+ dirty();refreshEditorHeight(editor);placeImageControls();
 }
 async function load(niveau){
  state.ready=false;state.niveau=niveau;state.dirty=false;state.selected=null;state.closed.clear();
@@ -216,16 +217,191 @@ async function attachFile(input){
  catch(error){notice("Import impossible : "+(error.message||error),true);input.value="";}
  finally{setBusy(false);}
 }
+// Les contrôles sont hors du contenteditable : aucune poignée, sélection ou
+// interface temporaire ne peut se retrouver dans le chapitre enregistré.
+let selectedImage=null,imageControls=null,imageGesture=null,cropOpen=false;
+function refreshEditorHeight(editor){
+ if(!editor?.isConnected)return;
+ let bottom=0;
+ for(const el of editor.querySelectorAll('img[style],[data-rich-text-box]')){
+  if(el.style.position!=="absolute"||!el.getClientRects().length)continue;
+  bottom=Math.max(bottom,el.offsetTop+el.offsetHeight+16);
+ }
+ editor.style.minHeight=bottom?Math.ceil(Math.max(100,bottom))+"px":"";
+}
+function refreshImageLayout(){
+ document.querySelectorAll(".trame-rich").forEach(refreshEditorHeight);
+ placeImageControls();
+}
+function clearImageSelection(){
+ selectedImage=null;images.clear();if(imageControls)imageControls.hidden=true;
+}
+function selectImage(img){
+ const editor=img?.closest(".trame-rich");if(!editor)return;
+ images.clear();images.set(editor.id,img);selectedImage=img;
+ if(!imageControls){
+  imageControls=document.createElement("div");imageControls.className="trame-image-controls";imageControls.hidden=true;
+  const crop=document.createElement("button");crop.type="button";crop.className="trame-image-crop";crop.textContent="✂ Rogner";crop.title="Rogner cette image";
+  crop.addEventListener("pointerdown",e=>e.preventDefault());
+  crop.addEventListener("click",()=>{const image=selectedImage;if(image)cropImage(image.closest(".trame-rich"),image);});
+  const handle=document.createElement("button");handle.type="button";handle.className="trame-image-resize";handle.title="Glisser pour redimensionner";handle.setAttribute("aria-label","Redimensionner l’image (glisser la poignée)");
+  handle.addEventListener("pointerdown",e=>beginImageGesture(e,selectedImage,"resize"));
+  handle.addEventListener("keydown",e=>{
+   if(!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)||!selectedImage||state.busy)return;
+   e.preventDefault();const image=selectedImage,edit=image.closest(".trame-rich");
+   const r=image.getBoundingClientRect(),delta=["ArrowLeft","ArrowUp"].includes(e.key)?-10:10;
+   resizeImage(image,edit,r.width+delta,r.height/r.width);updateRich(edit);refreshEditorHeight(edit);placeImageControls();
+  });
+  imageControls.append(crop,handle);document.body.append(imageControls);
+ }
+ placeImageControls();
+}
+function placeImageControls(){
+ if(!imageControls)return;
+ const img=selectedImage,editor=img?.closest(".trame-rich");
+ if(!img?.isConnected||!editor||!img.getClientRects().length||state.busy||cropOpen){imageControls.hidden=true;return;}
+ const r=img.getBoundingClientRect(),e=editor.getBoundingClientRect();
+ const l=Math.max(0,e.left,r.left),t=Math.max(0,e.top,r.top);
+ const right=Math.min(window.innerWidth,e.right,r.right),bottom=Math.min(window.innerHeight,e.bottom,r.bottom);
+ if(right-l<3||bottom-t<3){imageControls.hidden=true;return;}
+ imageControls.style.cssText="left:"+l+"px;top:"+t+"px;width:"+(right-l)+"px;height:"+(bottom-t)+"px";
+ imageControls.hidden=false;
+ imageControls.querySelector(".trame-image-resize").hidden=r.right>right+1||r.bottom>bottom+1;
+ imageControls.querySelector(".trame-image-crop").hidden=r.top<t-1||imageGesture!==null;
+}
+function resizeImage(img,editor,desired,ratio){
+ const left=img.style.position==="absolute"?Math.max(0,parseFloat(img.style.left)||0):0;
+ const parentWidth=img.style.position==="absolute"?editor.clientWidth:(img.parentElement?.clientWidth||editor.clientWidth);
+ const max=Math.max(1,parentWidth-left-2);
+ const width=Math.round(Math.max(Math.min(40,max),Math.min(max,desired)));
+ img.style.width=width+"px";img.style.height=Math.max(1,Math.round(width*ratio))+"px";img.style.maxWidth="100%";
+}
+function beginImageGesture(e,img,mode){
+ if(!img?.isConnected||state.busy||cropOpen||imageGesture||e.button!==0||!e.isPrimary)return;
+ const editor=img.closest(".trame-rich");if(!editor)return;
+ e.preventDefault();selectImage(img);
+ const r=img.getBoundingClientRect(),er=editor.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ imageGesture={img,editor,mode,id:e.pointerId,x:e.clientX,y:e.clientY,w:r.width,h:r.height,
+  left:r.left-er.left-editor.clientLeft+editor.scrollLeft,top:r.top-er.top-editor.clientTop+editor.scrollTop,
+  scrollX:editor.scrollLeft,scrollY:editor.scrollTop,changed:false};
+ // Capture sur l'éditeur et non sur l'image, que l'on peut sortir d'un paragraphe.
+ try{editor.setPointerCapture(e.pointerId);}catch(_){}
+ placeImageControls();
+}
+function moveImageGesture(e){
+ const g=imageGesture;if(!g||e.pointerId!==g.id||!g.img.isConnected)return;
+ const dx=e.clientX-g.x+g.editor.scrollLeft-g.scrollX,dy=e.clientY-g.y+g.editor.scrollTop-g.scrollY;
+ if(!g.changed&&Math.hypot(dx,dy)<4)return;
+ e.preventDefault();
+ const {img,editor}=g;
+ if(g.mode==="move"){
+  if(!g.changed){
+   const parent=img.parentElement;
+   if(parent!==editor){
+    editor.append(img);
+    // Retirer seulement un paragraphe devenu réellement vide ; ne jamais
+    // effacer une cellule, une zone de texte ou du contenu adjacent.
+    if(["P","DIV"].includes(parent.tagName)&&!parent.attributes.length&&!parent.textContent.trim()&&!parent.children.length)parent.remove();
+   }
+   img.style.position="absolute";img.style.display="block";img.style.margin="0";
+   img.style.width=Math.round(g.w)+"px";img.style.height=Math.round(g.h)+"px";img.style.zIndex="1";
+  }
+  img.style.left=Math.round(Math.max(0,Math.min(Math.max(0,editor.clientWidth-img.offsetWidth-2),g.left+dx)))+"px";
+  img.style.top=Math.round(Math.max(0,g.top+dy))+"px";
+ }else{
+  const delta=Math.abs(dx)>=Math.abs(dy)?dx:dy*g.w/g.h;
+  resizeImage(img,editor,g.w+delta,g.h/g.w);
+ }
+ g.changed=true;refreshEditorHeight(editor);placeImageControls();
+}
+function endImageGesture(e){
+ const g=imageGesture;if(!g||e.pointerId!==g.id)return;
+ imageGesture=null;
+ if(g.changed&&g.editor.isConnected){updateRich(g.editor);refreshEditorHeight(g.editor);}
+ placeImageControls();
+}
+async function cropImage(editor,img){
+ if(!editor?.contains(img)||state.busy||cropOpen)return;
+ cropOpen=true;placeImageControls();
+ let dialog=null;
+ try{
+  const source=new Image();source.crossOrigin="anonymous";
+  await new Promise((resolve,reject)=>{
+   source.onload=resolve;source.onerror=()=>reject(Error("Impossible de charger cette image pour le rognage (accès au fichier refusé ou lien indisponible)."));source.src=img.src;
+  });
+  if(!editor.contains(img))throw Error("Le champ de l’image n’est plus ouvert.");
+  const nw=source.naturalWidth,nh=source.naturalHeight,scale=Math.min(1,900/nw,600/nh);
+  const cw=Math.max(1,Math.round(nw*scale)),ch=Math.max(1,Math.round(nh*scale));
+  // Vérifier l'accès aux pixels avant de proposer l'enregistrement.
+  dialog=document.createElement("dialog");dialog.className="trame-publish-dialog trame-crop-dialog";
+  dialog.innerHTML='<h2>Rogner l’image</h2><p>Trace un rectangle autour de la partie à conserver.</p><div class="trame-crop-canvas"></div><p class="trame-crop-status" role="status" aria-live="polite"></p><div class="trame-dialog-actions"><button type="button" class="trame-btn trame-crop-cancel">Annuler</button><button type="button" class="trame-btn primary trame-crop-confirm" disabled>Appliquer le rognage</button></div>';
+  const canvas=document.createElement("canvas");canvas.width=cw;canvas.height=ch;canvas.setAttribute("aria-label","Zone de sélection du rognage");dialog.querySelector(".trame-crop-canvas").append(canvas);
+  const ctx=canvas.getContext("2d");ctx.drawImage(source,0,0,cw,ch);ctx.getImageData(0,0,1,1);
+  const confirm=dialog.querySelector(".trame-crop-confirm"),cancel=dialog.querySelector(".trame-crop-cancel"),status=dialog.querySelector(".trame-crop-status");
+  let start=null,rect=null,pointer=null,saving=false;
+  const point=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(cw,(e.clientX-r.left)*cw/r.width)),y:Math.max(0,Math.min(ch,(e.clientY-r.top)*ch/r.height))};};
+  const paint=()=>{
+   ctx.clearRect(0,0,cw,ch);ctx.drawImage(source,0,0,cw,ch);
+   if(rect){
+    const{x,y,w,h}=rect;ctx.fillStyle="#20282080";ctx.fillRect(0,0,cw,y);ctx.fillRect(0,y,x,h);ctx.fillRect(x+w,y,cw-x-w,h);ctx.fillRect(0,y+h,cw,ch-y-h);
+    ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+   }
+   confirm.disabled=saving||!rect||rect.w<2||rect.h<2;
+  };
+  canvas.addEventListener("pointerdown",e=>{
+   if(saving||e.button!==0||pointer!==null)return;e.preventDefault();pointer=e.pointerId;start=point(e);rect=null;canvas.setPointerCapture(pointer);paint();
+  });
+  function track(e){
+   if(pointer!==e.pointerId||!start)return;
+   const p=point(e);rect={x:Math.min(start.x,p.x),y:Math.min(start.y,p.y),w:Math.abs(start.x-p.x),h:Math.abs(start.y-p.y)};paint();
+  }
+  canvas.addEventListener("pointermove",track);
+  canvas.addEventListener("pointerup",e=>{if(pointer===e.pointerId){track(e);pointer=null;start=null;}});
+  canvas.addEventListener("pointercancel",()=>{pointer=null;start=null;rect=null;paint();});
+  cancel.onclick=()=>{if(!saving)dialog.close();};
+  dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
+  dialog.addEventListener("close",()=>{dialog.remove();cropOpen=false;placeImageControls();},{once:true});
+  confirm.onclick=async()=>{
+   if(!rect||saving||rect.w<2||rect.h<2)return;
+   saving=true;confirm.disabled=true;cancel.disabled=true;status.textContent="Enregistrement de l’image rognée…";
+   setBusy(true);
+   try{
+    const x=Math.floor(rect.x*nw/cw),y=Math.floor(rect.y*nh/ch);
+    const w=Math.min(nw-x,Math.max(1,Math.round(rect.w*nw/cw))),h=Math.min(nh-y,Math.max(1,Math.round(rect.h*nh/ch)));
+    const out=document.createElement("canvas");out.width=w;out.height=h;out.getContext("2d").drawImage(source,x,y,w,h,0,0,w,h);
+    const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(Error("Impossible de créer l’image rognée.")),"image/png"));
+    const url=await upload(new File([blob],"image-rognee.png",{type:"image/png"}),"image");
+    if(!editor.contains(img))throw Error("Le champ de l’image n’est plus ouvert.");
+    const displayed=img.getBoundingClientRect().width;
+    const nextWidth=Math.max(1,Math.round((displayed||nw)*w/nw));
+    img.src=url;img.style.width=nextWidth+"px";img.style.height=Math.max(1,Math.round(nextWidth*h/w))+"px";
+    updateRich(editor);refreshEditorHeight(editor);notice("Image rognée. Enregistre le chapitre pour conserver la modification.");dialog.close();
+   }catch(error){status.textContent="Rognage impossible : "+(error.message||error);saving=false;confirm.disabled=false;cancel.disabled=false;}
+   finally{setBusy(false);placeImageControls();}
+  };
+  document.body.append(dialog);dialog.showModal();
+ }catch(error){
+  dialog?.remove();cropOpen=false;placeImageControls();notice("Rognage impossible : "+(error.message||error),true);
+ }
+}
+
 function runFormat(button){
  const editor=button.closest(".trame-editor-wrap")?.querySelector(".trame-rich");
  if(!editor||state.busy)return;
  const action=button.dataset.format;
  if(action==="image"||action==="video"){pickMedia(editor,action);return;}
- if(action==="image-size"){
+ if(action==="image-size"||action==="image-crop"){
   const img=images.get(editor.id);
-  if(!img||!editor.contains(img)){notice("Clique d’abord sur l’image dont tu veux modifier la taille.");return;}
-  const width=Number(prompt("Largeur de l’image (en % de la zone, 10 à 100)",parseInt(img.style.width)||75));
-  if(width>=10&&width<=100){img.style.width=width+"%";img.style.height="auto";img.style.maxWidth="100%";updateRich(editor);}
+  if(!img||!editor.contains(img)){notice("Clique d’abord sur l’image à modifier.");return;}
+  if(action==="image-crop"){cropImage(editor,img);return;}
+  const current=Math.round(img.getBoundingClientRect().width/Math.max(1,editor.clientWidth)*100);
+  const width=Number(prompt("Largeur de l’image (en % de la zone, 10 à 100)",Math.min(100,Math.max(10,current))));
+  if(width>=10&&width<=100){
+   if(img.style.position==="absolute")resizeImage(img,editor,editor.clientWidth*width/100,img.offsetHeight/Math.max(1,img.offsetWidth));
+   else{img.style.width=width+"%";img.style.height="auto";img.style.maxWidth="100%";}
+   updateRich(editor);
+  }
   return;
  }
  if(action==="link"){
@@ -358,11 +534,23 @@ function bind(){
   if(special==="vocab"){ch.vocabulaire=e.target.value.split(/\n/).map(x=>{const i=x.indexOf("|");return i<0?null:{mot:x.slice(0,i).trim(),definition:x.slice(i+1).trim()}}).filter(v=>v?.mot&&v.definition);dirty();}
   if(special==="skills"){const existing=ch.competences;ch.competences=[...new Set(e.target.value.split(/\n/).map(x=>x.trim()).filter(Boolean))].map(nom=>existing.find(x=>x.nom===nom)||{nom,specific:[],exercices:[],training:""});dirty();}
  });
+ root.addEventListener("pointerdown",e=>{
+  const img=e.target.closest?.(".trame-rich img");
+  if(img)beginImageGesture(e,img,"move");
+  else if(!e.target.closest?.(".trame-toolbar"))clearImageSelection();
+ });
+ root.addEventListener("dragstart",e=>{if(e.target.closest?.(".trame-rich img"))e.preventDefault();});
+ window.addEventListener("pointermove",moveImageGesture,{passive:false});
+ window.addEventListener("pointerup",endImageGesture);
+ window.addEventListener("pointercancel",endImageGesture);
+ root.addEventListener("load",e=>{if(e.target.matches?.(".trame-rich img")){refreshEditorHeight(e.target.closest(".trame-rich"));placeImageControls();}},true);
+ window.addEventListener("resize",refreshImageLayout);
+ window.addEventListener("scroll",placeImageControls,true);
  root.addEventListener("mousedown",e=>{if(e.target.closest("[data-format]"))e.preventDefault();});
  root.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]");if(action){act(action);return;}
   const format=e.target.closest("[data-format]");if(format){runFormat(format);return;}
-  const image=e.target.closest(".trame-rich img");if(image){const edit=image.closest(".trame-rich");images.set(edit.id,image);}
+  const image=e.target.closest(".trame-rich img");if(image)selectImage(image);
  });
  root.addEventListener("change",e=>{
   const select=e.target.closest("[data-format-select]");if(select&&select.value){
@@ -371,7 +559,7 @@ function bind(){
   }
   if(e.target.matches(".trame-file-input"))attachFile(e.target);
  });
- root.addEventListener("toggle",e=>{const key=e.target.dataset?.collapse;if(key){if(e.target.open)state.closed.delete(key);else state.closed.add(key);}},true);
+ root.addEventListener("toggle",e=>{const key=e.target.dataset?.collapse;if(key){if(e.target.open)state.closed.delete(key);else state.closed.add(key);refreshImageLayout();}},true);
  root.addEventListener("paste",e=>{
   const editor=e.target.closest(".trame-rich");if(!editor)return;
   const html=e.clipboardData?.getData("text/html");if(html){e.preventDefault();remember(editor);insertHtml(editor,M.sanitizeRichHtml(html));}
