@@ -64,6 +64,7 @@ button.link{border:0;background:none;color:var(--green);font-weight:700;padding:
 <link rel="stylesheet" href="chapter-fold.css?v=2">
 <link rel="stylesheet" href="cahier-charte.css?v=3">
 <script src="config.js"></script><script src="session-eleve.js?v=priorites4"></script>
+<script src="trame-model.js?v=3"></script>
 <link rel="stylesheet" href="carnet.css?v=2"><link rel="stylesheet" href="entrainement/banque.css?v=1">
 <script src="entrainement/catalogue.js?v=20261216-dig1"></script>
 <script src="entrainement/banque.js?v=priorites4"></script>
@@ -76,7 +77,11 @@ const $=id=>document.getElementById(id), app=$('app');
 let portal=null, activeTab='accueil',publicPractice=false;
 const fn=SUPABASE_URL+'/functions/v1/student-portal';
 function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+String(value||'')+'</div>','text/html'),root=doc.body.firstElementChild;if(!root)return '';root.querySelectorAll('script,style,iframe,object,embed,form,input,button').forEach(x=>x.remove());root.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==='href'||a.name==='src')&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name);}));return root.innerHTML;}
+function cleanRich(value){const doc=new DOMParser().parseFromString('<div>'+String(value||'')+'</div>','text/html'),root=doc.body.firstElementChild;if(!root)return '';root.querySelectorAll('script,style,iframe,object,embed,form,input,button').forEach(x=>x.remove());root.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{if(/^on/i.test(a.name)||((a.name==='href'||a.name==='src')&&/^\s*javascript:/i.test(a.value)))el.removeAttribute(a.name);}));
+ // Les activités natives partagent la session personnelle de cet onglet.
+ // Ne pas ouvrir un nouvel onglet sans code, contrairement aux PDF/HTML.
+ root.querySelectorAll("a[href]").forEach(a=>{if(window.SvtTrame?.digitalFromUrl(a.getAttribute("href"))){a.setAttribute("target","_self");a.removeAttribute("rel");}});
+ return root.innerHTML;}
 async function api(token){const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({action:'access',token})});const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Accès refusé');return j.data;}
 function chapterHtml(ch,index){
  const pdf=(url,label)=>{try{const u=new URL(url,location.href);return url&&/^https?:$/.test(u.protocol)?'<a class="resource" href="'+esc(u.href)+'" target="_blank" rel="noopener">'+esc(label)+'</a>':'';}catch{return '';}};
@@ -450,7 +455,14 @@ function loginForm(message=''){
  $('enter').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await SVTCompte.login($('secret').value);$('secret').value='';await openAccount()}catch(err){$('warn').textContent=err.message;b.disabled=false}};
 }
 async function openAccount(){
- portal=(await SVTCompte.call('portal')).data;usageEnabled=true;render();
+ portal=(await SVTCompte.call('portal')).data;usageEnabled=true;
+ const url=new URL(location.href),activity=window.SvtTrame?.getDigitalActivity(url.searchParams.get("activity"));
+ if(activity){
+  if(Array.isArray(portal[activity.portalKey])){location.replace(activity.file);return;}
+  url.searchParams.delete("activity");history.replaceState(null,"",url);
+  render();const info=document.createElement("p");info.className="panel";info.setAttribute("role","status");info.textContent="Cette activité numérique n’est pas ouverte pour ta classe. Les réponses déjà enregistrées sont conservées.";app.prepend(info);return;
+ }
+ render();
 }
 function accountPanel(){
  if(!SVTCompte.get())return '';
