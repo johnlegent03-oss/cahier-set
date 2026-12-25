@@ -155,7 +155,7 @@ app.addEventListener('click',e=>{
  const n=Number(b.dataset.num);
  if(b.dataset.section==='eval')evalNumber=n;
  else chapterNumber=n;
- render();app.querySelector('.chapter-picks [aria-pressed=true]')?.focus({preventScroll:true});
+ render();recordTab();app.querySelector('.chapter-picks [aria-pressed=true]')?.focus({preventScroll:true});
 });
 function chapterHome(){
  const list=chaptersForStudent();
@@ -240,7 +240,7 @@ function competencyHtml(){
 
 const levelNames={TBM:'Très bonne maîtrise',MS:'Maîtrise satisfaisante',MF:'Maîtrise fragile',MI:'Maîtrise insuffisante'};
 const pill=code=>'<span class="pill '+esc(code)+'">'+esc(levelNames[code]||code)+'</span>';
-function goTab(name){activeTab=name;render();window.scrollTo({top:0,behavior:'smooth'});}
+function goTab(name){activeTab=name;render();recordTab();window.scrollTo({top:0,behavior:'smooth'});}
 function trendText(x){return x.trend===null?'Évolution à confirmer':x.trend>0?'↑ En progrès depuis la précédente évaluation':x.trend<0?'À consolider depuis la précédente évaluation':'→ Niveau stable';}
 function progressRow(x,full){
  return '<article class="progress-row"><div class="progress-head"><strong>'+esc(x.name)+'</strong>'+pill(x.latest.directLevel)+'</div>'+evolution(x)+'<p class="muted history">'+x.items.length+' évaluation(s) renseignée(s) · Dernière : '+esc(x.latest.title)+'</p>'+
@@ -419,15 +419,38 @@ function remRunHtml(){
  }
  return out+'</section>';
 }
+let usageEnabled=false;
+function recordUse(p_kind,p_title){
+ if(!usageEnabled||!SVTCompte.get())return;
+ fetch(SUPABASE_URL+'/rest/v1/rpc/svt_usage_click',{method:'POST',keepalive:true,headers:{apikey:SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:SVTCompte.get(),p_kind,p_title:p_title.replace(/\s+/g,' ').trim().slice(0,160)})}).catch(()=>{});
+}
+function recordTab(){
+ if(activeTab==='evaluations'&&app.querySelector('.chapter-picks'))recordUse('Évaluations',evalNumber?'Chapitre '+evalNumber:'Non classées');
+ if(['cahier','entrainement'].includes(activeTab)){
+  const item=chaptersForStudent().find(x=>x.n===chapterNumber);
+  if(item)recordUse(activeTab==='cahier'?'Cahier':'Entraînement','Ch. '+item.n+' · '+item.title);
+ }
+}
+function recordLink(e){
+ const link=e.target.closest('a[href]');if(!link||!usageEnabled)return;
+ const card=link.closest('.training-card'),lesson=link.closest('.lesson'),activity=link.closest('#activities article');
+ const label=link.textContent.trim();
+ const kind=/corrig|correction/i.test(label)?'Correction':/mémo/i.test(label)?'Mémo':card?'Exercice':activity||/activité/i.test(label)?'Activité':'Document';
+ const prefix=['cahier','entrainement'].includes(activeTab)?'Ch. '+chapterNumber:'';
+ const title=card?.querySelector('strong')?.textContent||lesson?.querySelector('h3')?.textContent||activity?.querySelector('strong')?.textContent;
+ recordUse(kind,[prefix,title,label||kind].filter(Boolean).join(' · '));
+}
+app.addEventListener('click',recordLink,true);
+app.addEventListener('auxclick',e=>{if(e.button===1)recordLink(e)},true);
 function loginForm(message=''){
  $('tabs').classList.add('hidden');
- app.innerHTML='<section class="panel" style="max-width:460px;margin:6vh auto;padding:clamp(18px,5vw,36px)"><small>MON ESPACE PERSONNEL</small><h2>Bienvenue !</h2><form id="enter"><label for="secret">Ton code personnel</label><input id="secret" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required maxlength="20" style="display:block;width:100%;font:600 19px monospace;letter-spacing:1px;padding:14px;border:1px solid #79988a;border-radius:12px;margin:10px 0"><label><input type="checkbox" id="showCode"> Afficher le code</label><p><button style="background:#195443;color:white;border:0;border-radius:12px;padding:14px;width:100%;font:inherit;cursor:pointer">Ouvrir mon espace →</button></p><p id="warn" role="alert"></p></form><p>Les tirets sont facultatifs. Si tu as perdu ton code, demande à ton professeur de le remplacer.</p><a href="index.html">← Cahier de la classe</a></section>';
+ app.innerHTML='<section class="panel" style="max-width:460px;margin:6vh auto;padding:clamp(18px,5vw,36px)"><small>MON ESPACE PERSONNEL</small><h2>Bienvenue !</h2><form id="enter"><label for="secret">Ton code personnel</label><input id="secret" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required maxlength="20" style="display:block;width:100%;font:600 19px monospace;letter-spacing:1px;padding:14px;border:1px solid #79988a;border-radius:12px;margin:10px 0"><label><input type="checkbox" id="showCode"> Afficher le code</label><p><button style="background:#195443;color:white;border:0;border-radius:12px;padding:14px;width:100%;font:inherit;cursor:pointer">Ouvrir mon espace →</button></p><p id="warn" role="alert"></p></form><p>Pour t’aider, ton professeur peut voir pendant 90 jours les dates et heures de connexion, les chapitres affichés et les liens de ressources sélectionnés dans cet espace. Tu peux lui demander à consulter ou rectifier ces informations.</p><p>Les tirets sont facultatifs. Si tu as perdu ton code, demande à ton professeur de le remplacer.</p><a href="index.html">← Cahier de la classe</a></section>';
  $('warn').textContent=message;
  $('showCode').onchange=e=>$('secret').type=e.target.checked?'text':'password';
  $('enter').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await SVTCompte.login($('secret').value);$('secret').value='';await openAccount()}catch(err){$('warn').textContent=err.message;b.disabled=false}};
 }
 async function openAccount(){
- portal=(await SVTCompte.call('portal')).data;render();
+ portal=(await SVTCompte.call('portal')).data;usageEnabled=true;render();
 }
 function accountPanel(){
  if(!SVTCompte.get())return '';
@@ -495,7 +518,7 @@ function render(){
  else if(activeTab==='evaluations')html+=evalHtml();else html+=progressHtml();
  app.innerHTML=html;if(activeTab==='accueil')fillPriorities();if(activeTab==='cahier')ChapterFold.styleTitles(app);if(activeTab==='entrainement')fillExercises();$('tabs').classList.remove('hidden');document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
 }
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();window.scrollTo({top:0,behavior:'smooth'});}));
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{activeTab=b.dataset.tab;render();recordTab();window.scrollTo({top:0,behavior:'smooth'});}));
 (async()=>{
  try{
   const params=new URLSearchParams(location.hash.replace(/^#/,'')),token=params.get('token')||'';
