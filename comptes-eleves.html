@@ -24,6 +24,15 @@ button{background:var(--green);color:white;border:0;font-weight:700;cursor:point
  <div class="row"><select id="classSelect"><option value="">Chargement des classes…</option></select><button id="generate">Créer les codes manquants</button><button id="print" class="secondary" disabled>Imprimer / Enregistrer en PDF</button></div>
  <div id="status" class="note" role="status"></div>
 </section>
+<details class="panel noprint" id="usage">
+<summary style="cursor:pointer;font-size:1.15rem;font-weight:800">Fréquentation et ressources</summary>
+<p class="note">Espace personnel uniquement. Un clic indique une demande d’ouverture. La lecture, le travail hors ligne et les visites du cahier public ne sont pas mesurés. Seuls Médilab et Luméon confirment ici les essais terminés.</p>
+<div class="row"><select id="days" aria-label="Période"><option value="7">7 derniers jours</option><option selected value="30">30 derniers jours</option><option value="90">90 derniers jours</option></select>
+<input type="search" id="who" placeholder="Rechercher un élève" aria-label="Élève"><input type="search" id="what" placeholder="Ressource, mémo, ch. 2…" aria-label="Ressource">
+<button type="button" id="reloadUsage">Actualiser</button></div>
+<p id="usageStatus" role="status"></p><div id="usageList"></div>
+<style>#usage input{font:inherit;border:1px solid #acc6bd;border-radius:10px;padding:10px;max-width:100%}#usageList details{padding:12px 0;border-top:1px solid #d2e3dc;overflow-wrap:anywhere}#usageList summary{cursor:pointer}#usageList time{color:#49675c;font-variant-numeric:tabular-nums}#usageList li{margin:8px 0}#usageList ul{padding-left:18px}</style>
+</details>
 <section class="panel"><div class="row"><h2 style="margin:0">Classe <span id="classLabel"></span></h2><span class="note" id="count"></span></div><div id="cards" class="grid"></div></section>
 </main>
 <script src="config.js"></script><script src="session-prof.js?v=1"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -53,7 +62,47 @@ function medilabRuns(runs){
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 let roster=[],codes=new Map(),classe='';
 const selection=$('classSelect');
+let eventsUsage=null,usageRequest=0;
+function clearUsage(){usageRequest++;eventsUsage=null;$('usageList').replaceChildren();$('usageStatus').textContent=''}
+async function refreshUsage(){
+ clearUsage();if(!classe||!roster.length||!$('usage').open)return;
+ const request=usageRequest;
+ $('usageStatus').textContent='Chargement…';
+ try{
+  const {data,error}=await sb.rpc('svt_usage_report',{p_class:classe,p_days:Number($('days').value)});
+  if(request!==usageRequest)return;
+  if(error||!Array.isArray(data))throw Error();
+  eventsUsage=data;drawUsage();
+ }catch{if(request===usageRequest)$('usageStatus').textContent='Suivi indisponible. Vérifie ta connexion et la double authentification puis actualise.'}
+}
+function drawUsage(){
+ if(!eventsUsage)return;
+ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ const who=norm($('who').value),what=norm($('what').value);
+ const date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'});
+ let total=0,seen=0,connected=0;
+ $('usageList').innerHTML=roster.map(s=>{
+  const name=s.prenom+' '+s.nom;
+  if(!norm(name+' '+s.prenom).includes(who))return '';
+  total++;
+  const all=eventsUsage.filter(x=>x.id===s.id),logins=all.filter(x=>x.k==='Connexion').length;
+  if(logins)connected++;
+  const rows=all.filter(x=>norm(x.k+' '+x.r).includes(what));
+  if(rows.length)seen++;
+  const stamp=x=>date.format(new Date(x.ts));
+  const links=rows.filter(x=>!['Connexion','Cahier','Entraînement','Évaluations','Terminé'].includes(x.k)).length;
+  return '<details><summary><b>'+esc(name)+'</b> · '+logins+' connexion(s) sur la période<br><small>'+(rows.length?'Dernière trace'+(what?' filtrée':'')+' le '+stamp(rows[0])+' · '+links+' clic(s) sur des ressources':'Aucune trace'+(what?' pour ce filtre':' sur la période'))+'</small></summary>'+
+  (rows.length?'<ul>'+rows.map(x=>'<li><time>'+stamp(x)+'</time> · <b>'+esc(x.k)+'</b> · '+esc(x.r)+'</li>').join('')+'</ul>':'Aucune utilisation enregistrée dans cette sélection.')+'</details>';
+ }).join('');
+ $('usageStatus').textContent=classe+' · '+connected+'/'+total+' élèves avec connexion · '+seen+' avec une trace'+(what?' correspondant au filtre':'')+' · Heure de Paris';
+}
+$('usage').ontoggle=refreshUsage;
+$('reloadUsage').onclick=$('days').onchange=refreshUsage;
+$('who').oninput=$('what').oninput=drawUsage;
+addEventListener('pagehide',clearUsage);
+
 function draw(){
+ refreshUsage();
  $('classLabel').textContent=classe;
  $('count').textContent=roster.filter(s=>s.active).length+' / '+roster.length+' comptes actifs';
  $('cards').innerHTML=roster.map(s=>{
@@ -81,7 +130,7 @@ async function run(action,id){
 }
 selection.onchange=()=>{
  if(codes.size&&!confirm('Quitter cette classe ? Les codes affichés ne pourront plus être consultés.')){selection.value=classe;return}
- classe=selection.value;roster=[];codes.clear();draw();run('list');
+ $('who').value=$('what').value='';classe=selection.value;roster=[];codes.clear();draw();run('list');
 };
 $('cards').onclick=e=>{const b=e.target.closest('[data-op]');if(b)run(b.dataset.op,b.dataset.id)};
 $('generate').disabled=true;$('generate').onclick=()=>run('issue');
