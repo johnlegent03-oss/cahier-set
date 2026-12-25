@@ -21,8 +21,10 @@ button{background:var(--green);color:white;border:0;font-weight:700;cursor:point
 <section class="panel noprint">
  <h2><a href="prof.html">← Professeur</a> · Accès individuel</h2>
  <p class="note">Les codes sont affichés une seule fois. Imprime les étiquettes avant de quitter cette classe. Un remplacement conserve les résultats et invalide le code précédent.</p>
- <div class="row"><select id="classSelect"><option value="">Chargement des classes…</option></select><button id="generate">Créer les codes manquants</button><button id="print" class="secondary" disabled>Imprimer / Enregistrer en PDF</button></div>
- <div id="status" class="note" role="status"></div>
+ <div class="row"><select disabled id="classSelect"><option value="">Chargement des classes…</option></select><button id="generate" disabled>Créer les codes manquants</button><button id="print" class="secondary" disabled>Imprimer / Enregistrer en PDF</button></div>
+ <form hidden id="validateClass"><p><label>Code de double authentification <input style="font:inherit;padding:9px;width:9em" required id="classCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 chiffres"></label> <button id="validateBtn">Valider</button></p></form>
+<button type="button" class="secondary" hidden id="retryClass">Réessayer</button>
+<div id="status" class="note" role="status"></div>
 </section>
 <details class="panel noprint" id="usage">
 <summary style="cursor:pointer;font-size:1.15rem;font-weight:800">Fréquentation et ressources</summary>
@@ -44,14 +46,55 @@ async function invoke(action,body={}){
  const res=await fetch(fn,{method:'POST',headers:{'Content-Type':'application/json','apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({action,...body})});
  const j=await res.json();if(!res.ok||!j.ok)throw Error(j.error||'Erreur serveur');return j;
 }
-async function init(){
- const {data:{session}}=await sb.auth.getSession();if(!session){$('status').textContent='Connecte-toi d’abord dans ton interface professeur, puis ouvre cette page dans le même onglet.';$('status').className='error';$('generate').disabled=true;return;}
- const {data,error}=await sb.from('Eleves').select('classe').order('classe');
- if(error){$('status').textContent='Impossible de charger les classes : '+error.message;$('status').className='error';return;}
- const classes=[...new Set((data||[]).map(x=>x.classe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
- $('classSelect').innerHTML='<option value="">Choisir une classe…</option>'+classes.map(c=>'<option>'+esc(c)+'</option>').join('');
- $('status').textContent=classes.length+' classe(s) trouvée(s).';
+function showAccessError(message){
+ $('status').className='error';$('status').textContent=message;
+ selection.innerHTML='<option value="">Accès à vérifier</option>';
+ $('retryClass').hidden=false;
 }
+async function init(){
+ selection.disabled=true;$('generate').disabled=true;
+ $('retryClass').hidden=true;$('validateClass').hidden=true;
+ $('status').className='note';$('status').textContent='Vérification de la session…';
+ try{
+  const {data:{session},error:authError}=await sb.auth.getSession();
+  if(authError||!session)return showAccessError('Connecte-toi dans l’espace professeur puis reviens dans Comptes élèves depuis le même onglet.');
+  const info=await sb.rpc('svt_mfa_window');
+  if(info.error)throw Error('Impossible de vérifier la session. Réessaie dans un instant.');
+  if(!info.data?.valid){
+   const {data,error}=await sb.auth.mfa.listFactors();
+   if(error)throw Error('Vérification indisponible. Reconnecte-toi depuis l’espace professeur.');
+   const factor=data.totp?.find(f=>f.status==='verified');
+   if(!factor)return showAccessError('Configure la double authentification depuis Évaluations, puis reviens dans Comptes élèves.');
+   selection.innerHTML='<option value="">Validation nécessaire</option>';
+   $('status').textContent='Valide ta connexion pour afficher les classes.';
+   const form=$('validateClass');form.hidden=false;
+   form.onsubmit=async e=>{
+    e.preventDefault();const button=$('validateBtn');if(button.disabled)return;
+    button.disabled=true;
+    try{
+     const code=$('classCode').value.trim();$('classCode').value='';
+     const result=await sb.auth.mfa.challengeAndVerify({factorId:factor.id,code});
+     if(result.error)throw result.error;
+     await init();
+    }catch{$('status').textContent='Validation impossible. Vérifie le code à six chiffres ou reconnecte-toi depuis l’espace professeur.'}
+    finally{button.disabled=false}
+   };
+   return;
+  }
+  window.svtSession.validated(info.data,false);
+  $('status').textContent='Chargement des classes…';
+  const {data,error}=await sb.from('Eleves').select('classe').order('classe');
+  if(error)throw Error('Impossible de charger les classes. Vérifie ta connexion.');
+  const classes=[...new Set(data.map(x=>x.classe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
+  if(!classes.length)return showAccessError('Aucune classe accessible avec cette session. Reconnecte-toi depuis l’espace professeur.');
+  selection.innerHTML='<option value="">Choisir une classe…</option>'+classes.map(c=>'<option>'+esc(c)+'</option>').join('');
+  selection.disabled=false;$('status').textContent=classes.length+' classes disponibles.';
+  let current;
+  try{current=JSON.parse(localStorage.getItem('cahierSVT.prof.navigation.v2'))?.classe}catch{}
+  if(classes.includes(current)){selection.value=current;await selection.onchange()}
+ }catch(e){showAccessError(e.message||'Chargement impossible. Réessaie.')}
+}
+$('retryClass').onclick=init;
 function medilabRuns(runs){
  if(!runs?.length)return '<p>MÉDILAB · Non commencé</p>';
  return runs.map(r=>{
@@ -116,7 +159,7 @@ async function run(action,id){
  if(!classe)return;
  const student=roster.find(s=>s.id===id);
  if(action!=='list'&&!confirm(action==='issue'?'Créer uniquement les codes manquants de '+classe+' ?':(action==='disable'?'Désactiver':'Créer ou remplacer')+' le code de '+student.prenom+' '+student.nom+' ?'))return;
- selection.disabled=true;$('generate').disabled=true;$('cards').inert=true;
+ $('retryClass').hidden=true;selection.disabled=true;$('generate').disabled=true;$('cards').inert=true;
  $('status').textContent='Chargement…';
  try{
  const r=await invoke(action,{classe,id});
@@ -125,12 +168,12 @@ async function run(action,id){
  else for(const c of r.codes){codes.set(c.id,c.code);roster.find(s=>s.id===c.id).active=true}
  draw();
  $('status').textContent=codes.size?codes.size+' étiquette(s) à imprimer maintenant.':'Aucun nouveau code à imprimer.';
- }catch(e){$('status').textContent=e.message}
+ }catch(e){$('status').textContent=e.message;if(action==='list'){$('retryClass').hidden=false;$('retryClass').onclick=()=>run('list')}}
  finally{selection.disabled=false;$('generate').disabled=!roster.length;$('cards').inert=false}
 }
 selection.onchange=()=>{
  if(codes.size&&!confirm('Quitter cette classe ? Les codes affichés ne pourront plus être consultés.')){selection.value=classe;return}
- $('who').value=$('what').value='';classe=selection.value;roster=[];codes.clear();draw();run('list');
+ $('who').value=$('what').value='';classe=selection.value;roster=[];codes.clear();draw();if(classe)return run('list');$('generate').disabled=true;$('status').textContent='Choisis une classe.';
 };
 $('cards').onclick=e=>{const b=e.target.closest('[data-op]');if(b)run(b.dataset.op,b.dataset.id)};
 $('generate').disabled=true;$('generate').onclick=()=>run('issue');
