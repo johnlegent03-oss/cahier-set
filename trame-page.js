@@ -4,7 +4,7 @@
 const $=s=>document.querySelector(s),M=window.SvtTrame,client=window.sb;
 const esc=M.escapeHtml;
 const state={user:null,niveau:"6e",data:{chapitres:[]},version:0,ready:false,busy:false,dirty:false,
- selected:null,closed:new Set(),bank:null,bankLoading:false,target:null,publishId:null,publishing:false};
+ selected:null,closed:new Set(),bank:null,bankLoading:false,target:null,publishId:null,publishing:false,digitalSession:null};
 const ranges=new Map(),images=new Map();
 const labels={activite:"Activité",correction:"Correction",bilan:"Bilan",atelier:"Activité de l’atelier"};
 function notice(message,error=false){
@@ -74,10 +74,12 @@ function entryCard(b,i,s){
  const tools=btn("block-up","↑",b.id,(i===0?"disabled ":"")+'title="Monter le bloc"')
  +btn("block-down","↓",b.id,(i===s.blocs.length-1?"disabled ":"")+'title="Descendre le bloc"')
  +btn("block-delete","Retirer",b.id);
- const body=b.type==="atelier"?'<p><strong>'+esc(b.title||"Activité")+'</strong> · <a href="atelier.html?doc='+encodeURIComponent(b.docId)+'" target="_blank" rel="noopener">Ouvrir dans l’atelier ↗</a></p>'
+ const native=M.digitalOfBlock(b);
+ const body=native?'<div class="trame-digital-card"><div><strong>'+esc(native.label)+'</strong><p>'+esc(native.sub)+'</p><small>Classes autorisées : '+esc(native.classes.join(", "))+' · Réponses enregistrées dans le compte élève.</small></div><div class="trame-actions"><a class="trame-btn" href="'+esc(native.file)+'?apercu=1" target="_blank" rel="noopener">Aperçu ↗</a><a class="trame-btn" href="activites-prof.html?activity='+encodeURIComponent(native.id)+'" target="_blank" rel="noopener">Gérer l’accès et le suivi ↗</a></div></div>'
+ :b.type==="atelier"?'<p><strong>'+esc(b.title||"Activité")+'</strong> · <a href="atelier.html?doc='+encodeURIComponent(b.docId)+'" target="_blank" rel="noopener">Ouvrir dans l’atelier ↗</a></p>'
  :richField("block",b,"texte","Contenu de "+(b.type==="activite"?"l’activité":b.type==="correction"?"la correction":"du bilan"),"Écris ou insère le contenu…","role-"+b.type)
  +pdfField("block",b,"pdf",b.type==="activite"?"Document PDF ou HTML":"PDF",b.type==="activite");
- return '<article class="trame-block type-'+b.type+'"><div class="trame-block-head"><strong>'+({activite:"🧪",correction:"📄",bilan:"🧠",atelier:"📎"}[b.type])+' '+labels[b.type]+'</strong><div class="trame-actions">'+tools+'</div></div>'+body+'</article>';
+ return '<article class="trame-block type-'+(native?"digital":b.type)+'"><div class="trame-block-head"><strong>'+(native?"▤ Activité numérique":({activite:"🧪",correction:"📄",bilan:"🧠",atelier:"📎"}[b.type])+' '+labels[b.type])+'</strong><div class="trame-actions">'+tools+'</div></div>'+body+'</article>';
 }
 function sessionCard(s,i,ch){
  const title=s.titre||"Nouvelle séance",key="session-"+s.id;
@@ -87,7 +89,7 @@ function sessionCard(s,i,ch){
  +richField("session",s,"titreHtml","Titre de la séance","Ex. La circulation du sang","role-session",false)
  +richField("session",s,"problemeHtml","Problème de la séance","Quel problème scientifique cherche-t-on à résoudre ?","role-problem",false)
  +'<div class="trame-block-list">'+s.blocs.map((b,j)=>entryCard(b,j,s)).join("")+'</div>'
- +'<div class="trame-add-blocks">'+btn("add-activite","＋ Activité",s.id)+btn("add-correction","＋ Correction",s.id)+btn("add-bilan","＋ Bilan",s.id)+btn("add-atelier","＋ Depuis l’atelier",s.id)+'</div></div></details>';
+ +'<div class="trame-add-blocks">'+btn("add-activite","＋ Activité",s.id)+btn("add-correction","＋ Correction",s.id)+btn("add-bilan","＋ Bilan",s.id)+btn("add-atelier","＋ Depuis l’atelier",s.id)+btn("add-digital","＋ Activité numérique",s.id)+'</div></div></details>';
 }
 function chapterEditor(ch){
  const index=state.data.chapitres.indexOf(ch);
@@ -448,6 +450,7 @@ function act(button){
  else if(action==="session-duplicate"){if(!s||ch.seances.length>=100)return;ch.seances.splice(si+1,0,copySession(s));}
  else if(action==="session-up"||action==="session-down"){if(!s||!move(ch.seances,si,action.endsWith("up")?-1:1))return;}
  else if(action==="add-atelier"){if(s)openBank(ch.id,s.id);return;}
+ else if(action==="add-digital"){if(s)openDigitalPicker(s.id);return;}
  else if(["add-activite","add-correction","add-bilan"].includes(action)){
   if(!s||s.blocs.length>=100)return notice("Limite de 100 blocs par séance.",true);
   const b={id:M.uid(),type:action.slice(4),texte:"",pdf:""};s.blocs.push(b);dirty();render();$("#edit-"+b.id+"-texte")?.focus();return;
@@ -483,6 +486,16 @@ async function openBank(chapterId,sessionId){
  try{await bank();if(!$("#trameBankModal").hidden)bankResults();}catch(e){$("#trameBankResults").textContent="Banque indisponible : "+(e.message||e);}
 }
 function closeBank(){$("#trameBankModal").hidden=true;state.target=null;}
+function openDigitalPicker(sessionId){
+ const s=session(sessionId);if(!s)return;
+ state.digitalSession=sessionId;
+ const available=Object.values(M.DIGITAL_ACTIVITIES).filter(a=>a.level===state.niveau);
+ $("#trameDigitalResults").innerHTML=available.length?available.map(a=>{
+  const added=s.blocs.some(b=>M.digitalOfBlock(b)?.id===a.id);
+  return '<div class="trame-bank-result"><div><strong>'+esc(a.label)+'</strong><small>'+esc(a.sub)+'</small><small>Classes autorisées : '+esc(a.classes.join(", "))+'</small></div><button class="trame-btn" type="button" data-choose-digital="'+esc(a.id)+'" '+(added?"disabled":"")+'>'+(added?"Déjà associée":"＋ Associer")+'</button></div>';
+ }).join(""):'<p>Aucune activité numérique enregistrée pour le niveau '+esc(state.niveau)+'.</p>';
+ $("#trameDigitalDialog").showModal();
+}
 function openPublish(){
  const ch=chapter();if(!ch)return;
  if(!M.plain(ch.titreHtml||"")){notice("Donne un titre au chapitre avant de le copier.",true);return;}
@@ -490,6 +503,8 @@ function openPublish(){
  $("#tramePublishTitle").textContent="Modèle : "+ch.titre;
  $("#trameClassChoices").innerHTML=classes.map(c=>'<label class="trame-class-option"><input type="checkbox" name="className" value="'+esc(c)+'"> '+esc(c)+'</label>').join("");
  $("#trameHidden").checked=true;$("#trameIncludeAtelier").checked=true;$("#tramePublishResults").textContent="";
+ const linked=M.digitalActivities(ch),note=$("#tramePublishDigital");note.hidden=!linked.length;
+ note.textContent=linked.length?"Activités numériques : "+linked.map(a=>a.label+" ("+a.classes.join(", ")+")").join(" · ")+". Le lien est copié uniquement dans les classes autorisées. Leur accès reste géré dans Activités numériques.":"";
  $("#tramePublishSubmit").disabled=false;$("#tramePublish").showModal();
 }
 async function publish(e){
@@ -512,6 +527,9 @@ async function publish(e){
    try{
     const r=await M.appendChapter(client,ch,name,{includeActivities,hidden});
     line.textContent=name+" — "+(r.status==="exists"?"déjà présent, laissé intact.":hidden?"copié et masqué dans le cahier.":"copié dans le cahier, visible.");
+    const omitted=M.unavailableDigital(ch,name);
+    if(r.status!=="exists"&&omitted.length)line.textContent+=" Non copiée(s), classe non autorisée : "+omitted.map(a=>a.label).join(", ")+".";
+    
     const a=document.createElement("a");a.href="prof.html?classe="+encodeURIComponent(name)+"&trame_ref="+encodeURIComponent(ch.id);a.textContent=" Ouvrir dans la classe ↗";line.append(a);
    }catch(error){line.classList.add("error");line.textContent=name+" — "+(error.message||error)+" (aucune copie confirmée).";}
   }
@@ -571,6 +589,15 @@ function bind(){
   const button=e.target.closest("[data-choose-doc]"),s=session(state.target?.session);if(!button||!s)return;
   const doc=state.bank.find(x=>x.id===button.dataset.chooseDoc);if(!doc||s.blocs.length>=100||s.blocs.some(b=>b.docId===doc.id))return;
   s.blocs.push({id:M.uid(),type:"atelier",docId:doc.id,title:String(doc.titre||"Activité").slice(0,200)});dirty();closeBank();render();
+ });
+ $("#trameDigitalClose").onclick=()=>$("#trameDigitalDialog").close();
+ $("#trameDigitalDialog").addEventListener("close",()=>{state.digitalSession=null;});
+ $("#trameDigitalResults").addEventListener("click",e=>{
+  const button=e.target.closest("[data-choose-digital]"),s=session(state.digitalSession);
+  const a=M.getDigitalActivity(button?.dataset.chooseDigital);
+  if(!s||!a||a.level!==state.niveau||state.busy||s.blocs.length>=100||s.blocs.some(b=>M.digitalOfBlock(b)?.id===a.id))return;
+  s.blocs.push({id:M.uid(),type:"activite",digital_id:a.id,texte:M.digitalHtml(a.id),pdf:""});
+  dirty();$("#trameDigitalDialog").close();render();notice("Activité numérique associée. Enregistre le chapitre pour la conserver.");
  });
  $("#tramePublishForm").addEventListener("submit",publish);
  $("#tramePublishClose").onclick=()=>{if(!state.publishing)$("#tramePublish").close()};
