@@ -15,6 +15,41 @@
   '5e1':'svt5e1-q9w4','5e3':'svt5e3-k2m8','5e5':'svt5e5-p7r3',
   '3e2':'svt3e2-x4n6','3e3':'svt3e3-b8q5','TEST':'test-lab-9x2k'
  };
+ // Catalogue des activités natives : mêmes identifiants, classes et pages
+ // que le service student-accounts. Aucun droit d’accès n’est modifié ici.
+ const DIGITAL_ACTIVITIES=Object.freeze({
+  medilab:Object.freeze({id:"medilab",title:"La blessure de Lucas",label:"MÉDILAB · La blessure de Lucas",sub:"3ᵉ · Immunité · 60 min · Microscope réel ou virtuel",level:"3e",classes:Object.freeze(["3e2","3e3"]),file:"Medilab_3e.html",portalKey:"medilab"}),
+  lumeon:Object.freeze({id:"lumeon",title:"Le Luméon",label:"Le Luméon · Méthodes",sub:"6ᵉ · Laboratoire des méthodes",level:"6e",classes:Object.freeze(["6e3"]),file:"lumeon-compte.html",portalKey:"runs"})
+ });
+ function getDigitalActivity(id){return Object.prototype.hasOwnProperty.call(DIGITAL_ACTIVITIES,id)?DIGITAL_ACTIVITIES[id]:null;}
+ function digitalFromUrl(value){
+  try{
+   const url=new URL(value,location.href),expected=new URL("eleve.html",location.href);
+   if(url.origin!==expected.origin||url.pathname!==expected.pathname||url.hash||[...url.searchParams.keys()].length!==1)return null;
+   return getDigitalActivity(url.searchParams.get("activity"));
+  }catch{return null;}
+ }
+ function digitalHtml(id){
+  const a=getDigitalActivity(id);if(!a)return "";
+  return '<p><a href="./eleve.html?activity='+encodeURIComponent(id)+'" target="_self">'+escapeHtml(a.label)+' — Ouvrir l’activité numérique</a></p>';
+ }
+ function digitalOfBlock(b){
+  if(b?.type!=="activite")return null;
+  const byId=getDigitalActivity(b.digital_id);if(byId)return byId;
+  // Une ancienne version de l’éditeur peut avoir gardé le lien tout en
+  // retirant la métadonnée : reconnaître uniquement le bloc canonique.
+  if(typeof DOMParser==="undefined"||!b.texte||b.pdf)return null;
+  const root=new DOMParser().parseFromString("<div>"+b.texte+"</div>","text/html").body.firstElementChild;
+  const links=root?.querySelectorAll("a[href]");if(links?.length!==1)return null;
+  const a=digitalFromUrl(links[0].getAttribute("href"));
+  return a&&root.textContent.trim()===a.label+" — Ouvrir l’activité numérique"&&root.querySelectorAll("*").length===2?a:null;
+ }
+ function digitalActivities(source){
+  const ses=Array.isArray(source?.seances)?source.seances:[source];
+  const found=new Map();for(const se of ses)for(const b of se?.blocs||[]){const a=digitalOfBlock(b);if(a)found.set(a.id,a);}
+  return [...found.values()];
+ }
+ function unavailableDigital(source,className){return digitalActivities(source).filter(a=>!a.classes.includes(className));}
  function uid(){
   if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID();
   throw new Error('Identifiant sécurisé indisponible sur ce navigateur.');
@@ -157,6 +192,8 @@
         return UUID.test(docId)?[{id:unique(b.id),type:"atelier",docId,title:text(b.title,200)}]:[];
        }
        if(!["activite","correction","bilan"].includes(b?.type))return [];
+       const digital=digitalOfBlock(b);
+       if(digital)return [{id:unique(b.id),type:"activite",digital_id:digital.id,texte:digitalHtml(digital.id),pdf:""}];
        return [{id:unique(b.id),type:b.type,texte:rich(b.texte),pdf:pdfUrl(b.pdf)}];
       });
       return {id:unique(se?.id),titre:plain(titreHtml).slice(0,180),probleme:plain(problemeHtml).slice(0,1200),titreHtml,problemeHtml,blocs,
@@ -211,6 +248,11 @@
     if(!includeActivities)return;
     groups.activites.push({date:"",ordre:i,atelier_document_id:b.docId,pdf:"",
      texte:'<a href="./fiche.html?code='+encodeURIComponent(code)+'&doc='+encodeURIComponent(b.docId)+'" target="_blank" rel="noopener noreferrer">'+escapeHtml(b.title||"Activité")+' — Ouvrir la fiche ↗</a>'});
+   }else if(digitalOfBlock(b)){
+    const a=digitalOfBlock(b);
+    // Le lien natif n’est copié que vers les classes autorisées. Le
+    // service existant continue de gérer ouverture, fermeture et réponses.
+    if(a.classes.includes(className))groups.activites.push({date:"",ordre:i,pdf:"",atelier_document_id:null,texte:digitalHtml(a.id)});
    }else if(["activite","correction","bilan"].includes(b.type)){
     const key={activite:"activites",correction:"corrections",bilan:"bilans"}[b.type];
     const texte=rich(b.texte),pdf=pdfUrl(b.pdf);
@@ -280,5 +322,5 @@
   if(!data)throw new Error('La trame a été modifiée dans un autre onglet. Aucune donnée distante écrasée : recharge après avoir conservé tes modifications.');
   return data.version;
  }
- return {LEVELS,CLASS_CODES,normalize,flatten,uid,levelForClass,findChapter,findSession,toCahierChapter,toCahierSession,read,save,escapeHtml,sanitizeRichHtml,plain,pdfUrl,appendChapter};
+ return {LEVELS,CLASS_CODES,DIGITAL_ACTIVITIES,getDigitalActivity,digitalFromUrl,digitalHtml,digitalOfBlock,digitalActivities,unavailableDigital,normalize,flatten,uid,levelForClass,findChapter,findSession,toCahierChapter,toCahierSession,read,save,escapeHtml,sanitizeRichHtml,plain,pdfUrl,appendChapter};
 });
