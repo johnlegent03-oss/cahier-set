@@ -1048,7 +1048,7 @@ const Science=(()=>{
  }
  function checkScale(values,axis){
   const [a,b,s]=values,n=(b-a)/s;
-  check(values.length===3&&values.every(Number.isFinite)&&b>a&&s>0&&n>=1&&n<=50.00001&&Math.abs(n-Math.round(n))<1e-6,'Axe '+axis+' — choisis un pas positif qui divise exactement l’intervalle en 1 à 50 graduations.')
+  check(values.length===3&&values.every(Number.isFinite)&&b>a&&s>0&&n>=.999999&&n<=50.00001&&Math.abs(n-Math.round(n))<1e-6,'Axe '+axis+' — choisis un pas positif qui divise exactement l’intervalle en 1 à 50 graduations.')
  }
  function pointsFromRows(rows){
   const pts=[];
@@ -1079,38 +1079,43 @@ const Science=(()=>{
   check(s.kind==='kit'&&Object.hasOwn(icons,s.item),'Matériel inconnu.');
   return {kind:'kit',item:s.item,title}
  }
+ function geometry(s){
+  const mm=s.minor===100, count=([lo,hi,d])=>Math.round((hi-lo)/d);
+  const nx=count(s.x),ny=count(s.y),unit=590/14;
+  const w=mm?unit*nx:590,h=mm?unit*ny:295;
+  const W=Math.max(300,w+130),H=Math.max(210,h+135);
+  const size=Math.min(646/720,680/W,850/H);
+  return {mm,nx,ny,w,h,W,H,width:Math.round(W*size),height:Math.round(H*size)}
+ }
  function plot(s){
-  const [xmin,xmax,dx]=s.x,[ymin,ymax,dy]=s.y;
-  const X=v=>92+590*(v-xmin)/(xmax-xmin),Y=v=>355-295*(v-ymin)/(ymax-ymin);
-  let body='<rect width="720" height="430" fill="white"/>'+label(360,26,s.title,18,'#193f34',800);
-  if(s.minor===100){
-   for(let i=0;i<=140;i++){
-    const c=i%10===0?'#b18c77':i%5===0?'#d8b49f':'#ebd3c5',w=i%10===0?.95:i%5===0?.65:.42,p=i*590/140;
-    body+=line(92+p,60,92+p,355,c,w);if(i<=70)body+=line(92,60+p,682,60+p,c,w)
-   }
-  }
+  const {mm,nx,ny,w,h,W,H}=geometry(s);
+  const L=92+(W-w-130)/2,T=60+(H-h-135)/2,R=L+w,B=T+h;
+  const X=v=>L+w*(v-s.x[0])/(s.x[1]-s.x[0]),Y=v=>B-h*(v-s.y[0])/(s.y[1]-s.y[0]);
+  let body='<rect width="100%" height="100%" fill="white"/>'+label(W/2,26,s.title,18,'#193f34',800,W-32);
   function grid(n,horizontal){
-   const divisions=s.minor===100?1:s.minor;
-   const parts=Math.round(n),length=horizontal?590:295,skip=Math.max(1,Math.ceil(parts/(horizontal?12:11)));
-   for(let i=0;i<=parts*divisions;i++){
-    const main=i%divisions===0,p=i/(parts*divisions)*length,x=92+p,y=355-p;
-    const c=main?'#aabfb6':'#dce8e2';
-    if(s.minor!==100)body+=horizontal?line(x,60,x,355,c,main?1:.55):line(92,y,682,y,c,main?1:.55);
+   const divisions=mm?10:s.minor,length=horizontal?w:h;
+   const skip=Math.max(1,Math.ceil((horizontal?32:21)*n/length));
+   const [min,max,step]=horizontal?s.x:s.y;
+   for(let i=0;i<=n*divisions;i++){
+    const main=i%divisions===0,p=i/(n*divisions)*length,x=L+p,y=B-p;
+    const c=mm?(main?'#ac8069':i%5===0?'#d8b49f':'#ebd3c5'):(main?'#aabfb6':'#dce8e2');
+    const thick=main?1:mm?(i%5===0?.68:.42):.55;
+    body+=horizontal?line(x,T,x,B,c,thick):line(L,y,R,y,c,thick);
     if(!main)continue;
-    body+=horizontal?line(x,355,x,359,'#294a40',1.5):line(86,y,92,y,'#294a40',1.5);
+    body+=horizontal?line(x,B,x,B+5,'#294a40',1.5):line(L-6,y,L,y,'#294a40',1.5);
     const k=i/divisions;
-    if(k===parts||k%skip===0&&parts-k>=skip){
-     const v=horizontal?xmin+dx*k:ymin+dy*k,txt=fmt(Math.abs(v)<1e-9*(horizontal?dx:dy)?0:v);
-     body+=horizontal?label(x,377,txt,14,'#23483b',600,Math.min(68,590*skip/parts-3)):label(60,y+5,txt,14,'#23483b',600,45)
+    if(k===n||k%skip===0&&n-k>=skip){
+     const v=min+step*k,txt=fmt(Math.abs(v)<1e-9*step?0:v);
+     body+=horizontal?label(x,B+22,txt,14,'#23483b',600,Math.min(68,w*skip/n-3)):label(L-32,y+5,txt,14,'#23483b',600,45)
     }
    }
   }
-  grid((xmax-xmin)/dx,true);grid((ymax-ymin)/dy,false);
-  body+='<path d="M92 44V355H700 M85 53L92 44L99 53 M691 348L700 355L691 362" fill="none" stroke="#244d3d" stroke-width="2"/>';
-  body+=label(390,410,s.xl,16,'#194335',700,610)+'<g transform="translate(21 206) rotate(-90)">'+label(0,0,s.yl,15,'#194335',700,320)+'</g>';
+  grid(nx,true);grid(ny,false);
+  body+='<path d="M'+L+' '+(T-16)+'V'+B+'H'+(R+18)+' m-9 -7l9 7 -9 7 M'+(L-7)+' '+(T-7)+'l7 -9 7 9" fill="none" stroke="#244d3d" stroke-width="2"/>';
+  body+=label(L+w/2,H-20,s.xl,16,'#194335',700,W-110)+'<g transform="translate(21 '+(T+h/2)+') rotate(-90)">'+label(0,0,s.yl,15,'#194335',700,H-88)+'</g>';
   if(s.pts.length&&s.style==='curve')body+='<polyline stroke="#216292" stroke-width="2.6" fill="none" points="'+s.pts.map(([x,y])=>X(x)+','+Y(y)).join(' ')+'"/>';
   for(const [x,y] of s.pts)body+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="4.4" fill="#1d5e8a" stroke="white" stroke-width="1.2"/>';
-  return svg(body,720,430,s.title)
+  return svg(body,W,H,s.title)
  }
  function flow(s){
   let body=label(360,26,s.title,18,'#1b493c',800),notes='';
@@ -1166,6 +1171,15 @@ const Science=(()=>{
  function safe(fn){try{fn();update()}catch(e){fail(e.message)}}
  function chart(s){
   const grid=mode==='grid',selected=source?.type==='table'?source:null;
+  field('minor','Quadrillage',s?.minor||2,{1:'Graduations principales',2:'2 subdivisions',5:'5 subdivisions',10:'10 subdivisions',100:'Papier millimétré · 10 subdivisions par carreau'});
+  for(const [k,name,init] of [['x','X · Abscisses',[0,6,1]],['y','Y · Ordonnées',[0,180,20]]]){
+   node(form,'strong',name).style.fontSize='13px';
+   const r=row(3);(s?.[k]||(grid?[0,10,1]:init)).forEach((v,i)=>{
+    const el=field(k+i,['Minimum','Maximum','Pas'][i],fmt(v),null,r);
+    el.inputMode='decimal';el.setAttribute('aria-label','Axe '+k.toUpperCase()+' · '+['Minimum','Maximum','Pas'][i])
+   })
+  }
+  info('Le pas indique la valeur d’un grand carreau. Si nécessaire, le maximum passe à la graduation supérieure.');
   if(!grid){
    if(selected){
     const orient=field('dir','Tableau sélectionné','col',{col:'Mesures en colonnes',row:'Mesures en lignes'});
@@ -1191,16 +1205,19 @@ const Science=(()=>{
    button(form,'Ajuster les axes',()=>safe(axes))
   }
   field('title','Titre',s?.title??(grid?'':'Fréquence cardiaque en fonction du temps'));
-  for(const [k,name,caption,init] of [['x','X','Temps (min)',[0,6,1]],['y','Y','Fréquence cardiaque (bpm)',[0,180,20]]]){
-   field(k+'l','Axe '+name+' · grandeur et unité',s?.[k+'l']??(grid?'':caption));
-   const r=row(3);(s?.[k]||(grid?[0,10,1]:init)).forEach((v,i)=>field(k+i,['Minimum','Maximum','Pas'][i],fmt(v),null,r))
-  }
-  field('minor','Quadrillage',s?.minor||2,{1:'Graduations principales',2:'2 subdivisions',5:'5 subdivisions',10:'10 subdivisions',100:'Papier millimétré · 14 × 7 cm'});
+  field('xl','Axe X · grandeur et unité',s?.xl??(grid?'':'Temps (min)'));
+  field('yl','Axe Y · grandeur et unité',s?.yl??(grid?'':'Fréquence cardiaque (bpm)'));
   if(selected&&!grid)by('scicy').onchange()
  }
  function graphData(){
   const s={kind:mode,title:value('title'),xl:value('xl'),yl:value('yl'),minor:+value('minor'),style:mode==='grid'?'dots':value('style'),pts:mode==='grid'?[]:pairs()};
-  for(const k of ['x','y'])s[k]=[0,1,2].map(i=>num(value(k+i)));
+  for(const k of ['x','y']){
+   const [lo,hi,d]=[0,1,2].map(i=>num(value(k+i)));
+   check(Number.isFinite(lo)&&Number.isFinite(hi)&&hi>lo&&Number.isFinite(d)&&d>0,'Axe '+k.toUpperCase()+' — vérifie les bornes et indique un pas positif.');
+   const n=Math.max(1,Math.ceil((hi-lo)/d-1e-9));
+   check(n<=50,'Axe '+k.toUpperCase()+' — 50 carreaux maximum. Augmente le pas ou réduis l’intervalle.');
+   s[k]=[lo,Number((lo+n*d).toPrecision(14)),d]
+  }
   return clean(s)
  }
  function crossing(){
@@ -1266,7 +1283,10 @@ const Science=(()=>{
     latest=value('expr');preview.replaceChildren();node(preview,'div',latest||'H₂O').className='scFormula';by('scGo').disabled=!latest.trim()
    }else{
     latest=mode==='flow'?clean(model):mode==='kit'?clean({kind:'kit',item:value('item'),title:value('title')}):graphData();
-    if(latest.minor===100)by('scNote').textContent='Carreaux de 1 mm environ à la taille initiale (646 × 386 px), en A4 à 100 %. Les graduations sont indépendantes du quadrillage.';
+    if(mode==='plot'||mode==='grid'){
+     const {nx,ny,mm}=geometry(latest);
+     by('scNote').textContent='X de '+fmt(latest.x[0])+' à '+fmt(latest.x[1])+' (pas '+fmt(latest.x[2])+') · Y de '+fmt(latest.y[0])+' à '+fmt(latest.y[1])+' (pas '+fmt(latest.y[2])+'). '+(mm?nx+' × '+ny+' grands carreaux carrés, 10 subdivisions par côté. La taille imprimée dépend du redimensionnement.':'')
+    }
     preview.innerHTML=picture(blank?{...latest,kind:'grid',pts:[]}:latest);
     if(mode==='flow'&&latest.nodes.some((n,i)=>latest.nodes.slice(i+1).some(m=>Math.abs(n.x-m.x)<166&&Math.abs(n.y-m.y)<65))){
      by('scGo').disabled=true;by('scStatus').className='error';by('scStatus').textContent='Écarte les blocs qui se chevauchent.'
@@ -1320,7 +1340,8 @@ const Science=(()=>{
    if(mode==='symbol')return object('text',{text:esc(latest),label:'Écriture scientifique',w:320,h:48,size:20,audience});
    if(mode==='cross')return object('table',{label:'Échiquier de croisement',cells:cross(empty),w:540,h:185,size:16,audience,align:'center'});
    const science=empty?clean({...latest,kind:'grid',pts:[]}):copy(latest);
-   return object('science',{science,label:science.title||names[science.kind],w:mode==='kit'?190:science.minor===100?646:650,h:mode==='kit'?190:science.minor===100?386:388,audience})
+   const dims=science.minor===100?geometry(science):null;
+   return object('science',{science,label:science.title||names[science.kind],w:dims?.width??(mode==='kit'?190:650),h:dims?.height??(mode==='kit'?190:388),audience})
   };
   blockPending=both?[make(13,true),make(2,false)]:[make(newScope(),blank)];
   pendingInsertType='svtBlock';by('stage').classList.add('placement-mode')
