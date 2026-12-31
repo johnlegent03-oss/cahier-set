@@ -634,6 +634,10 @@ body header.app-header #localStatus{color:white!important;max-width:210px;line-h
 #brandV{display:flex;align-items:center;gap:8px;font-size:19px;font-weight:800;white-space:nowrap;color:#fff}
 #brandV small{font-size:11px;background:#d0e7c7;color:#204838;border-radius:6px;padding:4px 6px}
 #brandV svg{width:30px}
+#returnProf{display:inline-flex;align-items:center;gap:6px;flex:none;white-space:nowrap;padding:8px 11px;background:#eff8ed;color:#153f34;border:1px solid #d3e8d7;border-radius:8px;font:800 13px Nunito,Arial,sans-serif;cursor:pointer}
+#returnProf:hover{background:#d3e8d7}
+#returnProf:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:1100px){body #brandV{display:none!important}#returnProf{font-size:12px;padding:8px}}
 #atelierRibbon{background:var(--paper);color:var(--ink);padding:7px 12px 0;border-bottom:1px solid var(--line);box-shadow:0 3px 10px #1234240e}
 #atelierRibbon #toolbarActions{gap:6px;flex-wrap:nowrap}
 #atelierRibbon :is(button,input,select),.vMini button,.pagebar .vAdd{font:600 12px Nunito,Arial,sans-serif;line-height:1.2;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:7px 9px;border-radius:7px;white-space:nowrap}
@@ -1784,7 +1788,7 @@ function metadata(){project.title=$('title').value;project.documentType=$('docTy
 function saveAtelierNav(){try{const main=document.querySelector('main'),props=document.querySelector('.properties-panel'),toolbar=$('toolbarActions');const activeProp=props?.querySelector('.prop-tab[aria-selected="true"]')?.dataset.ptab||'objet';atelierSavedNav={page,selection:[...selection],scrollX:window.scrollX||0,scrollY:window.scrollY||0,mainScrollLeft:main?.scrollLeft||0,mainScrollTop:main?.scrollTop||0,propTab:activeProp,toolbarTab:toolbar?.dataset.activeTab||'',classe:$('linkClass')?.value||'',chapitre:$('linkChapter')?.value||'',seance:$('linkSession')?.value||'',bank:$('bank')?.value||''};localStorage.setItem(NAV_KEY,JSON.stringify(atelierSavedNav));}catch(e){}}
 const Drafts=(()=>{
  let id=crypto.randomUUID(),owner=null,revision=null,dirty=false,changedAt=0,timer=0,job=null,epoch=0,versions=[],viewOwner=null,boot=false,halt=false,loaded=false;
- let inFlight=-1, database,writeNo=0,largeValue=null,largePending=null;
+ let inFlight=-1, database,writeNo=0,largeValue=null,largePending=null,localWrite=null;
  const largePrefix='idb:v2:',maxSmall=240000;
  const stamp=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
  function signal(label,msg,warn=false){
@@ -1827,7 +1831,7 @@ const Drafts=(()=>{
   }
   const key=largePrefix+crypto.randomUUID();largePending=next;
   $('localStatus').textContent='Copie locale en cours…';
-  file(key,next).then(()=>{
+  localWrite=file(key,next).then(()=>{
    if(writeNo!==n){cleanLocal(key);return}
    largePending=null;
    if(localStorage.getItem(KEY)!==prior){localDraftConflict=true;cleanLocal(key);throw Error('Autre onglet')}
@@ -2011,7 +2015,9 @@ const Drafts=(()=>{
    return {id:key,revision:last?.revision||null,owner:who}
   }catch{return null}
  }
- return {meta,resume,change,session,start,reset,read,unpack,local,backup,save,replacing,ready:()=>!boot&&loaded,hash}
+ return {meta,resume,change,session,start,reset,read,unpack,local,backup,save,replacing,ready:()=>!boot&&loaded,hash,
+ async stored(snapshot){if(largePending)await localWrite;return !largePending&&!localDraftConflict&&(lastSavedRaw===snapshot||largeValue===snapshot)}
+ }
 })();
 
 function currentDraftSnapshot(){return JSON.stringify({project,cloudId,cloudOwner,cloudUpdatedAt,draft:Drafts.meta()})}
@@ -3342,6 +3348,18 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  const make=(tag,host,id,txt)=>{const a=document.createElement(tag);if(id)a.id=id;if(txt)a.textContent=txt;host.append(a);return a};
  const btn=(host,txt,fn,hint=txt)=>{const a=make('button',host,null,txt);a.type='button';a.title=hint;a.setAttribute('aria-label',hint);a.onclick=fn;return a};
  const brand=make('div',q('header'),'brandV');brand.innerHTML='<svg viewBox="0 0 32 32" fill="none" stroke="#c1dfb8" stroke-width="1.7"><path d="M5 26Q8 14 24 6M8 21Q1 8 28 3Q27 26 8 21M15 14L15 9M12 17L21 16"/></svg> Atelier';q('header').prepend(brand);
+ const backProf=btn(q('header'),'← Espace professeur',async()=>{
+   if(backProf.disabled)return;
+   backProf.disabled=true;
+   try{
+     finish();
+     const started=persistNow(),snapshot=currentDraftSnapshot();
+     const saved=started&&await Drafts.stored(snapshot)&&currentDraftSnapshot()===snapshot;
+     if(!saved&&!confirm('La copie locale de la fiche n’est pas confirmée. Quitter quand même ?'))return;
+     location.assign('prof.html')
+   }finally{backProf.disabled=false}
+ },'Retour à l’espace professeur');
+ backProf.id='returnProf';brand.before(backProf);
  const cloud=make('div',body,'vCloud');cloud.hidden=true;
  const closeCloud=()=>{cloud.hidden=true;showRail('edit')};
  btn(cloud,'Fermer ×',closeCloud);cloud.append(q('details.cloud'),q('.cloud-context-row'));
@@ -3369,7 +3387,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  btn(editPanel,'Copier',copySelection);btn(editPanel,'Coller',pasteClipboard);btn(editPanel,'Dupliquer',duplicate);
  btn(editPanel,'Grouper',groupSelection);btn(editPanel,'Dégrouper',ungroupSelection);
  btn($('panelDocument'),'Mes activités',openCloud);
- for(const [txt,url] of [['Atelier classique','atelier-classique.html'],['Espace professeur','prof.html'],['Évaluations','evaluations.html']])btn($('panelDocument'),txt,()=>{persistNow();location.href=url});
+ for(const [txt,url] of [['Atelier classique','atelier-classique.html'],['Espace professeur','prof.html'],['Évaluations','evaluations.html']])btn($('panelDocument'),txt,()=>{if(url==='prof.html')return backProf.click();persistNow();location.href=url});
  const context=make('div',ribbon,'vContext');context.setAttribute('aria-label','Outils de la sélection');
  const toggle=btn(context,'☰ Pages',()=>panel('Left'),'Afficher ou masquer les pages');toggle.id='vToggle';
  const settings=make('div',$('panelDocument'),'vMeta');
